@@ -4204,6 +4204,9 @@ async function previewArcher(aid, testWrite = false) {
       else if (!cible && !compte) { data.essais[e.id][jid] = L.filter((x) => x.id !== essaiId); if (data.choix?.[e.id]?.[jid] === essaiId) delete data.choix[e.id][jid]; }
       if (cible) { if (!e.membres.includes(cible)) throw new Error("pas dans ton equipe"); if (compte) es.scores[cible] = compte; else delete es.scores[cible]; }
       await S.db.collection("animations").doc(animId).set({ ...data, updatedAt: Date.now() }); return es?.id || null; } };
+  // V.1.10 : points à vérifier avant de tirer
+  api.points = async () => ({ coach: a.pointsTir || [], archer: (S.pointsTirArcher || []).find((x) => x.id === aid)?.points || [] });
+  api.pointsEcrire = async (_, l) => { if (!testWrite) throw new Error("apercu"); await S.db.collection("pointsTirArcher").doc(aid).set({ archerId: aid, points: l.slice(0, 20), majLe: Date.now() }); };
   if (testWrite) {
     api.ecrire = async (_, id, data) => {
       const cur = (await S.db.collection("carnetEntrees").doc(id).get()), ex = cur.exists ? cur.data() : null;
@@ -4477,6 +4480,15 @@ function coachTir(id) {
 // a.programme = [{ id, texte, seanceId (vide = la prochaine séance), fait, faitLe, createdAt }] — visible par l'entraîneur seulement
 const prochaineSeance = (a) => S.seances.filter((s) => dansSeance(a, s) && s.date >= todayISO()).sort((x, y) => (x.date + (x.heure || "")).localeCompare(y.date + (y.heure || "")))[0] || null;
 const progPour = (a, s) => (a.programme || []).filter((x) => !x.fait && (x.seanceId === s.id || (!x.seanceId && prochaineSeance(a)?.id === s.id)));
+// V.1.10 (script 26) : points à vérifier avant de tirer (les tiens, et ceux que l'archer a écrits) ; il les voit au début de chaque run-archery
+function pointsTirCard(a) {
+  const siens = (S.pointsTirArcher || []).find((x) => x.id === a.id)?.points || [];
+  return `<div class="card" style="gap:8px"><h3 class="hub-h">📋 Points à vérifier avant de tirer</h3>
+    ${S.canWrite ? `<label class="f">Tes points pour ${esc(a.prenom || fullName(a))} (un par ligne)<textarea id="pt-coach" rows="4" maxlength="2000" placeholder="ex. Épaules basses&#10;Regarder la cible jusqu'à l'impact">${esc((a.pointsTir || []).join("\n"))}</textarea></label>
+      <div class="bar"><span class="tirline" style="flex:1;margin:0">${esc(a.prenom || "L'archer")} les voit au début de chaque run-archery, avec les siens.</span><button class="btn primary" data-act="pt-save" data-id="${esc(a.id)}">Enregistrer</button></div>`
+      : (a.pointsTir || []).length ? `<ul style="margin:0;padding-left:20px">${a.pointsTir.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    <span class="tirline" style="margin:0">Ses propres points${siens.length ? " :" : " : aucun pour l'instant."}</span>${siens.length ? `<ul style="margin:0;padding-left:20px">${siens.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>`;
+}
 function programmeCard(a) {
   const pr = a.programme || [], todo = pr.filter((x) => !x.fait), faits = pr.filter((x) => x.fait).sort((p, q) => (q.faitLe || 0) - (p.faitLe || 0)), nx = prochaineSeance(a);
   const cible = (x) => { const s = x.seanceId && S.seances.find((y) => y.id === x.seanceId); return s ? `Séance du ${fmtLong(s.date)}${s.heure ? " · " + s.heure : ""} · ${clubName(s.clubId)}` : nx ? `Prochaine séance (${fmtLong(nx.date)} · ${clubName(nx.clubId)})` : "Prochaine séance"; };
@@ -4548,7 +4560,7 @@ function viewArcher() {
     ${(() => { const ms = pretsOf(a.id); return ms.length ? `<div class="notice" style="font-family:var(--font-body)">Matériel prêté : ${ms.map((m) => `${esc(matShort(m))} (${[tailleTxt(m), m.puissance ? m.puissance + " lbs" : "", m.modele, clubName(m.clubId)].filter(Boolean).map(esc).join(", ")})`).join(" · ")}</div>` : ""; })()}
     <div class="card"><label class="f" for="archer-notes">Notes techniques et objectifs</label>
       <textarea id="archer-notes" placeholder="Points à travailler, réglages, objectifs de la saison…" ${S.canWrite ? "" : "readonly"}>${esc(a.notes || "")}</textarea></div>`,
-    seances: () => programmeCard(a) + seancesArcherCard(a),
+    seances: () => programmeCard(a) + pointsTirCard(a) + seancesArcherCard(a),
     concours: () => `    ${archerConcours(a)}
     ${progressScores(a)}`,
     technique: () => `    ${evs.length >= 2 ? (() => {
@@ -6376,7 +6388,7 @@ async function showStorage() {
   } catch (e) { console.error(e); }
 }
 // ---------- Restauration d'une sauvegarde ----------
-const BK_COLS = [["clubs", "clubs"], ["archers", "archers"], ["seances", "séances"], ["evaluations", "évaluations"], ["carnets", "carnets de saison"], ["carnetEntrees", "lignes de carnet"], ["dossiers", "dossiers"], ["documents", "documents"], ["fiches", "fiches d'exercices"], ["animations", "animations"], ["parametres", "paramètres"], ["attributions", "exercices attribués"], ["concours", "concours"], ["materiel", "matériel"], ["annonces", "infos du club"], ["reponses", "réponses aux entraînements"], ["mots", "mots aux archers"], ["retours", "retours des testeurs"], ["filPartenaires", "fil des partenaires"]];
+const BK_COLS = [["clubs", "clubs"], ["archers", "archers"], ["seances", "séances"], ["evaluations", "évaluations"], ["carnets", "carnets de saison"], ["carnetEntrees", "lignes de carnet"], ["dossiers", "dossiers"], ["documents", "documents"], ["fiches", "fiches d'exercices"], ["animations", "animations"], ["parametres", "paramètres"], ["attributions", "exercices attribués"], ["concours", "concours"], ["materiel", "matériel"], ["annonces", "infos du club"], ["reponses", "réponses aux entraînements"], ["mots", "mots aux archers"], ["retours", "retours des testeurs"], ["filPartenaires", "fil des partenaires"], ["pointsTirArcher", "points avant de tirer des archers"]];
 function startRestore() {
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json,application/zip,.zip";
   inp.addEventListener("change", async () => {
@@ -6874,6 +6886,9 @@ document.addEventListener("click", (e) => {
   if (t.dataset.crit) { setCrit(t.dataset.crit, Number(t.dataset.v)); return; }
   if (t.dataset.eval) { openEval(t.dataset.eval); return; }
   if (t.dataset.act === "ar-preview") { previewArcher(S.archer); return; }
+  if (t.dataset.act === "pt-save") { const a = S.archers.find((x) => x.id === t.dataset.id); if (!a) return;
+    const l = ($("#pt-coach")?.value || "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 20).map((x) => x.slice(0, 200));
+    a.pointsTir = l; patch("archers", a.id, { pointsTir: l }); toast("Points enregistrés"); return; }
   if (t.dataset.act === "ar-test" && window.CARNET_TEST) { testArcher(S.archer); return; }
   if (t.dataset.act === "acc-invite" && window.carnetAcces) { window.carnetAcces.inviter(S.archer).then(() => fillAcces(S.archer, true)).catch((e) => toast(e.message)); return; }
   if (t.dataset.act === "acc-all" && window.carnetAcces) { if (!t.dataset.confirm) { t.dataset.confirm = 1; t.textContent = "Confirmer : tout retirer"; return; } window.carnetAcces.retirer(null, S.archer).then(() => { toast("Accès retirés"); fillAcces(S.archer, true); }).catch((e) => toast(e.message)); return; }
@@ -7230,7 +7245,7 @@ render();
   S.db = db;
   if (user) { const w = await user.can("data.write"); if (w === false) S.canWrite = false; }
   S.seesData = user ? (user.isOwner() || user.canEdit()) : null;
-  ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "carnets", "parametres", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires"].forEach(subscribe);
+  ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "carnets", "parametres", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires", "pointsTirArcher"].forEach(subscribe);
   claude.use("assets").then((as) => { S.assets = as; render(); });
   render();
 })();
