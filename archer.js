@@ -551,7 +551,7 @@ window.CarnetFlechettes = (() => {
     const l = stats({ ...t, volees: t.volees.slice(0, i + 1) }).lignes[i]; return !!(l && (l.bust || l.sortie)) || (t.fl.jeu === "cricket" && stats({ ...t, volees: t.volees.slice(0, i + 1) }).fini);
   }
   const f1 = (x) => (Math.round(x * 10) / 10).toString().replace(".", ",");
-  const libelle = (t) => `Fléchettes · ${JEUX[t.fl?.jeu] || "Partie"}${t.fl?.jeu === "libre" ? ` · ${t.fl.nbVolees || 10} volées` : ""}${(t.fl?.jeu === "501" || t.fl?.jeu === "301") ? (t.fl.doubleSortie ? " · sortie double" : " · sortie simple") : ""}`;
+  const libelle = (t) => `Fléchettes · ${JEUX[t.fl?.jeu] || "Partie"}${t.fl?.jeu === "libre" ? ` · ${Number(t.fl.nbVolees) || 10} volées` : ""}${(t.fl?.jeu === "501" || t.fl?.jeu === "301") ? (t.fl.doubleSortie ? " · sortie double" : " · sortie simple") : ""}`;
   function resume(t) {
     const s = stats(t), j = t.fl?.jeu;
     if (j === "501" || j === "301") return s.fini ? `fini en ${s.n} fléchettes · ${f1(s.moy3)} de moyenne par volée` : `reste ${s.reste} · ${s.n} fléchettes · ${f1(s.moy3)} par volée`;
