@@ -4212,7 +4212,7 @@ async function previewArcher(aid, testWrite = false) {
       await S.db.collection("animations").doc(animId).set({ ...data, updatedAt: Date.now() }); return es?.id || null; } };
   // V.1.10 : points à vérifier avant de tirer
   api.points = async () => ({ coach: a.pointsTir || [], archer: (S.pointsTirArcher || []).find((x) => x.id === aid)?.points || [] });
-  api.pointsEcrire = async (_, l) => { if (!testWrite) throw new Error("apercu"); await S.db.collection("pointsTirArcher").doc(aid).set({ archerId: aid, points: l.slice(0, 20), majLe: Date.now() }); };
+  api.pointsEcrire = async (_, l) => { if (!testWrite) throw new Error("apercu"); await S.db.collection("pointsTirArcher").doc(aid).set({ archerId: aid, points: l, majLe: Date.now() }); };
   if (testWrite) {
     api.ecrire = async (_, id, data) => {
       const cur = (await S.db.collection("carnetEntrees").doc(id).get()), ex = cur.exists ? cur.data() : null;
@@ -4488,12 +4488,14 @@ const prochaineSeance = (a) => S.seances.filter((s) => dansSeance(a, s) && s.dat
 const progPour = (a, s) => (a.programme || []).filter((x) => !x.fait && (x.seanceId === s.id || (!x.seanceId && prochaineSeance(a)?.id === s.id)));
 // V.1.10 (script 26) : points à vérifier avant de tirer (les tiens, et ceux que l'archer a écrits) ; il les voit au début de chaque run-archery. Réservé aux testeurs (et partenaires)
 function pointsTirCard(a) {
+  const CP = window.CarnetPoints; if (!CP) return "";
   const siens = (S.pointsTirArcher || []).find((x) => x.id === a.id)?.points || [];
   return `<div class="card" style="gap:8px"><h3 class="hub-h">📋 Points à vérifier avant de tirer</h3>
-    ${S.canWrite ? `<label class="f">Tes points pour ${esc(a.prenom || fullName(a))} (un par ligne)<textarea id="pt-coach" rows="4" maxlength="2000" placeholder="ex. Épaules basses&#10;Regarder la cible jusqu'à l'impact">${esc((a.pointsTir || []).join("\n"))}</textarea></label>
-      <div class="bar"><span class="tirline" style="flex:1;margin:0">${esc(a.prenom || "L'archer")} les voit tout seul au début de chaque tir (entraînement, tir compté, campagne, run-archery, fléchettes), avec les siens.</span><button class="btn primary" data-act="pt-save" data-id="${esc(a.id)}">Enregistrer</button></div>`
-      : (a.pointsTir || []).length ? `<ul style="margin:0;padding-left:20px">${a.pointsTir.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-    <span class="tirline" style="margin:0">Ses propres points${siens.length ? " :" : " : aucun pour l'instant."}</span>${siens.length ? `<ul style="margin:0;padding-left:20px">${siens.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>`;
+    ${S.canWrite ? `<span class="tirline" style="margin:0">Tes points pour ${esc(a.prenom || fullName(a))} : un bloc général, puis un bloc par discipline ou par distance si tu veux (un point par ligne).</span>
+      <div id="pt-coach-box">${CP.editeur(a.pointsTir)}</div>
+      <div class="bar"><span class="tirline" style="flex:1;margin:0">${esc(a.prenom || "L'archer")} les voit tout seul au début de chaque tir, rangés par bloc, avec les siens.</span><button class="btn primary" data-act="pt-save" data-id="${esc(a.id)}">Enregistrer</button></div>`
+      : CP.total(a.pointsTir) ? CP.html({ coach: a.pointsTir }, {}, true, "Les points de l'entraîneur") : ""}
+    ${CP.total(siens) ? CP.html({ archer: siens }, {}, false, `Ses propres points (${CP.total(siens)})`) : `<span class="tirline" style="margin:0">Ses propres points : aucun pour l'instant.</span>`}</div>`;
 }
 function programmeCard(a) {
   const pr = a.programme || [], todo = pr.filter((x) => !x.fait), faits = pr.filter((x) => x.fait).sort((p, q) => (q.faitLe || 0) - (p.faitLe || 0)), nx = prochaineSeance(a);
@@ -6893,7 +6895,7 @@ document.addEventListener("click", (e) => {
   if (t.dataset.eval) { openEval(t.dataset.eval); return; }
   if (t.dataset.act === "ar-preview") { previewArcher(S.archer); return; }
   if (t.dataset.act === "pt-save") { const a = S.archers.find((x) => x.id === t.dataset.id); if (!a) return;
-    const l = ($("#pt-coach")?.value || "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 20).map((x) => x.slice(0, 200));
+    const l = window.CarnetPoints.lire($("#pt-coach-box"));
     a.pointsTir = l; patch("archers", a.id, { pointsTir: l }); toast("Points enregistrés"); return; }
   if (t.dataset.act === "ar-test" && window.CARNET_TEST) { testArcher(S.archer); return; }
   if (t.dataset.act === "acc-invite" && window.carnetAcces) { window.carnetAcces.inviter(S.archer).then(() => fillAcces(S.archer, true)).catch((e) => toast(e.message)); return; }
