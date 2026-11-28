@@ -4480,7 +4480,7 @@ function coachTir(id) {
 // a.programme = [{ id, texte, seanceId (vide = la prochaine séance), fait, faitLe, createdAt }] — visible par l'entraîneur seulement
 const prochaineSeance = (a) => S.seances.filter((s) => dansSeance(a, s) && s.date >= todayISO()).sort((x, y) => (x.date + (x.heure || "")).localeCompare(y.date + (y.heure || "")))[0] || null;
 const progPour = (a, s) => (a.programme || []).filter((x) => !x.fait && (x.seanceId === s.id || (!x.seanceId && prochaineSeance(a)?.id === s.id)));
-// V.1.10 (script 26) : points à vérifier avant de tirer (les tiens, et ceux que l'archer a écrits) ; il les voit au début de chaque run-archery
+// V.1.10 (script 26) : points à vérifier avant de tirer (les tiens, et ceux que l'archer a écrits) ; il les voit au début de chaque run-archery. Réservé aux testeurs (et partenaires)
 function pointsTirCard(a) {
   const siens = (S.pointsTirArcher || []).find((x) => x.id === a.id)?.points || [];
   return `<div class="card" style="gap:8px"><h3 class="hub-h">📋 Points à vérifier avant de tirer</h3>
@@ -4560,7 +4560,7 @@ function viewArcher() {
     ${(() => { const ms = pretsOf(a.id); return ms.length ? `<div class="notice" style="font-family:var(--font-body)">Matériel prêté : ${ms.map((m) => `${esc(matShort(m))} (${[tailleTxt(m), m.puissance ? m.puissance + " lbs" : "", m.modele, clubName(m.clubId)].filter(Boolean).map(esc).join(", ")})`).join(" · ")}</div>` : ""; })()}
     <div class="card"><label class="f" for="archer-notes">Notes techniques et objectifs</label>
       <textarea id="archer-notes" placeholder="Points à travailler, réglages, objectifs de la saison…" ${S.canWrite ? "" : "readonly"}>${esc(a.notes || "")}</textarea></div>`,
-    seances: () => programmeCard(a) + pointsTirCard(a) + seancesArcherCard(a),
+    seances: () => programmeCard(a) + (FL.badge(a) ? pointsTirCard(a) : "") + seancesArcherCard(a),
     concours: () => `    ${archerConcours(a)}
     ${progressScores(a)}`,
     technique: () => `    ${evs.length >= 2 ? (() => {
