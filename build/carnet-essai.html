@@ -662,6 +662,8 @@ svg.chart .szl { stroke: var(--line-2, var(--line)); stroke-dasharray: 3 3; }
   .pz-logo { width: 34mm; } .pz-dt { font-size: 34pt; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #B8860B; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .pz-dn { font-size: 30pt; font-weight: 800; margin: 0; } .pz-dr { font-size: 20pt; margin: 0; } .pz-da { font-size: 14pt; margin: 0; } .pz-dp { font-size: 13pt; margin: 0; } .pz-ds { font-size: 12pt; margin-top: 10mm; }
 }
+#ape-bar { position: sticky; top: 0; z-index: 60; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 8px 14px; background: #7C3AED; color: #fff; font-size: .95rem; }
+#ape-bar .btn { background: #fff; color: #4C1D95; }
 .alerte-b { position: relative; z-index: 50; display: flex; gap: 10px; align-items: center; justify-content: center; padding: 10px 14px; background: #B45309; color: #fff; font-weight: 700; font-size: .92rem; }
 .alerte-b button { background: transparent; border: 0; color: #fff; font-size: 1.1rem; cursor: pointer; min-width: 36px; min-height: 36px; }
 .prog-s { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
@@ -933,7 +935,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.62.1", date: "2026-11-29", site: "1.10.51", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.63", date: "2026-11-29", site: "1.10.51", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -3024,12 +3026,16 @@ const ENC = () => window.CARNET_ENCADRANT || null;
 const encDroits = () => ENC()?.droits || {};
 function tabOk(k) {
   if (!ENC()) return true;
-  const d = encDroits(), voirS = ["voir", "noter"].includes(d.seances), voirA = ["voir", "modifier"].includes(d.archers);
+  return tabOkD(k, encDroits());
+}
+function tabOkD(k, d) {
+  const voirS = ["voir", "noter"].includes(d.seances), voirA = ["voir", "modifier"].includes(d.archers);
   return { accueil: true, seances: voirS, archers: voirA || voirS, exos: true, concours: ["voir", "gerer"].includes(d.concours), materiel: ["voir", "gerer"].includes(d.materiel), parametres: true }[k] || false;
 }
 // ce que l'encadrant peut modifier sur l'écran ouvert (null = pas encadrant)
 function encEcrit() {
   if (!ENC()) return null;
+  if (ENC().apercu) return false; // « Voir comme lui » : lecture seule
   const d = encDroits();
   if (S.seance || S.tab === "seances") return d.seances === "noter";
   if (S.tab === "concours") return d.concours === "gerer";
@@ -7994,6 +8000,52 @@ function accesCard() {
     <div class="bar"><button class="btn primary" data-act="enc-new" ${S.clubs.length ? "" : "disabled"}>+ Donner un accès</button><span class="grow"></span></div>
     <div class="card"><span class="tirline">Comment ça marche : tu donnes un accès à l'adresse e-mail d'un encadrant ou d'un animateur. Il ouvre le même lien que le carnet, choisit « Créer un compte » avec cette adresse et confirme son e-mail. Il arrive alors dans ton carnet, limité aux clubs et aux droits que tu as choisis. Il ne voit jamais le matériel, les animations, les réglages ni les autres clubs. Tu peux suspendre ou retirer son accès à tout moment.</span></div>`;
 }
+// V.1.10 : ce qu'un encadrant / entraîneur du club voit — mêmes règles que la base (enc_peut, scripts 16 et 29)
+const APE_COLS = ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "carnets", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires", "pointsTirArcher"];
+let APE = null; // aperçu « Voir comme lui » en cours : { e, full: { col: liste complète }, club, tab }
+function apeFiltre(col, l, d, full) {
+  const cl = d.clubs || [], s = d.seances || "non", a = d.archers || "non", voirS = ["voir", "noter"].includes(s), voirA = ["voir", "modifier"].includes(a);
+  const archersOk = new Set((full.archers || []).filter((x) => (x.clubIds || []).some((c) => cl.includes(c))).map((x) => x.id));
+  const seancesOk = new Set((full.seances || []).filter((x) => cl.includes(x.clubId)).map((x) => x.id));
+  switch (col) {
+    case "clubs": return l.filter((x) => cl.includes(x.id));
+    case "documents": return l.filter((x) => (x.partageClubs || []).some((c) => c === "*" || cl.includes(c)));
+    case "dossiers": case "fiches": return l;
+    case "seances": return voirS ? l.filter((x) => cl.includes(x.clubId)) : [];
+    case "reponses": return voirS ? l.filter((x) => seancesOk.has(x.seanceId)) : [];
+    case "archers": return voirA || voirS ? l.filter((x) => archersOk.has(x.id)) : [];
+    case "carnetEntrees": case "evaluations": return voirA || voirS ? l.filter((x) => archersOk.has(x.archerId)) : [];
+    case "carnets": case "attributions": return voirA ? l.filter((x) => archersOk.has(x.archerId)) : [];
+    case "materiel": return ["voir", "gerer"].includes(d.materiel) ? l.filter((x) => cl.includes(x.clubId)) : [];
+    case "concours": return ["voir", "gerer"].includes(d.concours) ? l.filter((x) => Object.keys(x.resultats || {}).some((k) => archersOk.has(k))) : [];
+    default: return [];
+  }
+}
+function apeResume(e) {
+  const d = e.droits || {}, full = Object.fromEntries(APE_COLS.map((c) => [c, (APE ? APE.full[c] : S[c]) || []])), n = (c) => apeFiltre(c, full[c], d, full).length;
+  const onglets = TABS.filter(([k]) => tabOkD(k, d)).map(([, l]) => l);
+  const peut = [d.seances === "noter" && "faire l'appel et noter les séances", d.archers === "modifier" && "modifier les fiches des archers (pas leur espace)", d.concours === "gerer" && "créer et gérer des concours", d.materiel === "gerer" && "gérer le matériel (prêts, retours, réparations)"].filter(Boolean);
+  return `<div class="card" style="gap:6px"><b>Ce que ${esc(e.nom || e.email)} voit</b>
+    <span class="tirline" style="margin:0">Onglets : ${esc(onglets.join(", "))}</span>
+    <div class="hub-mini"><div><span>Clubs</span><b>${esc((d.clubs || []).map(clubName).filter(Boolean).join(", ") || "aucun")}</b></div><div><span>Archers</span><b>${n("archers")}</b></div><div><span>Séances</span><b>${n("seances")}</b></div>
+      <div><span>Concours</span><b>${n("concours")}</b></div><div><span>Matériel</span><b>${n("materiel")}</b></div><div><span>Documents</span><b>${n("documents")}</b></div></div>
+    <span class="tirline" style="margin:0">Il peut : ${peut.length ? esc(peut.join(" ; ")) : "seulement consulter"}. Il ne voit jamais : les autres clubs, tes réglages, les badges et options de test, les comptes, les partenaires.</span>
+    <div class="bar"><button type="button" class="btn" data-ape="${esc(e.email)}">👁 Voir comme ${esc(e.nom || "lui")}</button><span class="tirline" style="margin:0">en lecture seule</span></div></div>`;
+}
+function voirComme(e) {
+  if (APE) quitterApercu(true);
+  APE = { e, full: Object.fromEntries(APE_COLS.map((c) => [c, S[c] || []])), club: S.club };
+  window.CARNET_ENCADRANT = { nom: e.nom || e.email, entraineur: prm().nom || "toi", droits: e.droits || {}, apercu: true };
+  APE_COLS.forEach((c) => { S[c] = apeFiltre(c, APE.full[c], e.droits || {}, APE.full); });
+  S.club = "all"; $("#sheet").innerHTML = "";
+  let b = $("#ape-bar"); if (!b) { b = document.createElement("div"); b.id = "ape-bar"; document.body.prepend(b); }
+  b.innerHTML = `<span>👁 Aperçu : tu vois le carnet comme <b>${esc(e.nom || e.email)}</b>${estEntClub(e) ? " (entraîneur du club)" : ""}, en lecture seule</span><button class="btn" data-act="ape-quit">Quitter l'aperçu</button>`;
+  go("accueil");
+}
+function quitterApercu(silence) {
+  if (!APE) return; APE_COLS.forEach((c) => { S[c] = APE.full[c]; }); S.club = APE.club; APE = null;
+  delete window.CARNET_ENCADRANT; $("#ape-bar")?.remove(); if (!silence) { go("parametres"); }
+}
 function formEncadrant(e = null) {
   const d = e?.droits || { clubs: S.club !== "all" ? [S.club] : [], seances: "noter", archers: "voir" };
   const radios = (name, list, v) => `<div class="radio">${list.map(([k, l]) => `<label><input type="radio" name="${name}" value="${k}" ${(v || "non") === k ? "checked" : ""}>${esc(l)}</label>`).join("")}</div>`;
@@ -8008,7 +8060,7 @@ function formEncadrant(e = null) {
     <div class="f">Concours${radios("concours", ENC_CONCOURS, d.concours)}<span class="tirline">« Créer et gérer » : il ajoute des concours, y inscrit les archers de ses clubs et note leurs résultats.</span></div>
     <div class="f">Matériel de ses clubs${radios("materiel", ENC_MATERIEL, d.materiel)}<span class="tirline">Demande le script 29.</span></div>
     <label class="checks"><label><input type="checkbox" name="actif" ${e?.actif === false ? "" : "checked"}>Accès actif (décoche pour le suspendre)</label></label>
-    <span class="tirline">Pour faire l'appel et noter une séance, il voit la liste des archers des clubs choisis.</span>`, {
+    <span class="tirline">Pour faire l'appel et noter une séance, il voit la liste des archers des clubs choisis.</span>${e ? apeResume(e) : ""}`, {
     onSave(fd) {
       const role = fd.get("role") || "", droits = role === "entraineur" ? { clubs: fd.getAll("club"), role, ...ENC_MAX }
         : { clubs: fd.getAll("club"), seances: fd.get("seances") || "non", archers: fd.get("archers") || "non", concours: fd.get("concours") || "non", materiel: fd.get("materiel") || "non" };
@@ -8022,6 +8074,7 @@ function formEncadrant(e = null) {
     onDelete: e ? () => { window.carnetEncadrants.supprimer(e.email).then(() => { toast("Accès retiré"); chargerEnc(true); }).catch((er) => toast(er.message || "Suppression impossible (réseau ?)")); } : null,
     deleteLabel: "Retirer l'accès",
   });
+  if (e) $("#sheet [data-ape]")?.addEventListener("click", () => voirComme(e));
 }
 // ---------- Paramètres › Données › Carnets d'entraînement : export, saisons, nettoyage, compléter ----------
 let cdCache = null, cdLoading = false, cdClean = null;
@@ -8559,7 +8612,7 @@ function formSeance(s = null) {
 
 // ---------- Événements ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
+  const t = e.target.closest("[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
   if (!t || t.closest("#sheet")) return;
   if (t.dataset.dashSuivi) { const [sid, aid] = t.dataset.dashSuivi.split("|"); S.seance = sid; S.suivi = aid; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.tab) { go(t.dataset.tab); try { history.replaceState(null, "", "#" + t.dataset.tab); } catch (_) {} return; }
@@ -8741,6 +8794,8 @@ document.addEventListener("click", (e) => {
   if (t.dataset.act === "fiche-seances-tout") { S.ficheSeancesTout = true; render(); return; }
   if (t.dataset.openSuivi) { S.seance = t.dataset.openSuivi; S.suivi = S.archer; S.from = "archer-suivi"; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.arrow) { addArrow(t.dataset.arrow); return; }
+  if (t.dataset.ape) { const e = (Array.isArray(encListe) ? encListe : []).find((x) => x.email === t.dataset.ape); if (e) voirComme(e); return; }
+  if (t.dataset.act === "ape-quit") { quitterApercu(); return; }
   if (t.dataset.encEdit) { const e = (Array.isArray(encListe) ? encListe : []).find((x) => x.email === t.dataset.encEdit); if (e) formEncadrant(e); return; }
   if (t.dataset.ptab) { S.pTab = t.dataset.ptab; LS.set("ptab", S.pTab); render(); return; }
   if (t.dataset.saisie) { LS.set("saisie", t.dataset.saisie); render(); return; }
@@ -9041,6 +9096,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#shee
 function subscribe(col) {
   S.db.collection(col).onSnapshot((snap) => {
     S[col] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (APE && APE_COLS.includes(col)) { APE.full[col] = S[col]; S[col] = apeFiltre(col, S[col], APE.e.droits || {}, APE.full); }
     if (col === "clubs") S.clubs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
     if (col === "parametres" || col === "clubs") applyParams();
     S.loaded[col] = true;
