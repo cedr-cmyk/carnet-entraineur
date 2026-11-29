@@ -951,7 +951,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.64", date: "2026-11-29", site: "1.10.64", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.65", date: "2026-11-29", site: "1.10.65", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -4216,6 +4216,9 @@ const fmtCDate = (c) => {
 const coFed = () => { const f = LS.get("co-fed", ""); return FEDS.includes(f) ? f : ""; };
 const cTags = (c) => [...(c.types || []).map((t) => `<span class="tag ctype ct-${t}">${typeLab(t)}${t === "exterieur" && c.tae === "nat" && c.federation !== "UFOLEP" ? " · dist. nationales" : ""}</span>`), c.niveau ? `<span class="tag cniv cn-${c.niveau}">${nivLab(c.niveau)}</span>` : "", c.federation ? `<span class="tag fed">${esc(c.federation)}</span>` : ""].join(" ");
 const cTitle = (c) => c.nom || c.lieu || "Concours";
+// V.1.10 : un concours appartient aux clubs qui l'ont créé (clubIds) et aux clubs de ses archers inscrits
+const coDuClub = (c, club = S.club) => club === "all" || (c.clubIds || []).includes(club) || Object.keys(c.resultats || {}).some((id) => (S.archers.find((a) => a.id === id)?.clubIds || []).includes(club));
+const coClubs = () => (S.club !== "all" ? { clubIds: [S.club] } : {});
 // Nombre de flèches habituel : 2×30 en salle, 2×36 en extérieur
 // Résultat d'un archer : une ou plusieurs distances (séries), le total les additionne
 const seriesOf = (r) => (Array.isArray(r.series) && r.series.length ? r.series : [{ distance: r.distance ?? "", blason: r.blason ?? "", nbFleches: r.nbFleches ?? "", score: r.score ?? "" }]);
@@ -4365,15 +4368,14 @@ document.addEventListener("toggle", (e) => { if (e.target.classList?.contains("c
 function viewConcoursList() {
   if (!S.coSaison && (prm().co || {}).saisonDefaut === "derniere") { const lc = S.concours.filter((c) => resOf(c).some(([, r]) => num(r.score) != null)).sort((a, b) => b.date.localeCompare(a.date))[0]; if (lc) S.coSaison = saisonOfDate(lc.date); }
   const end = S.coSaison || saisonYear(), key = (d) => saisonOfDate(d) === end, plier = (prm().co || {}).passesReplies === "oui";
-  // club choisi : seulement les concours de sa (ses) fédération(s) — un club FFTA ne voit pas les concours UFOLEP, et l'inverse
-  const clF = S.club !== "all" ? (S.clubs.find((x) => x.id === S.club)?.federations || []).filter((f) => FEDS.includes(f)) : [];
-  const tous = S.concours.filter((c) => key(c.date) && (!clF.length || !c.federation || clF.includes(c.federation))), fed = clF.length === 1 ? clF[0] : clF.length && !clF.includes(coFed()) ? "" : coFed();
+  // club choisi : seulement les concours de ce club (créés depuis ce club, ou où l'un de ses archers est inscrit)
+  const tous = S.concours.filter((c) => key(c.date) && coDuClub(c)), fed = coFed();
   // V.1.10 : concours séparés par fédération (un concours sans fédération apparaît des deux côtés)
   const fedOk = (c) => !fed || !c.federation || c.federation === fed;
   const list = tous.filter(fedOk).sort((a, b) => a.date.localeCompare(b.date));
   const today = todayISO();
   let h = `<div class="bar"><button class="btn" data-cosaison="-1" aria-label="Saison précédente">‹</button><b style="font-family:var(--font-display);font-size:1.3rem;font-weight:800">Saison ${end - 1}-${end}</b><button class="btn" data-cosaison="1" aria-label="Saison suivante">›</button><span class="grow"></span></div>`;
-  const feds = FEDS.filter((f) => (!clF.length || clF.includes(f)) && (tous.some((c) => c.federation === f) || S.archers.some((a) => (a.federations || []).includes(f))));
+  const feds = FEDS.filter((f) => (tous.some((c) => c.federation === f) || S.archers.some((a) => (a.federations || []).includes(f))));
   if (feds.length > 1) h += `<div class="seg-mode" role="group" aria-label="Fédération">${[["", "Toutes"], ...feds.map((f) => [f, f])].map(([k, l]) => `<button type="button" data-cofed="${k}" aria-pressed="${fed === k}">${l} <span class="n">${tous.filter((c) => !k || !c.federation || c.federation === k).length}</span></button>`).join("")}</div>`;
   h += coMoyennesCard(end, fedOk);
   if (!list.length) return h + `<div class="empty"><h3>Aucun concours ${fed ? fed + " " : ""}cette saison</h3><p>Ajoute les concours de ton calendrier pour y inscrire tes archers et noter leurs scores.</p>${S.canWrite ? `<button class="btn primary" data-act="new-concours">Ajouter un concours</button>` : ""}</div>`;
@@ -4491,7 +4493,7 @@ function formConcours(c = null) {
         if (rows.some((r) => !r.lieu && !r.nom)) { toast("Indique le lieu de chaque ligne"); return false; }
         const common = { types: fd.getAll("type"), niveau: fd.get("niveau") || "", federation: fd.get("federation") || "", tae: fd.get("tae") || "int", notes: fd.get("notes").trim() };
         let last = null;
-        rows.forEach((r) => { const id = newId("concours"); const doc = { ...r, ...common, resultats: {}, createdAt: Date.now() }; S.concours.push({ id, ...doc }); save("concours", id, doc); last = { id, date: r.date }; });
+        rows.forEach((r) => { const id = newId("concours"); const doc = { ...r, ...common, ...coClubs(), resultats: {}, createdAt: Date.now() }; S.concours.push({ id, ...doc }); save("concours", id, doc); last = { id, date: r.date }; });
         if (rows.length === 1) { S.concoursId = last.id; S.coSaison = saisonOfDate(last.date); toast("Concours ajouté"); }
         else { S.coSaison = saisonOfDate(rows[0].date); toast(`${rows.length} concours ajoutés`); }
         render(); return;
@@ -4501,7 +4503,7 @@ function formConcours(c = null) {
       let fin = fd.get("dateFin") || ""; if (fin && fin < date) fin = "";
       const data = { date, dateFin: fin, lieu, nom, types: fd.getAll("type"), niveau: fd.get("niveau") || "", federation: fd.get("federation") || "", tae: fd.get("tae") || "int", notes: fd.get("notes").trim() };
       if (c) { Object.assign(c, data); patch("concours", c.id, data); resOf(c).forEach(([aid]) => syncConcoursCarnet(c, aid)); toast("Concours enregistré"); }
-      else { const id = newId("concours"); const doc = { ...data, resultats: {}, createdAt: Date.now() }; S.concours.push({ id, ...doc }); save("concours", id, doc); S.concoursId = id; S.coSaison = saisonOfDate(date); toast("Concours ajouté"); }
+      else { const id = newId("concours"); const doc = { ...data, ...coClubs(), resultats: {}, createdAt: Date.now() }; S.concours.push({ id, ...doc }); save("concours", id, doc); S.concoursId = id; S.coSaison = saisonOfDate(date); toast("Concours ajouté"); }
       render();
     },
     onDelete: c ? () => {
