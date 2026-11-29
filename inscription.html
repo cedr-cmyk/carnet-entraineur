@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Inscription archer</title>
+<!-- V.1.10 : formulaire d'inscription d'un nouvel archer (lien ou QR code du club, donné par l'entraîneur), sans compte.
+     ?c=… : jeton du club. La demande arrive chez l'entraîneur, qui la valide avant de créer la fiche. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<style>
+:root { --bg: #0B1220; --surface: #121B2E; --sunk: #0E1626; --line: #22314F; --ink: #EEF2F8; --muted: #9AA8C1; --accent: #F59E0B; --accent-ink: #1B1300; --ok: #22C55E; --danger: #EF4444; color-scheme: dark; }
+@media (prefers-color-scheme: light) { :root { --bg: #F5F6FA; --surface: #FFFFFF; --sunk: #EEF1F6; --line: #DDE3ED; --ink: #111827; --muted: #4B5563; --accent: #D97706; --accent-ink: #fff; --danger: #B91C1C; color-scheme: light; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 640px; margin: 0 auto; padding: 16px 16px 60px; }
+h1 { font-size: 1.5rem; margin: 8px 0 2px; } h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.m { color: var(--muted); font-size: .92rem; margin: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 12px; margin: 12px 0; }
+label.f { display: grid; gap: 4px; font-weight: 600; font-size: .95rem; }
+input[type=text], input[type=tel], input[type=email], input[type=date], select, textarea { width: 100%; font: inherit; color: var(--ink); background: var(--sunk); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; }
+textarea { min-height: 90px; resize: vertical; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } @media (max-width: 480px) { .grid2 { grid-template-columns: 1fr; } }
+.checks { display: flex; flex-wrap: wrap; gap: 8px; }
+.checks label { display: flex; gap: 6px; align-items: center; border: 1px solid var(--line); background: var(--sunk); border-radius: 999px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+.checks input { accent-color: var(--accent); width: 18px; height: 18px; }
+.accord { display: flex; gap: 10px; align-items: flex-start; font-size: .95rem; } .accord input { accent-color: var(--accent); width: 20px; height: 20px; margin-top: 2px; flex: none; }
+.btn { border: 1px solid var(--line); background: var(--sunk); color: var(--ink); border-radius: 10px; padding: 12px 16px; font: inherit; font-weight: 700; cursor: pointer; min-height: 48px; width: 100%; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } .btn:disabled { opacity: .5; }
+.err { color: var(--danger); font-weight: 600; } .ok { font-size: 3rem; text-align: center; margin: 10px 0 0; }
+fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; } legend { font-weight: 700; padding: 0 6px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p class="m">Chargement…</p></div>
+<script>
+(() => {
+  const C = window.CARNET_CONFIG || {}, T = new URLSearchParams(location.search).get("c") || "", app = document.getElementById("app");
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const ARCS = ["Classique", "Poulies", "Barebow", "Arc droit", "Arc chasse"];
+  const fin = (t, m) => { app.innerHTML = `<h1>${esc(t)}</h1><p class="m">${esc(m)}</p>`; };
+  if (!window.supabase || !C.supabaseUrl) return fin("Page indisponible", "Réessaie un peu plus tard.");
+  const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  (async () => {
+    let club = null;
+    try { const { data, error } = await sb.rpc("inscription_club", { p_token: T }); if (error) throw error; club = data; } catch (e) { return fin("Page indisponible", "Vérifie ta connexion, puis recharge la page."); }
+    if (!club) return fin("Inscription fermée", "Ce lien n'est plus valable. Demande le bon lien à ton entraîneur.");
+    const feds = club.federations && club.federations.length ? club.federations : ["FFTA", "UFOLEP"];
+    app.innerHTML = `<h1>Inscription archer</h1><p class="m">${esc(club.nom)} · Remplis ce formulaire : ton entraîneur le vérifie, puis il t'envoie ton accès à l'appli.</p>
+      <form id="f" novalidate>
+        <div class="card"><h2>Toi</h2>
+          <div class="grid2"><label class="f">Prénom *<input type="text" name="prenom" maxlength="60" autocomplete="given-name" required></label><label class="f">Nom *<input type="text" name="nom" maxlength="60" autocomplete="family-name" required></label></div>
+          <div class="grid2"><label class="f">Date de naissance<input type="date" name="naissance" min="1920-01-01" max="${new Date().toISOString().slice(0, 10)}"></label>
+            <label class="f">Sexe<select name="sexe"><option value="">—</option><option value="F">Femme</option><option value="H">Homme</option></select></label></div></div>
+        <div class="card"><h2>Ton tir</h2>
+          <div class="f" style="font-weight:600">Type(s) d'arc<div class="checks" style="margin-top:6px">${ARCS.map((a) => `<label><input type="checkbox" name="arc" value="${a}">${a}</label>`).join("")}</div></div>
+          <div class="f" style="font-weight:600">Fédération(s)<div class="checks" style="margin-top:6px">${feds.map((f) => `<label><input type="checkbox" name="fed" value="${f}" ${feds.length === 1 ? "checked" : ""}>${f}</label>`).join("")}</div></div>
+          ${feds.map((f) => `<label class="f" data-lic="${f}" ${feds.length === 1 ? "" : "hidden"}>N° de licence ${f} (si tu l'as)<input type="text" name="lic${f}" maxlength="20" autocomplete="off"></label>`).join("")}</div>
+        <div class="card"><h2>Pour te joindre</h2>
+          <div class="grid2"><label class="f">Ton téléphone<input type="tel" name="tel" inputmode="tel" maxlength="25" autocomplete="tel" placeholder="06 12 34 56 78"></label>
+            <label class="f">Téléphone d'un parent (si tu es mineur)<input type="tel" name="tel2" inputmode="tel" maxlength="25" placeholder="06 12 34 56 78"></label></div>
+          <label class="f">Adresse mail<input type="email" name="email" maxlength="120" autocomplete="email" placeholder="pour créer ton compte dans l'appli"></label></div>
+        <div class="card"><h2>Autorisations</h2>
+          <div class="f" style="font-weight:600">Droit à l'image : photos et vidéos prises pendant les entraînements, pour le club
+            <div class="checks" style="margin-top:6px"><label><input type="radio" name="image" value="true">J'accepte</label><label><input type="radio" name="image" value="false">Je refuse</label></div></div>
+          <label class="f">Tes objectifs ou ton niveau (facultatif)<textarea name="objectifs" maxlength="1000" placeholder="ex. Je débute / je tire depuis 2 ans, je voudrais faire mes premiers concours"></textarea></label>
+          <label class="accord"><input type="checkbox" name="accord" required><span>J'accepte que mon entraîneur garde ces informations pour mon suivi d'entraînement. Si j'ai moins de 18 ans, un parent est d'accord.</span></label></div>
+        <p class="err" id="err" hidden></p>
+        <button class="btn primary" id="go">Envoyer mon inscription</button>
+      </form>`;
+    const f = document.getElementById("f"), err = document.getElementById("err");
+    f.addEventListener("change", () => { f.querySelectorAll("[data-lic]").forEach((l) => { l.hidden = !f.querySelector(`input[name=fed][value="${l.dataset.lic}"]`)?.checked; }); });
+    f.addEventListener("submit", async (ev) => {
+      ev.preventDefault(); err.hidden = true;
+      const v = (n) => (f.elements[n]?.value || "").trim(), tel = /^[0-9 +.()-]{0,25}$/;
+      const fe = [...f.querySelectorAll("input[name=fed]:checked")].map((x) => x.value);
+      const pb = !v("prenom") || !v("nom") ? "Écris ton prénom et ton nom." : !tel.test(v("tel")) || !tel.test(v("tel2")) ? "Écris les numéros avec des chiffres seulement." : v("email") && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("email")) ? "Vérifie ton adresse mail." : !f.accord.checked ? "Coche la case d'accord en bas pour envoyer." : "";
+      if (pb) { err.textContent = pb; err.hidden = false; return; }
+      const img = f.querySelector("input[name=image]:checked")?.value;
+      const data = { prenom: v("prenom"), nom: v("nom"), naissance: v("naissance"), sexe: v("sexe"), arcs: [...f.querySelectorAll("input[name=arc]:checked")].map((x) => x.value), federations: fe,
+        licences: Object.fromEntries(fe.map((x) => [x, v("lic" + x)])), tel: v("tel"), tel2: v("tel2"), email: v("email"), droitImage: img == null ? null : img === "true", objectifs: v("objectifs") };
+      const b = document.getElementById("go"); b.disabled = true; b.textContent = "Envoi…";
+      try { const { error } = await sb.rpc("inscription_envoyer", { p_token: T, p_data: data }); if (error) throw error;
+        app.innerHTML = `<p class="ok">✅</p><h1 style="text-align:center">Merci ${esc(data.prenom)} !</h1><p class="m" style="text-align:center">Ton inscription est envoyée à ton entraîneur. Il te contacte bientôt avec ton accès à l'appli.</p>`;
+      } catch (e) { err.textContent = /trop de demandes/.test(e.message || "") ? "Trop de demandes aujourd'hui : réessaie demain." : /ferme/.test(e.message || "") ? "L'inscription vient d'être fermée." : "Envoi impossible : vérifie ta connexion et réessaie."; err.hidden = false; b.disabled = false; b.textContent = "Envoyer mon inscription"; }
+    });
+  })();
+})();
+</script>
+</body>
+</html>

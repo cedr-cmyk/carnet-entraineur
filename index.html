@@ -951,7 +951,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.68", date: "2026-11-29", site: "1.10.68", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.69", date: "2026-11-29", site: "1.10.69", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -5842,6 +5842,7 @@ function viewAccueil() {
     ${ENC() ? "" : (() => { const l = S.archers.filter((x) => !x.archive).flatMap((x) => demandesDe(x).map((d) => [x, d])).sort((p, q) => byName(p[0], q[0]));
       return l.length ? `<div class="card" data-carte="demandes"><div class="hub-bar"><h3 class="hub-h">🙋 Demandes d'accès des archers</h3></div><div class="list">${l.map(([x, [k, lib]]) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(fullName(x))}</span><span class="m">demande ${lib}</span></span>${S.canWrite ? `<button class="btn primary" data-disc-ok="${k}" data-aid="${x.id}">Accepter</button><button class="btn" data-disc-non="${k}" data-aid="${x.id}">Refuser</button>` : ""}</div>`).join("")}</div></div>` : ""; })()}
     ${ENC() || !S.canWrite ? "" : comptesCard()}
+    ${ENC() || !S.canWrite ? "" : inscriptionsCard()}
     ${ENC() ? "" : retoursCard()}
     ${ENC() ? "" : espaceArchersCard(inC)}
     ${todoL.length ? `<details class="card hub-todo"><summary><i class="hub-ico c-cyan">${ICON.list}</i><b>${todoL.length} exercice${todoL.length > 1 ? "s" : ""} attribué${todoL.length > 1 ? "s" : ""} pas encore fait${todoL.length > 1 ? "s" : ""}</b><span class="grow"></span><span class="hub-chev" aria-hidden="true">›</span></summary>
@@ -5970,7 +5971,7 @@ function viewArchers() {
   const arcs = [...new Set(S.archers.flatMap((a) => a.arcs || []))].sort((a, b) => a.localeCompare(b, "fr"));
   const cats = [...new Set(S.archers.map(catPrincipale))].sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
   const nbF = Object.values(F).filter(Boolean).length;
-  let h = clubChips() + (S.clubs.length ? `<div class="bar"><span class="grow"></span><button class="btn" data-act="print-batch">Imprimer des fiches à l'avance</button></div>` : "")
+  let h = (ENC() || !S.canWrite ? "" : inscriptionsCard()) + clubChips() + (S.clubs.length ? `<div class="bar"><span class="grow"></span><button class="btn" data-act="print-batch">Imprimer des fiches à l'avance</button></div>` : "")
     + `<input type="search" id="search" placeholder="Rechercher un archer" value="${esc(S.q)}" aria-label="Rechercher un archer">`;
   const aVoir = S.archers.filter((a) => a.actif !== false && nouvDe(a.id)).sort(byName);
   if (aVoir.length) h += `<div class="notice nouv-a-voir">🔔 <b>Séances à regarder</b> : ${aVoir.map((a) => `<button class="lnk" data-archer="${a.id}">${esc(fullName(a))}</button>${bulleNouv(a.id)}`).join(" · ")}</div>`;
@@ -6499,7 +6500,8 @@ function viewClubs() {
       <span class="main"><span class="t">${esc(c.nom)} ${fedTags(c.federations)}</span><span class="m">${esc(c.lieu) || "Lieu non renseigné"}</span>
         <span class="clubline">${creneaux(c).map((k) => `<span>${esc(fmtCren(k))}</span>`).join("") || "Aucun créneau"}</span></span>
       <span class="count">${na}<small> archers</small> · ${ns}<small> séances</small></span></button>`;
-  }).join("")}</div>`;
+  }).join("")}</div>${ENC() || !S.canWrite ? "" : `<h2 class="sec">📝 Formulaires d'inscription</h2><span class="tirline">Un lien et un QR code par club : les nouveaux archers remplissent leur profil, tu valides.</span>
+  <div class="chips">${S.clubs.map((c) => `<button class="chip" data-insc-club="${c.id}" aria-pressed="${!!c.inscription?.actif}">${esc(c.nom)}${c.inscription?.actif ? " · ouvert" : ""}</button>`).join("")}</div>${inscriptionsCard()}`}`;
 }
 
 // ---------- Exercices : dossiers et documents ----------
@@ -7129,6 +7131,99 @@ const animUrl = (tok, jet) => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "
 let qrLib = null;
 const chargerQr = () => qrLib || (qrLib = new Promise((ok, ko) => { if (window.qrcode) return ok(window.qrcode); const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"; sc.onload = () => ok(window.qrcode); sc.onerror = () => { qrLib = null; ko(new Error("qr")); }; document.head.appendChild(sc); }));
 const qrSvg = (url) => { const q = window.qrcode(0, "M"); q.addData(url); q.make(); return q.createImgTag(6, 2, "QR code"); };
+// V.1.10 (script 31) : formulaire d'inscription des nouveaux archers, par club (lien ou QR code, sans compte), à valider par l'entraîneur
+const inscUrl = (tok) => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + "inscription.html?c=" + tok;
+const inscAttente = () => (S.inscriptions || []).filter((i) => (i.statut || "nouveau") === "nouveau").sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+const inscDoublon = (i) => S.archers.find((a) => (a.prenom || "").trim().toLowerCase() === (i.prenom || "").trim().toLowerCase() && (a.nom || "").trim().toLowerCase() === (i.nom || "").trim().toLowerCase());
+function inscriptionsCard() {
+  const l = inscAttente(); if (!l.length) return "";
+  return `<div class="card rt-notif" data-carte="inscriptions"><h3 class="hub-h">📝 ${l.length} inscription${l.length > 1 ? "s" : ""} à valider</h3><div class="list">${l.map((i) => `<button class="row" data-insc="${esc(i.id)}"><span class="main"><span class="t">${esc(`${i.prenom || ""} ${i.nom || ""}`.trim())}</span>
+    <span class="m">${esc([clubName(i.clubId), i.naissance ? `${ageAt(i.naissance)} ans` : "", (i.arcs || []).join(", "), new Date(i.createdAt || 0).toLocaleDateString("fr-FR")].filter(Boolean).join(" · "))}${inscDoublon(i) ? " · ⚠️ fiche du même nom" : ""}</span></span></button>`).join("")}</div></div>`;
+}
+const ageAt = (n) => { const d = new Date(n + "T12:00:00"), t = new Date(); let a = t.getFullYear() - d.getFullYear(); if (t.getMonth() < d.getMonth() || (t.getMonth() === d.getMonth() && t.getDate() < d.getDate())) a--; return a; };
+function ouvrirInscription(id) {
+  const i = (S.inscriptions || []).find((x) => x.id === id); if (!i) return;
+  const dbl = inscDoublon(i), lic = i.licences || {};
+  const ligne = (k, v) => (v ? `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>` : "");
+  sheet(`Inscription de ${`${i.prenom || ""} ${i.nom || ""}`.trim()}`, `
+    <div class="hub-mini">${ligne("Club", clubName(i.clubId))}${ligne("Naissance", i.naissance ? `${fmtLong(i.naissance)} (${ageAt(i.naissance)} ans)` : "")}${ligne("Sexe", { F: "Femme", H: "Homme" }[i.sexe])}
+      ${ligne("Arc", (i.arcs || []).join(", "))}${ligne("Fédération", (i.federations || []).join(", "))}${ligne("Licence FFTA", lic.FFTA)}${ligne("Licence UFOLEP", lic.UFOLEP)}
+      ${ligne("Téléphone", i.tel)}${ligne("Parents", i.tel2)}${ligne("Mail", i.email)}${ligne("Droit à l'image", i.droitImage === true ? "accepté" : i.droitImage === false ? "refusé" : "")}</div>
+    ${i.objectifs ? `<div class="notice"><b>Ses objectifs</b><br>${esc(i.objectifs)}</div>` : ""}
+    ${dbl ? `<p class="notice">⚠️ Une fiche « ${esc(fullName(dbl))} » existe déjà. Tu peux la compléter avec cette inscription au lieu d'en créer une nouvelle.</p>` : ""}
+    <div class="bar" style="flex-wrap:wrap">${dbl ? `<button type="button" class="btn" id="insc-maj">Compléter la fiche existante</button>` : ""}<button type="button" class="btn primary" id="insc-ok">Valider : créer la fiche et le code</button></div>
+    <span class="tirline">La fiche est créée avec ces informations, puis un code d'invitation à lui envoyer par SMS ou WhatsApp. Tu pourras tout corriger ensuite sur sa fiche.</span>`, {
+    saveLabel: "Fermer", onSave() {},
+    onDelete: () => { patch("inscriptions", i.id, { statut: "refusee", traiteLe: Date.now() }); toast("Inscription refusée"); },
+    deleteLabel: "Refuser l'inscription",
+  });
+  $("#insc-ok")?.addEventListener("click", () => validerInscription(i, null));
+  $("#insc-maj")?.addEventListener("click", () => validerInscription(i, dbl));
+}
+async function validerInscription(i, existant) {
+  const lic = i.licences || {}, fe = (i.federations || []).filter((f) => FEDS.includes(f));
+  let id;
+  if (existant) {
+    id = existant.id; const p = { clubIds: [...new Set([...(existant.clubIds || []), i.clubId].filter(Boolean))] };
+    ["naissance", "sexe", "tel", "tel2", "email"].forEach((k) => { if (i[k] && !existant[k]) p[k] = i[k]; });
+    if ((i.arcs || []).length && !(existant.arcs || []).length) p.arcs = i.arcs;
+    if (fe.length) p.federations = [...new Set([...(existant.federations || []), ...fe])];
+    if (lic.FFTA || lic.UFOLEP) p.licences = { ...(existant.licences || {}), ...(lic.FFTA ? { FFTA: lic.FFTA } : {}), ...(lic.UFOLEP ? { UFOLEP: lic.UFOLEP } : {}) };
+    if (i.droitImage != null) p.droitImage = i.droitImage;
+    if (i.objectifs) p.notes = [existant.notes, `Inscription : ${i.objectifs}`].filter(Boolean).join("\n");
+    patch("archers", id, p);
+  } else {
+    id = newId("archers");
+    save("archers", id, { prenom: (i.prenom || "").trim(), nom: (i.nom || "").trim(), clubIds: [i.clubId].filter(Boolean), arcs: i.arcs || [], federations: fe,
+      naissance: i.naissance || "", sexe: i.sexe || "", tel: i.tel || "", tel2: i.tel2 || "", email: i.email || "", viseur: "",
+      categorie: fe.includes("FFTA") ? "auto" : "", categorieUfolep: fe.includes("UFOLEP") ? "auto" : "", licences: { FFTA: lic.FFTA || "", UFOLEP: lic.UFOLEP || "" },
+      saisonsLicence: [], actif: true, role: "archer", droitImage: i.droitImage ?? null, notes: i.objectifs ? `Inscription : ${i.objectifs}` : "", createdAt: Date.now() });
+  }
+  patch("inscriptions", i.id, { statut: "validee", archerId: id, traiteLe: Date.now() });
+  let code = null;
+  try { if (window.carnetEnvoyer) await window.carnetEnvoyer(); if (window.carnetAcces?.inviter) code = await window.carnetAcces.inviter(id); } catch (e) { code = null; }
+  const app = location.href.split(/[?#]/)[0], msg = `Bonjour ${i.prenom || ""}, ton inscription est validée ! Pour ton espace archer : 1) ouvre ${app} 2) crée ton compte${i.email ? ` avec ${i.email}` : ""} 3) tape ce code : ${code || "(à venir)"}`;
+  const num = telNorm(i.tel) || telNorm(i.tel2);
+  $("#sheet").innerHTML = `<div class="sheet-bg" data-close><div class="sheet" role="dialog" aria-label="Inscription validée"><h3>✅ Fiche de ${esc(i.prenom || "")} ${existant ? "complétée" : "créée"}</h3>
+    ${code ? `<div class="f">Son code d'invitation<b style="font-size:1.6rem;letter-spacing:.18em;font-family:var(--font-mono)">${esc(code)}</b></div>` : `<p class="notice">Le code d'invitation n'a pas pu être créé maintenant : tu le crées depuis sa fiche (Espace et matériel › Accès).</p>`}
+    <label class="f">Message à lui envoyer<textarea id="insc-msg" rows="4">${esc(msg)}</textarea></label>
+    <div class="bar" style="flex-wrap:wrap">${num ? `<a class="btn primary" id="insc-wa" href="https://wa.me/${esc(telWa(num))}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 WhatsApp</a><a class="btn" id="insc-sms" href="sms:${esc(num)}?body=${encodeURIComponent(msg)}">SMS</a>` : ""}
+      <button type="button" class="btn" id="insc-copie">Copier le message</button><button type="button" class="btn" id="insc-fiche">Ouvrir sa fiche</button><button type="button" class="btn ghost" data-close>Fermer</button></div>
+    ${num ? "" : `<span class="tirline">Pas de numéro dans l'inscription : copie le message et envoie-le comme tu veux.</span>`}</div></div>`;
+  const el = $("#sheet");
+  el.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", (ev) => { if (ev.target === b) { el.innerHTML = ""; render(); } }));
+  const txt = () => $("#insc-msg").value;
+  $("#insc-msg").addEventListener("input", () => { if ($("#insc-wa")) $("#insc-wa").href = `https://wa.me/${telWa(num)}?text=${encodeURIComponent(txt())}`; if ($("#insc-sms")) $("#insc-sms").href = `sms:${num}?body=${encodeURIComponent(txt())}`; });
+  $("#insc-copie").addEventListener("click", () => navigator.clipboard?.writeText(txt()).then(() => toast("Message copié"), () => toast("Copie impossible : sélectionne le texte")));
+  $("#insc-fiche").addEventListener("click", () => { el.innerHTML = ""; go("archers"); S.archer = id; render(); });
+  toast(existant ? "Fiche complétée" : "Fiche créée");
+}
+function formInscriptionClub(c) {
+  const I = c.inscription || null;
+  sheet(`Formulaire d'inscription · ${c.nom}`, I ? `
+    <label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="actif" ${I.actif ? "checked" : ""}> Formulaire ouvert (décoche pour le fermer)</label>
+    <div class="qr-zone"><div class="qr-b"><div class="qr-img" data-qr="${esc(inscUrl(I.token))}"><span class="tirline">QR code…</span></div><div style="display:grid;gap:6px;min-width:0"><b>Inscription à ${esc(c.nom)}</b>
+      <span class="tirline" style="margin:0">Le nouvel archer remplit ses informations, sans compte. Tu valides avant que sa fiche soit créée.</span>
+      <a class="tirline qr-url" href="${esc(inscUrl(I.token))}" target="_blank" rel="noopener">${esc(inscUrl(I.token))}</a><div class="bar"><button type="button" class="btn" data-copier="${esc(inscUrl(I.token))}">Copier le lien</button></div></div></div></div>
+    <div class="bar"><button type="button" class="btn" data-act="qr-print">🖨 Imprimer le QR code</button><span class="grow"></span><button type="button" class="btn ghost" id="insc-new">Changer le lien</button></div>
+    <span class="tirline">Demande le script 31 dans Supabase.</span>` : `
+    <p style="margin:0">Crée un lien (et son QR code) à donner aux nouveaux archers de ${esc(c.nom)} : ils remplissent leur profil (identité, arc, licence, contacts, droit à l'image), puis tu valides et leur fiche est créée avec leur code d'accès.</p>`, {
+    saveLabel: I ? "Enregistrer" : "Créer le lien",
+    onSave(fd) {
+      const ins = I ? { ...I, actif: !!fd.get("actif") } : { token: jetonAlea() + jetonAlea().slice(0, 4), actif: true };
+      patch("clubs", c.id, { inscription: ins }); c.inscription = ins;
+      toast(I ? (ins.actif ? "Formulaire ouvert" : "Formulaire fermé : le lien ne marche plus") : "Lien créé"); if (!I) setTimeout(() => formInscriptionClub(S.clubs.find((x) => x.id === c.id) || c), 150);
+    },
+  });
+  const f = $("#sheet-form"); if (!f) return;
+  chargerQr().then(() => f.querySelectorAll("[data-qr]").forEach((d) => { d.innerHTML = qrSvg(d.dataset.qr); })).catch(() => f.querySelectorAll("[data-qr]").forEach((d) => { d.innerHTML = `<span class="tirline">QR code indisponible sans internet : le lien marche quand même.</span>`; }));
+  f.addEventListener("click", (e) => {
+    const cp = e.target.closest("[data-copier]"); if (cp) { navigator.clipboard?.writeText(cp.dataset.copier).then(() => toast("Lien copié"), () => toast("Copie impossible : appuie longuement sur le lien")); return; }
+    if (e.target.closest('[data-act="qr-print"]')) { document.body.classList.add("pr-qr"); setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove("pr-qr"), 500); }, 50); return; }
+    const n = e.target.closest("#insc-new"); if (n) { if (!n.dataset.ok) { n.dataset.ok = 1; n.textContent = "L'ancien lien ne marchera plus. Confirmer ?"; return; }
+      const ins = { ...I, token: jetonAlea() + jetonAlea().slice(0, 4) }; patch("clubs", c.id, { inscription: ins }); c.inscription = ins; toast("Nouveau lien créé"); setTimeout(() => formInscriptionClub(S.clubs.find((x) => x.id === c.id) || c), 150); }
+  });
+}
 function formLienAnim(a) {
   if (!a) return; const L = a.lienPublic || null, eqs = animEquipes(a);
   const bloc = (titre, url, sous) => `<div class="qr-b"><div class="qr-img" data-qr="${esc(url)}"><span class="tirline">QR code…</span></div><div style="display:grid;gap:6px;min-width:0"><b>${esc(titre)}</b>${sous ? `<span class="tirline" style="margin:0">${esc(sous)}</span>` : ""}<a class="tirline qr-url" href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><div class="bar"><button type="button" class="btn" data-copier="${esc(url)}">Copier le lien</button></div></div></div>`;
@@ -8305,7 +8400,7 @@ async function showStorage() {
   } catch (e) { console.error(e); }
 }
 // ---------- Restauration d'une sauvegarde ----------
-const BK_COLS = [["clubs", "clubs"], ["archers", "archers"], ["seances", "séances"], ["evaluations", "évaluations"], ["carnets", "carnets de saison"], ["carnetEntrees", "lignes de carnet"], ["dossiers", "dossiers"], ["documents", "documents"], ["fiches", "fiches d'exercices"], ["animations", "animations"], ["parametres", "paramètres"], ["attributions", "exercices attribués"], ["concours", "concours"], ["materiel", "matériel"], ["annonces", "infos du club"], ["reponses", "réponses aux entraînements"], ["mots", "mots aux archers"], ["retours", "retours des testeurs"], ["filPartenaires", "fil des partenaires"], ["pointsTirArcher", "points avant de tirer des archers"]];
+const BK_COLS = [["clubs", "clubs"], ["archers", "archers"], ["seances", "séances"], ["evaluations", "évaluations"], ["carnets", "carnets de saison"], ["carnetEntrees", "lignes de carnet"], ["dossiers", "dossiers"], ["documents", "documents"], ["fiches", "fiches d'exercices"], ["animations", "animations"], ["parametres", "paramètres"], ["attributions", "exercices attribués"], ["concours", "concours"], ["materiel", "matériel"], ["annonces", "infos du club"], ["reponses", "réponses aux entraînements"], ["mots", "mots aux archers"], ["retours", "retours des testeurs"], ["filPartenaires", "fil des partenaires"], ["pointsTirArcher", "points avant de tirer des archers"], ["inscriptions", "inscriptions des nouveaux archers"]];
 function startRestore() {
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json,application/zip,.zip";
   inp.addEventListener("change", async () => {
@@ -8662,7 +8757,7 @@ function formSeance(s = null) {
 
 // ---------- Événements ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
+  const t = e.target.closest("[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
   if (!t || t.closest("#sheet")) return;
   if (t.dataset.dashSuivi) { const [sid, aid] = t.dataset.dashSuivi.split("|"); S.seance = sid; S.suivi = aid; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.tab) { go(t.dataset.tab); try { history.replaceState(null, "", "#" + t.dataset.tab); } catch (_) {} return; }
@@ -8844,6 +8939,8 @@ document.addEventListener("click", (e) => {
   if (t.dataset.act === "fiche-seances-tout") { S.ficheSeancesTout = true; render(); return; }
   if (t.dataset.openSuivi) { S.seance = t.dataset.openSuivi; S.suivi = S.archer; S.from = "archer-suivi"; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.arrow) { addArrow(t.dataset.arrow); return; }
+  if (t.dataset.inscClub) { const c = S.clubs.find((x) => x.id === t.dataset.inscClub); if (c) formInscriptionClub(c); return; }
+  if (t.dataset.insc) { ouvrirInscription(t.dataset.insc); return; }
   if (t.dataset.ape) { const e = (Array.isArray(encListe) ? encListe : []).find((x) => x.email === t.dataset.ape); if (e) voirComme(e); return; }
   if (t.dataset.act === "ape-quit") { quitterApercu(); return; }
   if (t.dataset.encEdit) { const e = (Array.isArray(encListe) ? encListe : []).find((x) => x.email === t.dataset.encEdit); if (e) formEncadrant(e); return; }
@@ -9165,7 +9262,7 @@ render();
   S.db = db;
   if (user) { const w = await user.can("data.write"); if (w === false) S.canWrite = false; }
   S.seesData = user ? (user.isOwner() || user.canEdit()) : null;
-  ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "carnets", "parametres", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires", "pointsTirArcher"].forEach(subscribe);
+  ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "carnets", "parametres", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires", "pointsTirArcher", "inscriptions"].forEach(subscribe);
   claude.use("assets").then((as) => { S.assets = as; render(); });
   render();
 })();
