@@ -6842,9 +6842,9 @@ function supprimerArcher(a) {
 function rgpdCard() {
   const l = (S.rgpd || []).filter((x) => x.statut === "nouveau"); if (!l.length) return "";
   return `<div class="card rt-notif" data-carte="rgpd"><h3 class="hub-h">🔒 ${l.length} demande${l.length > 1 ? "s" : ""} de suppression de données</h3>${l.map((x) => { const a = S.archers.find((y) => y.id === x.archerId);
-    return `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(a ? fullName(a) : "Archer déjà supprimé")}</span><span class="m">le ${esc(new Date(x.createdAt || 0).toLocaleDateString("fr-FR"))}${x.message ? " · « " + esc(x.message) + " »" : ""}</span></span>
+    return `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(a ? fullName(a) : "Archer déjà supprimé")}</span><span class="m">le ${esc(new Date(x.createdAt || 0).toLocaleDateString("fr-FR"))} · à faire avant le ${esc(new Date((x.createdAt || 0) + 30 * 864e5).toLocaleDateString("fr-FR"))}${x.message ? " · « " + esc(x.message) + " »" : ""}</span></span>
       ${a ? `<button class="btn danger" data-rgpd-sup="${esc(x.id)}">Supprimer ses données</button>` : ""}<button class="btn ghost" data-rgpd-ok="${esc(x.id)}">Marquer traitée</button></div>`; }).join("")}
-    <span class="tirline" style="margin:0">La CNIL demande de répondre dans le mois. Pense aussi à supprimer son compte dans Supabase › Authentication › Users.</span></div>`;
+    <span class="tirline" style="margin:0">À traiter sous 30 jours (c'est ce qui est annoncé aux archers). Pense aussi à supprimer son compte dans Supabase › Authentication › Users.</span></div>`;
 }
 const derniereActivite = (a) => Math.max(a.createdAt || 0, a.updatedAt || 0, ...S.seances.filter((s) => (s.presents || []).includes(a.id)).map((s) => dObj(s.date).getTime()),
   ...S.concours.filter((c) => c.resultats && a.id in c.resultats).map((c) => dObj(c.date).getTime()));

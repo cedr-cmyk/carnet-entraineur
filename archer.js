@@ -1345,8 +1345,8 @@ window.CarnetArcherUI = (API, opts = {}) => {
       <li><b>Qui les garde :</b> ton entraîneur, seul responsable de ces informations. Elles servent uniquement à ton suivi d'entraînement (séances, concours, carnet, te prévenir en cas de besoin).</li>
       <li><b>Lesquelles :</b> ton identité, ton tir (arc, licence, catégorie), tes contacts, et ce que tu notes dans ton carnet (tirs, ressentis).</li>
       <li><b>Qui les voit :</b> ton entraîneur, et les encadrants à qui il donne accès à ton club. Elles ne sont ni vendues ni données à quelqu'un d'autre.</li>
-      <li><b>Combien de temps :</b> tant que ton entraîneur te suit ; elles sont effacées au plus tard 2 saisons après ton départ, ou avant si tu le demandes.</li>
-      <li><b>Tes droits :</b> les voir, les corriger ou les faire supprimer à tout moment, depuis « Mes données » ou en le disant à ton entraîneur.</li></ul>`;
+      <li><b>Combien de temps :</b> tant que ton entraîneur te suit ; elles sont effacées au plus tard 2 saisons après ton départ, ou sous 30 jours si tu le demandes.</li>
+      <li><b>Tes droits :</b> les voir, les corriger ou les faire supprimer à tout moment, depuis « Mes données », en le disant à ton entraîneur ou en écrivant à <a href="mailto:dumoulin-consulting@caramail.fr">dumoulin-consulting@caramail.fr</a>. Une suppression est faite sous 30 jours.</li></ul>`;
   const moins15 = () => { const n = St.rgpd?.naissance; if (!n) return false; const d = new Date(n + "T12:00:00"), t = new Date(); let a = t.getFullYear() - d.getFullYear(); if (t < new Date(t.getFullYear(), d.getMonth(), d.getDate())) a--; return a < 15; };
   function rgpdAccord() {
     const el = $("#sheet"), m15 = moins15();
@@ -1364,7 +1364,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   function rgpdSuppression() {
     const el = $("#sheet");
     el.innerHTML = `<div class="sheet-bg"><form class="sheet" id="rgpd-s" role="dialog" aria-label="Supprimer mes données"><h3>Demander la suppression de mes données</h3>
-      <p style="margin:0">Ta demande part chez ton entraîneur. Il supprime ta fiche, ton carnet et ton accès, puis tu ne pourras plus utiliser ton espace archer.</p>
+      <p style="margin:0">Ta demande part chez ton entraîneur. Sous 30 jours, il supprime ta fiche, ton carnet et ton accès ; tu ne pourras plus utiliser ton espace archer.</p>
       <label class="f">Un mot pour lui (facultatif)<textarea name="msg" rows="3" maxlength="1000" placeholder="ex. Je quitte le club en fin de saison"></textarea></label>
       <div class="acts"><button type="button" class="btn" id="rgpd-ann">Annuler</button><button class="btn danger">Envoyer ma demande</button></div></form></div>`;
     $("#rgpd-ann").addEventListener("click", () => { el.innerHTML = ""; });

@@ -935,7 +935,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.71.8", date: "2026-11-29", site: "1.10.51", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.72.9", date: "2026-11-29", site: "1.10.51", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -2284,8 +2284,8 @@ window.CarnetArcherUI = (API, opts = {}) => {
       <li><b>Qui les garde :</b> ton entraîneur, seul responsable de ces informations. Elles servent uniquement à ton suivi d'entraînement (séances, concours, carnet, te prévenir en cas de besoin).</li>
       <li><b>Lesquelles :</b> ton identité, ton tir (arc, licence, catégorie), tes contacts, et ce que tu notes dans ton carnet (tirs, ressentis).</li>
       <li><b>Qui les voit :</b> ton entraîneur, et les encadrants à qui il donne accès à ton club. Elles ne sont ni vendues ni données à quelqu'un d'autre.</li>
-      <li><b>Combien de temps :</b> tant que ton entraîneur te suit ; elles sont effacées au plus tard 2 saisons après ton départ, ou avant si tu le demandes.</li>
-      <li><b>Tes droits :</b> les voir, les corriger ou les faire supprimer à tout moment, depuis « Mes données » ou en le disant à ton entraîneur.</li></ul>`;
+      <li><b>Combien de temps :</b> tant que ton entraîneur te suit ; elles sont effacées au plus tard 2 saisons après ton départ, ou sous 30 jours si tu le demandes.</li>
+      <li><b>Tes droits :</b> les voir, les corriger ou les faire supprimer à tout moment, depuis « Mes données », en le disant à ton entraîneur ou en écrivant à <a href="mailto:dumoulin-consulting@caramail.fr">dumoulin-consulting@caramail.fr</a>. Une suppression est faite sous 30 jours.</li></ul>`;
   const moins15 = () => { const n = St.rgpd?.naissance; if (!n) return false; const d = new Date(n + "T12:00:00"), t = new Date(); let a = t.getFullYear() - d.getFullYear(); if (t < new Date(t.getFullYear(), d.getMonth(), d.getDate())) a--; return a < 15; };
   function rgpdAccord() {
     const el = $("#sheet"), m15 = moins15();
@@ -2303,7 +2303,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   function rgpdSuppression() {
     const el = $("#sheet");
     el.innerHTML = `<div class="sheet-bg"><form class="sheet" id="rgpd-s" role="dialog" aria-label="Supprimer mes données"><h3>Demander la suppression de mes données</h3>
-      <p style="margin:0">Ta demande part chez ton entraîneur. Il supprime ta fiche, ton carnet et ton accès, puis tu ne pourras plus utiliser ton espace archer.</p>
+      <p style="margin:0">Ta demande part chez ton entraîneur. Sous 30 jours, il supprime ta fiche, ton carnet et ton accès ; tu ne pourras plus utiliser ton espace archer.</p>
       <label class="f">Un mot pour lui (facultatif)<textarea name="msg" rows="3" maxlength="1000" placeholder="ex. Je quitte le club en fin de saison"></textarea></label>
       <div class="acts"><button type="button" class="btn" id="rgpd-ann">Annuler</button><button class="btn danger">Envoyer ma demande</button></div></form></div>`;
     $("#rgpd-ann").addEventListener("click", () => { el.innerHTML = ""; });
@@ -8689,9 +8689,9 @@ function supprimerArcher(a) {
 function rgpdCard() {
   const l = (S.rgpd || []).filter((x) => x.statut === "nouveau"); if (!l.length) return "";
   return `<div class="card rt-notif" data-carte="rgpd"><h3 class="hub-h">🔒 ${l.length} demande${l.length > 1 ? "s" : ""} de suppression de données</h3>${l.map((x) => { const a = S.archers.find((y) => y.id === x.archerId);
-    return `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(a ? fullName(a) : "Archer déjà supprimé")}</span><span class="m">le ${esc(new Date(x.createdAt || 0).toLocaleDateString("fr-FR"))}${x.message ? " · « " + esc(x.message) + " »" : ""}</span></span>
+    return `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(a ? fullName(a) : "Archer déjà supprimé")}</span><span class="m">le ${esc(new Date(x.createdAt || 0).toLocaleDateString("fr-FR"))} · à faire avant le ${esc(new Date((x.createdAt || 0) + 30 * 864e5).toLocaleDateString("fr-FR"))}${x.message ? " · « " + esc(x.message) + " »" : ""}</span></span>
       ${a ? `<button class="btn danger" data-rgpd-sup="${esc(x.id)}">Supprimer ses données</button>` : ""}<button class="btn ghost" data-rgpd-ok="${esc(x.id)}">Marquer traitée</button></div>`; }).join("")}
-    <span class="tirline" style="margin:0">La CNIL demande de répondre dans le mois. Pense aussi à supprimer son compte dans Supabase › Authentication › Users.</span></div>`;
+    <span class="tirline" style="margin:0">À traiter sous 30 jours (c'est ce qui est annoncé aux archers). Pense aussi à supprimer son compte dans Supabase › Authentication › Users.</span></div>`;
 }
 const derniereActivite = (a) => Math.max(a.createdAt || 0, a.updatedAt || 0, ...S.seances.filter((s) => (s.presents || []).includes(a.id)).map((s) => dObj(s.date).getTime()),
   ...S.concours.filter((c) => c.resultats && a.id in c.resultats).map((c) => dObj(c.date).getTime()));
