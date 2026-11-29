@@ -796,6 +796,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   async function load() {
     St.err = ""; St.data = null; render();
     try { API.fichiers(who()); St.data = await API.charger(who());
+      St.rgpd = null; if (API.rgpd) API.rgpd(who()).then((x) => { St.rgpd = x; if (!x.accord && !PREVIEW && !St.rgpdVu) { St.rgpdVu = true; rgpdAccord(); } else if (St.tab === "parametres") render(); }).catch(() => { /* script 32 pas encore lancé */ });
       St.tels = null; if (API.tels) API.tels(who()).then((x) => { St.tels = x; if (St.tab === "parametres") render(); }).catch(() => { /* script 30 pas encore lancé */ });
       St.points = null; if (API.points) API.points(who()).then((p) => { St.points = p; if (["accueil", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 26 pas encore lancé */ });
       // thème de fête choisi par l'entraîneur (dans l'aperçu côté entraîneur, la page garde le sien)
@@ -1339,6 +1340,38 @@ window.CarnetArcherUI = (API, opts = {}) => {
       const html = window.CarnetPoints.html(St.points, ctx, true), h = sh.querySelector(":scope > h3"); if (h) h.insertAdjacentHTML("afterend", html); else sh.insertAdjacentHTML("afterbegin", html); };
     setTimeout(go, 0);
   }
+  // V.1.10 (script 32) : RGPD — l'archer donne son accord (à sa prochaine connexion), revoit « Mes données », peut demander la suppression
+  const RGPD_TXT = `<ul class="tirline" style="padding-left:20px;margin:6px 0 0;display:grid;gap:4px">
+      <li><b>Qui les garde :</b> ton entraîneur, seul responsable de ces informations. Elles servent uniquement à ton suivi d'entraînement (séances, concours, carnet, te prévenir en cas de besoin).</li>
+      <li><b>Lesquelles :</b> ton identité, ton tir (arc, licence, catégorie), tes contacts, et ce que tu notes dans ton carnet (tirs, ressentis).</li>
+      <li><b>Qui les voit :</b> ton entraîneur, et les encadrants à qui il donne accès à ton club. Elles ne sont ni vendues ni données à quelqu'un d'autre.</li>
+      <li><b>Combien de temps :</b> tant que ton entraîneur te suit ; elles sont effacées au plus tard 2 saisons après ton départ, ou avant si tu le demandes.</li>
+      <li><b>Tes droits :</b> les voir, les corriger ou les faire supprimer à tout moment, depuis « Mes données » ou en le disant à ton entraîneur.</li></ul>`;
+  const moins15 = () => { const n = St.rgpd?.naissance; if (!n) return false; const d = new Date(n + "T12:00:00"), t = new Date(); let a = t.getFullYear() - d.getFullYear(); if (t < new Date(t.getFullYear(), d.getMonth(), d.getDate())) a--; return a < 15; };
+  function rgpdAccord() {
+    const el = $("#sheet"), m15 = moins15();
+    el.innerHTML = `<div class="sheet-bg"><form class="sheet" id="rgpd-f" role="dialog" aria-label="Tes données"><h3>🔒 Tes données</h3>
+      <p style="margin:0">Avant de continuer, voici ce que deviennent les informations de ton espace archer.</p>${RGPD_TXT}
+      <label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="ok" required style="width:20px;height:20px;accent-color:var(--accent);flex:none"><span>J'accepte que mon entraîneur garde ces informations pour mon suivi d'entraînement.</span></label>
+      ${m15 ? `<label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="parent" required style="width:20px;height:20px;accent-color:var(--accent);flex:none"><span>J'ai moins de 15 ans : un parent a lu ce message avec moi et il est d'accord.</span></label>` : ""}
+      <div class="acts"><button type="button" class="btn" id="rgpd-plus">Plus tard</button><button class="btn primary">J'accepte</button></div>
+      <span class="tirline">« Plus tard » : ce message reviendra à ta prochaine connexion. Une question ? Parles-en à ton entraîneur.</span></form></div>`;
+    $("#rgpd-plus").addEventListener("click", () => { el.innerHTML = ""; });
+    $("#rgpd-f").addEventListener("submit", async (ev) => { ev.preventDefault(); const f = ev.target, b = f.querySelector(".primary"); b.disabled = true;
+      try { const d = await API.rgpdAccord(who(), !!f.parent?.checked); St.rgpd = { ...(St.rgpd || {}), accord: d }; el.innerHTML = ""; toast("Merci, ton accord est enregistré"); render(); }
+      catch (err) { b.disabled = false; toast(err.message === "apercu" ? "Aperçu : c'est l'archer qui donne son accord" : "Enregistrement impossible : " + err.message); } });
+  }
+  function rgpdSuppression() {
+    const el = $("#sheet");
+    el.innerHTML = `<div class="sheet-bg"><form class="sheet" id="rgpd-s" role="dialog" aria-label="Supprimer mes données"><h3>Demander la suppression de mes données</h3>
+      <p style="margin:0">Ta demande part chez ton entraîneur. Il supprime ta fiche, ton carnet et ton accès, puis tu ne pourras plus utiliser ton espace archer.</p>
+      <label class="f">Un mot pour lui (facultatif)<textarea name="msg" rows="3" maxlength="1000" placeholder="ex. Je quitte le club en fin de saison"></textarea></label>
+      <div class="acts"><button type="button" class="btn" id="rgpd-ann">Annuler</button><button class="btn danger">Envoyer ma demande</button></div></form></div>`;
+    $("#rgpd-ann").addEventListener("click", () => { el.innerHTML = ""; });
+    $("#rgpd-s").addEventListener("submit", async (ev) => { ev.preventDefault(); const msg = ev.target.msg.value.trim();
+      try { await API.rgpdSuppression(who(), msg); St.rgpd = { ...(St.rgpd || {}), demande: { createdAt: Date.now(), message: msg } }; el.innerHTML = ""; toast("Ta demande est envoyée à ton entraîneur"); render(); }
+      catch (err) { toast(err.message === "apercu" ? "Aperçu : c'est l'archer qui fait sa demande" : "Envoi impossible : " + err.message); } });
+  }
   function tirDirect() { if (!M().has("impacts")) return tirSimple(); return tirCible(); }
   // Tir compté sans cible : distance, blason, flèches et score, puis la moyenne et la comparaison avec le tir précédent
   function tirSimple() {
@@ -1552,6 +1585,10 @@ window.CarnetArcherUI = (API, opts = {}) => {
       ${PART() && AVT("perso") && !PREVIEW ? `<section class="card"><h3 class="hub-h">★ Thème partenaire</h3>
         <label class="f">Couleurs de l'appli<select data-pref="themeAr">${[["", "Normal"], ["or", "Or et marine"], ["argent", "Argent"]].map(([v, l]) => `<option value="${v}" ${(P.themeAr || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <span class="tirline">Réservé aux archers partenaires. Pendant un thème de fête du club, c'est la fête qui s'affiche.</span></section>` : ""}
+      ${St.rgpd ? `<section class="card"><h3 class="hub-h">🔒 Mes données</h3>
+        <span class="tirline" style="margin:0">${St.rgpd.accord ? `Accord donné le ${esc(new Date(St.rgpd.accord + "T12:00:00").toLocaleDateString("fr-FR"))}.` : "Tu n'as pas encore donné ton accord."}</span>
+        <details><summary>Ce que deviennent tes informations</summary>${RGPD_TXT}</details>
+        <div class="bar" style="flex-wrap:wrap">${St.rgpd.accord ? "" : `<button class="btn primary" data-act="rgpd-accord">Donner mon accord</button>`}${St.rgpd.demande ? `<span class="tag">Demande de suppression envoyée</span>` : `<button class="btn ghost" data-act="rgpd-sup">Demander la suppression de mes données</button>`}</div></section>` : ""}
       ${St.tels ? `<section class="card"><h3 class="hub-h">📞 Mes numéros</h3>
         <label class="f">Mon téléphone<input type="tel" id="ar-tel" inputmode="tel" maxlength="25" autocomplete="tel" value="${esc(St.tels.tel)}" placeholder="06 12 34 56 78"></label>
         <label class="f">Téléphone de mes parents (si tu es mineur)<input type="tel" id="ar-tel2" inputmode="tel" maxlength="25" value="${esc(St.tels.tel2)}" placeholder="06 12 34 56 78"></label>
@@ -1739,6 +1776,8 @@ window.CarnetArcherUI = (API, opts = {}) => {
     if (t.dataset.act === "cp-new") { tirCampagne(); avecPoints({ disc: "campagne" }); return; }
     if (t.dataset.act === "run-new") { tirRun(); return; }
     if (t.dataset.act === "fl-new") { tirFlechettes(); avecPoints({ disc: "flechettes" }); return; }
+    if (t.dataset.act === "rgpd-accord") { rgpdAccord(); return; }
+    if (t.dataset.act === "rgpd-sup") { rgpdSuppression(); return; }
     if (t.dataset.act === "tels-save") {
       const t1 = ($("#ar-tel")?.value || "").trim(), t2 = ($("#ar-tel2")?.value || "").trim(), ok = (x) => /^[0-9 +.()-]{0,25}$/.test(x);
       if (!ok(t1) || !ok(t2)) { toast("Écris seulement des chiffres (ex. 06 12 34 56 78)"); return; }

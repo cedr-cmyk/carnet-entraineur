@@ -4019,6 +4019,7 @@ function viewAccueil() {
       return l.length ? `<div class="card" data-carte="demandes"><div class="hub-bar"><h3 class="hub-h">🙋 Demandes d'accès des archers</h3></div><div class="list">${l.map(([x, [k, lib]]) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(fullName(x))}</span><span class="m">demande ${lib}</span></span>${S.canWrite ? `<button class="btn primary" data-disc-ok="${k}" data-aid="${x.id}">Accepter</button><button class="btn" data-disc-non="${k}" data-aid="${x.id}">Refuser</button>` : ""}</div>`).join("")}</div></div>` : ""; })()}
     ${ENC() || !S.canWrite ? "" : comptesCard()}
     ${ENC() || !S.canWrite ? "" : inscriptionsCard()}
+    ${ENC() || !S.canWrite ? "" : rgpdCard()}
     ${ENC() ? "" : retoursCard()}
     ${ENC() ? "" : espaceArchersCard(inC)}
     ${todoL.length ? `<details class="card hub-todo"><summary><i class="hub-ico c-cyan">${ICON.list}</i><b>${todoL.length} exercice${todoL.length > 1 ? "s" : ""} attribué${todoL.length > 1 ? "s" : ""} pas encore fait${todoL.length > 1 ? "s" : ""}</b><span class="grow"></span><span class="hub-chev" aria-hidden="true">›</span></summary>
@@ -4223,6 +4224,9 @@ async function previewArcher(aid, testWrite = false) {
       if (cible) { if (!e.membres.includes(cible)) throw new Error("pas dans ton equipe"); if (compte) es.scores[cible] = compte; else delete es.scores[cible]; }
       await S.db.collection("animations").doc(animId).set({ ...data, updatedAt: Date.now() }); return es?.id || null; } };
   // V.1.10 : points à vérifier avant de tirer
+  api.rgpd = async () => ({ accord: a.accordRgpd || "", naissance: a.naissance || "", demande: (S.rgpd || []).find((x) => x.id === "sup_" + aid && x.statut === "nouveau") || null });
+  api.rgpdAccord = async () => { throw new Error("apercu"); };
+  api.rgpdSuppression = async () => { throw new Error("apercu"); };
   api.tels = async () => ({ tel: a.tel || "", tel2: a.tel2 || "" });
   api.telsEcrire = async (_, t1, t2) => { if (!testWrite) throw new Error("apercu"); a.tel = t1; a.tel2 = t2; patch("archers", aid, { tel: t1, tel2: t2 }); };
   api.points = async () => ({ coach: a.pointsTir || [], archer: (S.pointsTirArcher || []).find((x) => x.id === aid)?.points || [] });
@@ -4610,6 +4614,7 @@ function viewArcher() {
         return `<span>${fedTags([f])} ${esc([cat, lic ? "licence " + lic : ""].filter(Boolean).join(" · "))}</span>`;
       }).join("") || "Fédération non renseignée"}</span></div>
     ${contactBar(a)}
+    ${ENC() ? "" : `<span class="tirline" style="margin:0">🔒 Accord données : ${a.accordRgpd ? `donné le ${esc(new Date(a.accordRgpd + "T12:00:00").toLocaleDateString("fr-FR"))}${a.accordRgpdParent ? " (avec un parent)" : ""}` : "pas encore donné (il lui sera demandé à sa prochaine connexion)"}</span>`}
     ${nouvFicheCard(a)}
     <div class="seg-mode ptabs ftabs" role="tablist" aria-label="Rubriques de la fiche">${FT.map(([k, l]) => `<button role="tab" data-ftab="${k}" aria-pressed="${ft === k}" aria-selected="${ft === k}">${l}</button>`).join("")}</div>
     ${corps}`;
@@ -5312,7 +5317,7 @@ const inscUrl = (tok) => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + 
 const inscAttente = () => (S.inscriptions || []).filter((i) => (i.statut || "nouveau") === "nouveau").sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 const inscDoublon = (i) => S.archers.find((a) => (a.prenom || "").trim().toLowerCase() === (i.prenom || "").trim().toLowerCase() && (a.nom || "").trim().toLowerCase() === (i.nom || "").trim().toLowerCase());
 function inscriptionsCard() {
-  const l = inscAttente(); if (!l.length) return "";
+  purgeInscriptions(); const l = inscAttente(); if (!l.length) return "";
   return `<div class="card rt-notif" data-carte="inscriptions"><h3 class="hub-h">📝 ${l.length} inscription${l.length > 1 ? "s" : ""} à valider</h3><div class="list">${l.map((i) => `<button class="row" data-insc="${esc(i.id)}"><span class="main"><span class="t">${esc(`${i.prenom || ""} ${i.nom || ""}`.trim())}</span>
     <span class="m">${esc([clubName(i.clubId), i.naissance ? `${ageAt(i.naissance)} ans` : "", (i.arcs || []).join(", "), new Date(i.createdAt || 0).toLocaleDateString("fr-FR")].filter(Boolean).join(" · "))}${inscDoublon(i) ? " · ⚠️ fiche du même nom" : ""}</span></span></button>`).join("")}</div></div>`;
 }
@@ -6283,6 +6288,7 @@ function viewData() {
       <span class="tirline">La sauvegarde complète (ZIP) contient aussi tes fichiers : fiches, classements PDF, règlements.</span>
       <div id="storage"></div>
     </div>
+    ${conservationCard()}
     <h2 class="sec">Carnets d'entraînement</h2>
     ${viewCarnetsData()}`,
   };
@@ -6577,7 +6583,7 @@ async function showStorage() {
   } catch (e) { console.error(e); }
 }
 // ---------- Restauration d'une sauvegarde ----------
-const BK_COLS = [["clubs", "clubs"], ["archers", "archers"], ["seances", "séances"], ["evaluations", "évaluations"], ["carnets", "carnets de saison"], ["carnetEntrees", "lignes de carnet"], ["dossiers", "dossiers"], ["documents", "documents"], ["fiches", "fiches d'exercices"], ["animations", "animations"], ["parametres", "paramètres"], ["attributions", "exercices attribués"], ["concours", "concours"], ["materiel", "matériel"], ["annonces", "infos du club"], ["reponses", "réponses aux entraînements"], ["mots", "mots aux archers"], ["retours", "retours des testeurs"], ["filPartenaires", "fil des partenaires"], ["pointsTirArcher", "points avant de tirer des archers"], ["inscriptions", "inscriptions des nouveaux archers"]];
+const BK_COLS = [["clubs", "clubs"], ["archers", "archers"], ["seances", "séances"], ["evaluations", "évaluations"], ["carnets", "carnets de saison"], ["carnetEntrees", "lignes de carnet"], ["dossiers", "dossiers"], ["documents", "documents"], ["fiches", "fiches d'exercices"], ["animations", "animations"], ["parametres", "paramètres"], ["attributions", "exercices attribués"], ["concours", "concours"], ["materiel", "matériel"], ["annonces", "infos du club"], ["reponses", "réponses aux entraînements"], ["mots", "mots aux archers"], ["retours", "retours des testeurs"], ["filPartenaires", "fil des partenaires"], ["pointsTirArcher", "points avant de tirer des archers"], ["inscriptions", "inscriptions des nouveaux archers"], ["rgpd", "demandes RGPD des archers"]];
 function startRestore() {
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json,application/zip,.zip";
   inp.addEventListener("change", async () => {
@@ -6818,6 +6824,44 @@ function formClub(c = null) {
   $("#cren-add").addEventListener("click", () => addCren());
 }
 
+// suppression complète d'un archer et de ses données (RGPD) : présences, évaluations, carnets, entrées, mots, retours, points, résultats, accès
+function supprimerArcher(a) {
+  S.seances.filter((s) => (s.presents || []).includes(a.id)).forEach((s) => patch("seances", s.id, { presents: s.presents.filter((x) => x !== a.id) }));
+  S.evaluations.filter((e) => e.archerId === a.id).forEach((e) => remove("evaluations", e.id));
+  S.carnets.filter((c) => c.archerId === a.id).forEach((c) => remove("carnets", c.id));
+  S.attributions.filter((x) => x.archerId === a.id).forEach((x) => remove("attributions", x.id));
+  (S.mots || []).filter((x) => x.archerId === a.id).forEach((x) => remove("mots", x.id));
+  (S.retours || []).filter((x) => x.archerId === a.id).forEach((x) => remove("retours", x.id));
+  (S.pointsTirArcher || []).filter((x) => x.id === a.id).forEach((x) => remove("pointsTirArcher", x.id));
+  S.concours.filter((c) => c.resultats && a.id in c.resultats).forEach((c) => { const r = { ...c.resultats }; delete r[a.id]; save("concours", c.id, { ...Object.fromEntries(Object.entries(c).filter(([k]) => k !== "id")), resultats: r }); });
+  S.db.collection("carnetEntrees").where("archerId", "==", a.id).get().then((snap) => snap.docs.forEach((d) => remove("carnetEntrees", d.id))).catch(console.error);
+  if (window.carnetAcces?.retirer) window.carnetAcces.retirer(null, a.id).catch(() => {});
+  remove("archers", a.id); if (S.archer === a.id) S.archer = null;
+}
+// V.1.10 (script 32) : demandes RGPD des archers, et durée de conservation (2 saisons après le départ)
+function rgpdCard() {
+  const l = (S.rgpd || []).filter((x) => x.statut === "nouveau"); if (!l.length) return "";
+  return `<div class="card rt-notif" data-carte="rgpd"><h3 class="hub-h">🔒 ${l.length} demande${l.length > 1 ? "s" : ""} de suppression de données</h3>${l.map((x) => { const a = S.archers.find((y) => y.id === x.archerId);
+    return `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(a ? fullName(a) : "Archer déjà supprimé")}</span><span class="m">le ${esc(new Date(x.createdAt || 0).toLocaleDateString("fr-FR"))}${x.message ? " · « " + esc(x.message) + " »" : ""}</span></span>
+      ${a ? `<button class="btn danger" data-rgpd-sup="${esc(x.id)}">Supprimer ses données</button>` : ""}<button class="btn ghost" data-rgpd-ok="${esc(x.id)}">Marquer traitée</button></div>`; }).join("")}
+    <span class="tirline" style="margin:0">La CNIL demande de répondre dans le mois. Pense aussi à supprimer son compte dans Supabase › Authentication › Users.</span></div>`;
+}
+const derniereActivite = (a) => Math.max(a.createdAt || 0, a.updatedAt || 0, ...S.seances.filter((s) => (s.presents || []).includes(a.id)).map((s) => dObj(s.date).getTime()),
+  ...S.concours.filter((c) => c.resultats && a.id in c.resultats).map((c) => dObj(c.date).getTime()));
+const aEffacer = () => S.archers.filter((a) => a.actif === false && Date.now() - derniereActivite(a) > 2 * 365 * 864e5);
+function conservationCard() {
+  if (ENC() || !S.canWrite) return "";
+  const l = aEffacer();
+  return `<h2 class="sec">🔒 Conservation des données (RGPD)</h2><div class="card" style="gap:8px">
+    <span class="tirline" style="margin:0">Règle du carnet : les données d'un archer sont effacées au plus tard 2 saisons après son départ (archer passé « inactif » et sans séance ni concours depuis 2 ans). Les demandes d'inscription traitées sont effacées après un an.</span>
+    ${l.length ? `<b>${l.length} fiche${l.length > 1 ? "s" : ""} à effacer</b><div class="list">${l.map((a) => `<label class="row"><span class="main"><span class="t">${esc(fullName(a))}</span><span class="m">dernière activité : ${esc(new Date(derniereActivite(a)).toLocaleDateString("fr-FR"))}</span></span><input type="checkbox" data-effacer="${esc(a.id)}" checked></label>`).join("")}</div>
+      <div class="bar"><button class="btn danger" data-act="rgpd-purge">Effacer les fiches cochées</button></div>` : `<span class="tirline" style="margin:0">✅ Aucune fiche à effacer pour l'instant.</span>`}</div>`;
+}
+let purgeFaite = false;
+function purgeInscriptions() {
+  if (purgeFaite || ENC() || !S.canWrite || !S.inscriptions) return; purgeFaite = true;
+  S.inscriptions.filter((i) => i.statut && i.statut !== "nouveau" && Date.now() - (i.traiteLe || i.createdAt || 0) > 365 * 864e5).forEach((i) => remove("inscriptions", i.id));
+}
 function formArcher(a = null, presetClub = null) {
   const clubIds = a?.clubIds || [presetClub || (S.club !== "all" ? S.club : S.clubs[0]?.id)].filter(Boolean);
   const feds = a?.federations || [...new Set(clubIds.flatMap((id) => club(id)?.federations || []))];
@@ -6860,14 +6904,7 @@ function formArcher(a = null, presetClub = null) {
           actif: !fd.get("inactif"), role: fd.get("role") || "archer", notes: a?.notes || "", createdAt: a?.createdAt || Date.now() };
         save("archers", a?.id || newId("archers"), garderChamps(a, data)); toast(a ? "Archer enregistré" : "Archer ajouté");
       },
-      onDelete: a ? () => {
-        S.seances.filter((s) => (s.presents || []).includes(a.id)).forEach((s) => patch("seances", s.id, { presents: s.presents.filter((x) => x !== a.id) }));
-        S.evaluations.filter((e) => e.archerId === a.id).forEach((e) => remove("evaluations", e.id));
-        S.carnets.filter((c) => c.archerId === a.id).forEach((c) => remove("carnets", c.id));
-        S.attributions.filter((x) => x.archerId === a.id).forEach((x) => remove("attributions", x.id));
-        S.db.collection("carnetEntrees").where("archerId", "==", a.id).get().then((snap) => snap.docs.forEach((d) => remove("carnetEntrees", d.id))).catch(console.error);
-        remove("archers", a.id); S.archer = null; toast("Archer supprimé"); render();
-      } : null,
+      onDelete: a ? () => { supprimerArcher(a); toast("Archer supprimé"); render(); } : null,
       deleteLabel: "Supprimer l'archer",
     });
   $("#fed-pick").addEventListener("change", (e) => {
@@ -6934,7 +6971,7 @@ function formSeance(s = null) {
 
 // ---------- Événements ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
+  const t = e.target.closest("[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
   if (!t || t.closest("#sheet")) return;
   if (t.dataset.dashSuivi) { const [sid, aid] = t.dataset.dashSuivi.split("|"); S.seance = sid; S.suivi = aid; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.tab) { go(t.dataset.tab); try { history.replaceState(null, "", "#" + t.dataset.tab); } catch (_) {} return; }
@@ -7116,6 +7153,13 @@ document.addEventListener("click", (e) => {
   if (t.dataset.act === "fiche-seances-tout") { S.ficheSeancesTout = true; render(); return; }
   if (t.dataset.openSuivi) { S.seance = t.dataset.openSuivi; S.suivi = S.archer; S.from = "archer-suivi"; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.arrow) { addArrow(t.dataset.arrow); return; }
+  if (t.dataset.rgpdOk) { patch("rgpd", t.dataset.rgpdOk, { statut: "traitee", traiteLe: Date.now() }); toast("Demande marquée traitée"); return; }
+  if (t.dataset.rgpdSup) { const x = (S.rgpd || []).find((y) => y.id === t.dataset.rgpdSup), a = x && S.archers.find((y) => y.id === x.archerId); if (!a) return;
+    if (!t.dataset.ok) { t.dataset.ok = 1; t.textContent = `Sûr ? Tout ce qui concerne ${a.prenom || "l'archer"} sera effacé`; return; }
+    supprimerArcher(a); patch("rgpd", x.id, { statut: "traitee", traiteLe: Date.now(), archerNom: "" }); toast("Données supprimées"); render(); return; }
+  if (t.dataset.act === "rgpd-purge") { const ids = [...document.querySelectorAll("[data-effacer]:checked")].map((x) => x.dataset.effacer); if (!ids.length) return;
+    if (!t.dataset.ok) { t.dataset.ok = 1; t.textContent = `Sûr ? ${ids.length} fiche${ids.length > 1 ? "s" : ""} et leurs données seront effacées`; return; }
+    ids.forEach((id) => { const a = S.archers.find((x) => x.id === id); if (a) supprimerArcher(a); }); toast("Fiches effacées"); render(); return; }
   if (t.dataset.inscClub) { const c = S.clubs.find((x) => x.id === t.dataset.inscClub); if (c) formInscriptionClub(c); return; }
   if (t.dataset.insc) { ouvrirInscription(t.dataset.insc); return; }
   if (t.dataset.ape) { const e = (Array.isArray(encListe) ? encListe : []).find((x) => x.email === t.dataset.ape); if (e) voirComme(e); return; }
@@ -7439,7 +7483,7 @@ render();
   S.db = db;
   if (user) { const w = await user.can("data.write"); if (w === false) S.canWrite = false; }
   S.seesData = user ? (user.isOwner() || user.canEdit()) : null;
-  ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "carnets", "parametres", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires", "pointsTirArcher", "inscriptions"].forEach(subscribe);
+  ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "carnets", "parametres", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires", "pointsTirArcher", "inscriptions", "rgpd"].forEach(subscribe);
   claude.use("assets").then((as) => { S.assets = as; render(); });
   render();
 })();
