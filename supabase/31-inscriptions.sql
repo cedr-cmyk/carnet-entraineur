@@ -38,6 +38,7 @@ begin
   lic := jsonb_build_object('FFTA', left(regexp_replace(coalesce(d->'licences'->>'FFTA', ''), '[^0-9A-Za-z]', '', 'g'), 20),
                             'UFOLEP', left(regexp_replace(coalesce(d->'licences'->>'UFOLEP', ''), '[^0-9A-Za-z]', '', 'g'), 20));
   -- pas plus de 30 demandes par jour et par club, et 200 en attente au total
+  if coalesce(d->>'accord', '') = '' then raise exception 'accord manquant'; end if;
   if (select count(*) from docs where owner = c.owner and col = 'inscriptions' and data->>'clubId' = c.id and updated_at > now() - interval '1 day') >= 30
     or (select count(*) from docs where owner = c.owner and col = 'inscriptions' and coalesce(data->>'statut', '') = 'nouveau') >= 200 then
     raise exception 'trop de demandes, reessaie plus tard'; end if;
@@ -45,7 +46,7 @@ begin
   insert into docs (owner, col, id, data) values (c.owner, 'inscriptions', rid, jsonb_build_object(
     'clubId', c.id, 'prenom', prenom, 'nom', nom, 'naissance', naiss, 'sexe', sexe, 'arcs', arcs, 'federations', feds, 'licences', lic,
     'tel', tel, 'tel2', tel2, 'email', mail,
-    'droitImage', case when d->>'droitImage' in ('true', 'false') then (d->>'droitImage')::boolean else null end,
+    'accordLe', to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD'),
     'objectifs', left(btrim(coalesce(d->>'objectifs', '')), 1000),
     'statut', 'nouveau', 'createdAt', (extract(epoch from now()) * 1000)::bigint));
   return 'ok';

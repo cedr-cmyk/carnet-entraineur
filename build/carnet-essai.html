@@ -935,7 +935,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.69.6", date: "2026-11-29", site: "1.10.51", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.70.7", date: "2026-11-29", site: "1.10.51", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -7132,7 +7132,7 @@ function ouvrirInscription(id) {
   sheet(`Inscription de ${`${i.prenom || ""} ${i.nom || ""}`.trim()}`, `
     <div class="hub-mini">${ligne("Club", clubName(i.clubId))}${ligne("Naissance", i.naissance ? `${fmtLong(i.naissance)} (${ageAt(i.naissance)} ans)` : "")}${ligne("Sexe", { F: "Femme", H: "Homme" }[i.sexe])}
       ${ligne("Arc", (i.arcs || []).join(", "))}${ligne("Fédération", (i.federations || []).join(", "))}${ligne("Licence FFTA", lic.FFTA)}${ligne("Licence UFOLEP", lic.UFOLEP)}
-      ${ligne("Téléphone", i.tel)}${ligne("Parents", i.tel2)}${ligne("Mail", i.email)}${ligne("Droit à l'image", i.droitImage === true ? "accepté" : i.droitImage === false ? "refusé" : "")}</div>
+      ${ligne("Téléphone", i.tel)}${ligne("Parents", i.tel2)}${ligne("Mail", i.email)}${ligne("Accord RGPD", i.accordLe ? `le ${fmtLong(i.accordLe)}` : "")}</div>
     ${i.objectifs ? `<div class="notice"><b>Ses objectifs</b><br>${esc(i.objectifs)}</div>` : ""}
     ${dbl ? `<p class="notice">⚠️ Une fiche « ${esc(fullName(dbl))} » existe déjà. Tu peux la compléter avec cette inscription au lieu d'en créer une nouvelle.</p>` : ""}
     <div class="bar" style="flex-wrap:wrap">${dbl ? `<button type="button" class="btn" id="insc-maj">Compléter la fiche existante</button>` : ""}<button type="button" class="btn primary" id="insc-ok">Valider : créer la fiche et le code</button></div>
@@ -7153,7 +7153,7 @@ async function validerInscription(i, existant) {
     if ((i.arcs || []).length && !(existant.arcs || []).length) p.arcs = i.arcs;
     if (fe.length) p.federations = [...new Set([...(existant.federations || []), ...fe])];
     if (lic.FFTA || lic.UFOLEP) p.licences = { ...(existant.licences || {}), ...(lic.FFTA ? { FFTA: lic.FFTA } : {}), ...(lic.UFOLEP ? { UFOLEP: lic.UFOLEP } : {}) };
-    if (i.droitImage != null) p.droitImage = i.droitImage;
+    if (i.accordLe) p.accordRgpd = i.accordLe;
     if (i.objectifs) p.notes = [existant.notes, `Inscription : ${i.objectifs}`].filter(Boolean).join("\n");
     patch("archers", id, p);
   } else {
@@ -7161,7 +7161,7 @@ async function validerInscription(i, existant) {
     save("archers", id, { prenom: (i.prenom || "").trim(), nom: (i.nom || "").trim(), clubIds: [i.clubId].filter(Boolean), arcs: i.arcs || [], federations: fe,
       naissance: i.naissance || "", sexe: i.sexe || "", tel: i.tel || "", tel2: i.tel2 || "", email: i.email || "", viseur: "",
       categorie: fe.includes("FFTA") ? "auto" : "", categorieUfolep: fe.includes("UFOLEP") ? "auto" : "", licences: { FFTA: lic.FFTA || "", UFOLEP: lic.UFOLEP || "" },
-      saisonsLicence: [], actif: true, role: "archer", droitImage: i.droitImage ?? null, notes: i.objectifs ? `Inscription : ${i.objectifs}` : "", createdAt: Date.now() });
+      saisonsLicence: [], actif: true, role: "archer", accordRgpd: i.accordLe || "", notes: i.objectifs ? `Inscription : ${i.objectifs}` : "", createdAt: Date.now() });
   }
   patch("inscriptions", i.id, { statut: "validee", archerId: id, traiteLe: Date.now() });
   let code = null;
@@ -7191,7 +7191,8 @@ function formInscriptionClub(c) {
       <a class="tirline qr-url" href="${esc(inscUrl(I.token))}" target="_blank" rel="noopener">${esc(inscUrl(I.token))}</a><div class="bar"><button type="button" class="btn" data-copier="${esc(inscUrl(I.token))}">Copier le lien</button></div></div></div></div>
     <div class="bar"><button type="button" class="btn" data-act="qr-print">🖨 Imprimer le QR code</button><span class="grow"></span><button type="button" class="btn ghost" id="insc-new">Changer le lien</button></div>
     <span class="tirline">Demande le script 31 dans Supabase.</span>` : `
-    <p style="margin:0">Crée un lien (et son QR code) à donner aux nouveaux archers de ${esc(c.nom)} : ils remplissent leur profil (identité, arc, licence, contacts, droit à l'image), puis tu valides et leur fiche est créée avec leur code d'accès.</p>`, {
+    <p style="margin:0">Crée un lien (et son QR code) à donner aux nouveaux archers de ${esc(c.nom)} : ils remplissent leur profil (identité, arc, licence, contacts, objectifs), puis tu valides et leur fiche est créée avec leur code d'accès.</p>
+    <span class="tirline">Le formulaire explique à l'archer ce que deviennent ses données (RGPD) et lui demande son accord (avec un parent avant 15 ans). Le droit à l'image reste sur la fiche d'inscription du club.</span>`, {
     saveLabel: I ? "Enregistrer" : "Créer le lien",
     onSave(fd) {
       const ins = I ? { ...I, actif: !!fd.get("actif") } : { token: jetonAlea() + jetonAlea().slice(0, 4), actif: true };

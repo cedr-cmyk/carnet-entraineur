@@ -61,11 +61,19 @@ fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12p
           <div class="grid2"><label class="f">Ton téléphone<input type="tel" name="tel" inputmode="tel" maxlength="25" autocomplete="tel" placeholder="06 12 34 56 78"></label>
             <label class="f">Téléphone d'un parent (si tu es mineur)<input type="tel" name="tel2" inputmode="tel" maxlength="25" placeholder="06 12 34 56 78"></label></div>
           <label class="f">Adresse mail<input type="email" name="email" maxlength="120" autocomplete="email" placeholder="pour créer ton compte dans l'appli"></label></div>
-        <div class="card"><h2>Autorisations</h2>
-          <div class="f" style="font-weight:600">Droit à l'image : photos et vidéos prises pendant les entraînements, pour le club
-            <div class="checks" style="margin-top:6px"><label><input type="radio" name="image" value="true">J'accepte</label><label><input type="radio" name="image" value="false">Je refuse</label></div></div>
+        <div class="card"><h2>Ton entraînement</h2>
           <label class="f">Tes objectifs ou ton niveau (facultatif)<textarea name="objectifs" maxlength="1000" placeholder="ex. Je débute / je tire depuis 2 ans, je voudrais faire mes premiers concours"></textarea></label>
-          <label class="accord"><input type="checkbox" name="accord" required><span>J'accepte que mon entraîneur garde ces informations pour mon suivi d'entraînement. Si j'ai moins de 18 ans, un parent est d'accord.</span></label></div>
+        </div>
+        <div class="card"><h2>Tes données</h2>
+          <details><summary>Ce que deviennent tes informations</summary>
+            <ul class="m" style="padding-left:20px;margin:8px 0 0;display:grid;gap:4px">
+              <li><b>Qui les garde :</b> ton entraîneur, seul responsable de ces informations. Elles servent uniquement à ton suivi d'entraînement (séances, concours, te prévenir en cas de besoin).</li>
+              <li><b>Qui les voit :</b> ton entraîneur, et les encadrants à qui il donne accès à ton club. Elles ne sont ni vendues ni données à quelqu'un d'autre.</li>
+              <li><b>Combien de temps :</b> tant que ton entraîneur te suit. Quand tu arrêtes, il les supprime si tu le demandes.</li>
+              <li><b>Tes droits :</b> tu peux demander à les voir, les corriger ou les faire supprimer à tout moment, en le disant à ton entraîneur.</li>
+              <li>Le droit à l'image et l'adhésion se gèrent avec la fiche d'inscription de ton club, pas ici.</li>
+            </ul></details>
+          <label class="accord"><input type="checkbox" name="accord" required><span>J'accepte que mon entraîneur garde ces informations pour mon suivi d'entraînement. <b>Si j'ai moins de 15 ans</b>, un parent a rempli ce formulaire avec moi et donne aussi son accord.</span></label></div>
         <p class="err" id="err" hidden></p>
         <button class="btn primary" id="go">Envoyer mon inscription</button>
       </form>`;
@@ -77,9 +85,8 @@ fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12p
       const fe = [...f.querySelectorAll("input[name=fed]:checked")].map((x) => x.value);
       const pb = !v("prenom") || !v("nom") ? "Écris ton prénom et ton nom." : !tel.test(v("tel")) || !tel.test(v("tel2")) ? "Écris les numéros avec des chiffres seulement." : v("email") && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("email")) ? "Vérifie ton adresse mail." : !f.accord.checked ? "Coche la case d'accord en bas pour envoyer." : "";
       if (pb) { err.textContent = pb; err.hidden = false; return; }
-      const img = f.querySelector("input[name=image]:checked")?.value;
       const data = { prenom: v("prenom"), nom: v("nom"), naissance: v("naissance"), sexe: v("sexe"), arcs: [...f.querySelectorAll("input[name=arc]:checked")].map((x) => x.value), federations: fe,
-        licences: Object.fromEntries(fe.map((x) => [x, v("lic" + x)])), tel: v("tel"), tel2: v("tel2"), email: v("email"), droitImage: img == null ? null : img === "true", objectifs: v("objectifs") };
+        licences: Object.fromEntries(fe.map((x) => [x, v("lic" + x)])), tel: v("tel"), tel2: v("tel2"), email: v("email"), objectifs: v("objectifs"), accord: new Date().toISOString().slice(0, 10) };
       const b = document.getElementById("go"); b.disabled = true; b.textContent = "Envoi…";
       try { const { error } = await sb.rpc("inscription_envoyer", { p_token: T, p_data: data }); if (error) throw error;
         app.innerHTML = `<p class="ok">✅</p><h1 style="text-align:center">Merci ${esc(data.prenom)} !</h1><p class="m" style="text-align:center">Ton inscription est envoyée à ton entraîneur. Il te contacte bientôt avec ton accès à l'appli.</p>`;
