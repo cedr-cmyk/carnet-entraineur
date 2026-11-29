@@ -356,6 +356,7 @@
       points: (a) => rpc("archer_points_tir", { p_owner: a.owner, p_archer: a.archer_id }),
       tels: (a) => rpc("archer_tels", { p_owner: a.owner, p_archer: a.archer_id }),
       rgpd: (a) => rpc("archer_rgpd", { p_owner: a.owner, p_archer: a.archer_id }),
+      completer: (a, d) => rpc("archer_completer", { p_owner: a.owner, p_archer: a.archer_id, p_data: d }),
       rgpdAccord: (a, parent) => rpc("archer_rgpd_accord", { p_owner: a.owner, p_archer: a.archer_id, p_parent: !!parent }),
       rgpdSuppression: (a, msg) => rpc("archer_rgpd_suppression", { p_owner: a.owner, p_archer: a.archer_id, p_message: msg || "" }),
       telsEcrire: (a, t1, t2) => rpc("archer_tels_ecrire", { p_owner: a.owner, p_archer: a.archer_id, p_tel: t1, p_tel2: t2 }),

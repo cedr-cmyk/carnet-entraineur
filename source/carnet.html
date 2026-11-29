@@ -4224,7 +4224,8 @@ async function previewArcher(aid, testWrite = false) {
       if (cible) { if (!e.membres.includes(cible)) throw new Error("pas dans ton equipe"); if (compte) es.scores[cible] = compte; else delete es.scores[cible]; }
       await S.db.collection("animations").doc(animId).set({ ...data, updatedAt: Date.now() }); return es?.id || null; } };
   // V.1.10 : points à vérifier avant de tirer
-  api.rgpd = async () => ({ accord: a.accordRgpd || "", naissance: a.naissance || "", demande: (S.rgpd || []).find((x) => x.id === "sup_" + aid && x.statut === "nouveau") || null });
+  api.completer = async () => { throw new Error("apercu"); };
+  api.rgpd = async () => ({ accord: a.accordRgpd || "", naissance: a.naissance || "", sexe: a.sexe || "", arcs: a.arcs || [], federations: a.federations || [], licences: a.licences || {}, tel: a.tel || "", tel2: a.tel2 || "", demande: (S.rgpd || []).find((x) => x.id === "sup_" + aid && x.statut === "nouveau") || null });
   api.rgpdAccord = async () => { throw new Error("apercu"); };
   api.rgpdSuppression = async () => { throw new Error("apercu"); };
   api.tels = async () => ({ tel: a.tel || "", tel2: a.tel2 || "" });

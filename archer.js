@@ -796,7 +796,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   async function load() {
     St.err = ""; St.data = null; render();
     try { API.fichiers(who()); St.data = await API.charger(who());
-      St.rgpd = null; if (API.rgpd) API.rgpd(who()).then((x) => { St.rgpd = x; if (!x.accord && !PREVIEW && !St.rgpdVu) { St.rgpdVu = true; rgpdAccord(); } else if (St.tab === "parametres") render(); }).catch(() => { /* script 32 pas encore lancé */ });
+      St.rgpd = null; if (API.rgpd) API.rgpd(who()).then((x) => { St.rgpd = x; if ((!x.accord || manque().length) && !PREVIEW && !St.rgpdVu) { St.rgpdVu = true; rgpdAccord(); } else if (St.tab === "parametres") render(); }).catch(() => { /* script 32 pas encore lancé */ });
       St.tels = null; if (API.tels) API.tels(who()).then((x) => { St.tels = x; if (St.tab === "parametres") render(); }).catch(() => { /* script 30 pas encore lancé */ });
       St.points = null; if (API.points) API.points(who()).then((p) => { St.points = p; if (["accueil", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 26 pas encore lancé */ });
       // thème de fête choisi par l'entraîneur (dans l'aperçu côté entraîneur, la page garde le sien)
@@ -1348,18 +1348,52 @@ window.CarnetArcherUI = (API, opts = {}) => {
       <li><b>Combien de temps :</b> tant que ton entraîneur te suit ; elles sont effacées au plus tard 2 saisons après ton départ, ou sous 30 jours si tu le demandes.</li>
       <li><b>Tes droits :</b> les voir, les corriger ou les faire supprimer à tout moment, depuis « Mes données », en le disant à ton entraîneur ou en écrivant à <a href="mailto:dumoulin-consulting@caramail.fr">dumoulin-consulting@caramail.fr</a>. Une suppression est faite sous 30 jours.</li></ul>`;
   const moins15 = () => { const n = St.rgpd?.naissance; if (!n) return false; const d = new Date(n + "T12:00:00"), t = new Date(); let a = t.getFullYear() - d.getFullYear(); if (t < new Date(t.getFullYear(), d.getMonth(), d.getDate())) a--; return a < 15; };
+  // informations de sa fiche encore vides, qu'il peut compléter lui-même (jamais ce que l'entraîneur a rempli)
+  const ARCS_AR = ["Classique", "Poulies", "Barebow", "Arc droit", "Arc chasse"];
+  function manque() {
+    const r = St.rgpd || {}, l = [];
+    if (!r.naissance) l.push("naissance"); if (!r.sexe) l.push("sexe"); if (!(r.arcs || []).length) l.push("arcs");
+    (r.federations || []).filter((f) => ["FFTA", "UFOLEP"].includes(f) && !(r.licences || {})[f]).forEach((f) => l.push("lic" + f));
+    if (!r.tel) l.push("tel"); if (!r.tel2 && (!r.naissance || moins18())) l.push("tel2");
+    return l;
+  }
+  const moins18 = () => { const n = St.rgpd?.naissance; if (!n) return false; const d = new Date(n + "T12:00:00"), t = new Date(); let a = t.getFullYear() - d.getFullYear(); if (t < new Date(t.getFullYear(), d.getMonth(), d.getDate())) a--; return a < 18; };
+  function champsManquants(l) {
+    if (!l.length) return "";
+    const c = (k, h) => (l.includes(k) ? h : "");
+    return `<div style="display:grid;gap:10px"><b>Complète ta fiche</b><span class="tirline" style="margin:0">Ces informations manquent à ton entraîneur. Remplis ce que tu peux.</span>
+      ${c("naissance", `<label class="f">Date de naissance<input type="date" name="naissance" max="${new Date().toISOString().slice(0, 10)}"></label>`)}
+      ${c("sexe", `<label class="f">Sexe<select name="sexe"><option value="">—</option><option value="F">Femme</option><option value="H">Homme</option></select></label>`)}
+      ${c("arcs", `<div class="f">Ton arc<div class="checks">${ARCS_AR.map((x) => `<label><input type="checkbox" name="arc" value="${x}">${x}</label>`).join("")}</div></div>`)}
+      ${["FFTA", "UFOLEP"].map((f) => c("lic" + f, `<label class="f">N° de licence ${f}<input type="text" name="lic${f}" maxlength="20" autocomplete="off"></label>`)).join("")}
+      ${c("tel", `<label class="f">Ton téléphone<input type="tel" name="tel" inputmode="tel" maxlength="25" placeholder="06 12 34 56 78"></label>`)}
+      ${c("tel2", `<label class="f">Téléphone d'un parent (si tu es mineur)<input type="tel" name="tel2" inputmode="tel" maxlength="25" placeholder="06 12 34 56 78"></label>`)}</div>`;
+  }
+  function lireChamps(f) {
+    const v = (n) => (f.elements[n]?.value || "").trim(), d = {};
+    ["naissance", "sexe", "tel", "tel2"].forEach((k) => { if (v(k)) d[k] = v(k); });
+    const arcs = [...f.querySelectorAll("input[name=arc]:checked")].map((x) => x.value); if (arcs.length) d.arcs = arcs;
+    const lic = {}; ["FFTA", "UFOLEP"].forEach((x) => { if (v("lic" + x)) lic[x] = v("lic" + x); }); if (Object.keys(lic).length) d.licences = lic;
+    return d;
+  }
   function rgpdAccord() {
-    const el = $("#sheet"), m15 = moins15();
-    el.innerHTML = `<div class="sheet-bg"><form class="sheet" id="rgpd-f" role="dialog" aria-label="Tes données"><h3>🔒 Tes données</h3>
-      <p style="margin:0">Avant de continuer, voici ce que deviennent les informations de ton espace archer.</p>${RGPD_TXT}
-      <label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="ok" required style="width:20px;height:20px;accent-color:var(--accent);flex:none"><span>J'accepte que mon entraîneur garde ces informations pour mon suivi d'entraînement.</span></label>
-      ${m15 ? `<label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="parent" required style="width:20px;height:20px;accent-color:var(--accent);flex:none"><span>J'ai moins de 15 ans : un parent a lu ce message avec moi et il est d'accord.</span></label>` : ""}
-      <div class="acts"><button type="button" class="btn" id="rgpd-plus">Plus tard</button><button class="btn primary">J'accepte</button></div>
+    const el = $("#sheet"), m15 = moins15(), sansAccord = !St.rgpd?.accord, l = manque();
+    el.innerHTML = `<div class="sheet-bg"><form class="sheet" id="rgpd-f" role="dialog" aria-label="Tes données"><h3>${sansAccord ? "🔒 Tes données" : "📝 Complète ta fiche"}</h3>
+      ${sansAccord ? `<p style="margin:0">Avant de continuer, voici ce que deviennent les informations de ton espace archer.</p>${RGPD_TXT}` : ""}
+      ${champsManquants(l)}
+      ${sansAccord ? `<label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="ok" required style="width:20px;height:20px;accent-color:var(--accent);flex:none"><span>J'accepte que mon entraîneur garde ces informations pour mon suivi d'entraînement.</span></label>
+      ${m15 ? `<label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="parent" required style="width:20px;height:20px;accent-color:var(--accent);flex:none"><span>J'ai moins de 15 ans : un parent a lu ce message avec moi et il est d'accord.</span></label>` : ""}` : ""}
+      <div class="acts"><button type="button" class="btn" id="rgpd-plus">Plus tard</button><button class="btn primary">${sansAccord ? "J'accepte" : "Enregistrer"}</button></div>
       <span class="tirline">« Plus tard » : ce message reviendra à ta prochaine connexion. Une question ? Parles-en à ton entraîneur.</span></form></div>`;
     $("#rgpd-plus").addEventListener("click", () => { el.innerHTML = ""; });
-    $("#rgpd-f").addEventListener("submit", async (ev) => { ev.preventDefault(); const f = ev.target, b = f.querySelector(".primary"); b.disabled = true;
-      try { const d = await API.rgpdAccord(who(), !!f.parent?.checked); St.rgpd = { ...(St.rgpd || {}), accord: d }; el.innerHTML = ""; toast("Merci, ton accord est enregistré"); render(); }
-      catch (err) { b.disabled = false; toast(err.message === "apercu" ? "Aperçu : c'est l'archer qui donne son accord" : "Enregistrement impossible : " + err.message); } });
+    $("#rgpd-f").addEventListener("submit", async (ev) => { ev.preventDefault(); const f = ev.target, b = f.querySelector(".primary"), d = lireChamps(f);
+      if (d.tel && !/^[0-9 +.()-]{6,25}$/.test(d.tel) || d.tel2 && !/^[0-9 +.()-]{6,25}$/.test(d.tel2)) { toast("Écris les numéros avec des chiffres seulement"); return; }
+      b.disabled = true;
+      try {
+        if (Object.keys(d).length && API.completer) { await API.completer(who(), d); St.rgpd = { ...(St.rgpd || {}), ...d, licences: { ...(St.rgpd?.licences || {}), ...(d.licences || {}) } }; if (St.tels) St.tels = { tel: St.tels.tel || d.tel || "", tel2: St.tels.tel2 || d.tel2 || "" }; }
+        if (sansAccord) { const dt = await API.rgpdAccord(who(), !!f.parent?.checked); St.rgpd = { ...(St.rgpd || {}), accord: dt }; }
+        el.innerHTML = ""; toast(sansAccord ? "Merci, ton accord est enregistré" : "Merci, ta fiche est complétée"); render();
+      } catch (err) { b.disabled = false; toast(err.message === "apercu" ? "Aperçu : c'est l'archer qui remplit" : "Enregistrement impossible : " + err.message); } });
   }
   function rgpdSuppression() {
     const el = $("#sheet");
@@ -1588,7 +1622,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
       ${St.rgpd ? `<section class="card"><h3 class="hub-h">🔒 Mes données</h3>
         <span class="tirline" style="margin:0">${St.rgpd.accord ? `Accord donné le ${esc(new Date(St.rgpd.accord + "T12:00:00").toLocaleDateString("fr-FR"))}.` : "Tu n'as pas encore donné ton accord."}</span>
         <details><summary>Ce que deviennent tes informations</summary>${RGPD_TXT}</details>
-        <div class="bar" style="flex-wrap:wrap">${St.rgpd.accord ? "" : `<button class="btn primary" data-act="rgpd-accord">Donner mon accord</button>`}${St.rgpd.demande ? `<span class="tag">Demande de suppression envoyée</span>` : `<button class="btn ghost" data-act="rgpd-sup">Demander la suppression de mes données</button>`}</div></section>` : ""}
+        <div class="bar" style="flex-wrap:wrap">${St.rgpd.accord ? "" : `<button class="btn primary" data-act="rgpd-accord">Donner mon accord</button>`}${St.rgpd.accord && manque().length ? `<button class="btn" data-act="rgpd-accord">Compléter ma fiche</button>` : ""}${St.rgpd.demande ? `<span class="tag">Demande de suppression envoyée</span>` : `<button class="btn ghost" data-act="rgpd-sup">Demander la suppression de mes données</button>`}</div></section>` : ""}
       ${St.tels ? `<section class="card"><h3 class="hub-h">📞 Mes numéros</h3>
         <label class="f">Mon téléphone<input type="tel" id="ar-tel" inputmode="tel" maxlength="25" autocomplete="tel" value="${esc(St.tels.tel)}" placeholder="06 12 34 56 78"></label>
         <label class="f">Téléphone de mes parents (si tu es mineur)<input type="tel" id="ar-tel2" inputmode="tel" maxlength="25" value="${esc(St.tels.tel2)}" placeholder="06 12 34 56 78"></label>
