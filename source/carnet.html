@@ -2553,13 +2553,15 @@ document.addEventListener("toggle", (e) => { if (e.target.classList?.contains("c
 function viewConcoursList() {
   if (!S.coSaison && (prm().co || {}).saisonDefaut === "derniere") { const lc = S.concours.filter((c) => resOf(c).some(([, r]) => num(r.score) != null)).sort((a, b) => b.date.localeCompare(a.date))[0]; if (lc) S.coSaison = saisonOfDate(lc.date); }
   const end = S.coSaison || saisonYear(), key = (d) => saisonOfDate(d) === end, plier = (prm().co || {}).passesReplies === "oui";
-  const tous = S.concours.filter((c) => key(c.date)), fed = coFed();
+  // club choisi : seulement les concours de sa (ses) fédération(s) — un club FFTA ne voit pas les concours UFOLEP, et l'inverse
+  const clF = S.club !== "all" ? (S.clubs.find((x) => x.id === S.club)?.federations || []).filter((f) => FEDS.includes(f)) : [];
+  const tous = S.concours.filter((c) => key(c.date) && (!clF.length || !c.federation || clF.includes(c.federation))), fed = clF.length === 1 ? clF[0] : clF.length && !clF.includes(coFed()) ? "" : coFed();
   // V.1.10 : concours séparés par fédération (un concours sans fédération apparaît des deux côtés)
   const fedOk = (c) => !fed || !c.federation || c.federation === fed;
   const list = tous.filter(fedOk).sort((a, b) => a.date.localeCompare(b.date));
   const today = todayISO();
   let h = `<div class="bar"><button class="btn" data-cosaison="-1" aria-label="Saison précédente">‹</button><b style="font-family:var(--font-display);font-size:1.3rem;font-weight:800">Saison ${end - 1}-${end}</b><button class="btn" data-cosaison="1" aria-label="Saison suivante">›</button><span class="grow"></span></div>`;
-  const feds = FEDS.filter((f) => tous.some((c) => c.federation === f) || S.archers.some((a) => (a.federations || []).includes(f)));
+  const feds = FEDS.filter((f) => (!clF.length || clF.includes(f)) && (tous.some((c) => c.federation === f) || S.archers.some((a) => (a.federations || []).includes(f))));
   if (feds.length > 1) h += `<div class="seg-mode" role="group" aria-label="Fédération">${[["", "Toutes"], ...feds.map((f) => [f, f])].map(([k, l]) => `<button type="button" data-cofed="${k}" aria-pressed="${fed === k}">${l} <span class="n">${tous.filter((c) => !k || !c.federation || c.federation === k).length}</span></button>`).join("")}</div>`;
   h += coMoyennesCard(end, fedOk);
   if (!list.length) return h + `<div class="empty"><h3>Aucun concours ${fed ? fed + " " : ""}cette saison</h3><p>Ajoute les concours de ton calendrier pour y inscrire tes archers et noter leurs scores.</p>${S.canWrite ? `<button class="btn primary" data-act="new-concours">Ajouter un concours</button>` : ""}</div>`;
@@ -2649,7 +2651,7 @@ function formModele(m = null) {
 function formConcours(c = null) {
   const lieux = [...new Set(S.concours.map((x) => (x.lieu || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
   const datalist = `<datalist id="co-lieux">${lieux.map((l) => `<option value="${esc(l)}"></option>`).join("")}</datalist>`;
-  const cd = prm().co || {}, dv = c || { types: cd.types || [], niveau: cd.niveau || "", federation: coFed() || cd.federation || "", notes: cd.notes || "" };
+  const cd = prm().co || {}, dv = c || { types: cd.types || [], niveau: cd.niveau || "", federation: (() => { const f = S.club !== "all" ? (S.clubs.find((x) => x.id === S.club)?.federations || []) : []; return f.length === 1 ? f[0] : coFed() || cd.federation || ""; })(), notes: cd.notes || "" };
   const top = c ? `
     <div class="grid2"><label class="f" for="co-date">Date<input type="date" id="co-date" name="date" required value="${esc(c?.date || todayISO())}"></label>
       <label class="f" for="co-fin">Jusqu'au (si sur plusieurs jours)<input type="date" id="co-fin" name="dateFin" value="${esc(c?.dateFin || "")}"></label></div>
