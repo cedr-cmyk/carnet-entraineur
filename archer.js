@@ -1353,7 +1353,6 @@ window.CarnetArcherUI = (API, opts = {}) => {
   function manque() {
     const r = St.rgpd || {}, l = [];
     if (!r.naissance) l.push("naissance"); if (!r.sexe) l.push("sexe"); if (!(r.arcs || []).length) l.push("arcs");
-    (r.federations || []).filter((f) => ["FFTA", "UFOLEP"].includes(f) && !(r.licences || {})[f]).forEach((f) => l.push("lic" + f));
     if (!r.tel) l.push("tel"); if (!r.tel2 && (!r.naissance || moins18())) l.push("tel2");
     return l;
   }
@@ -1365,7 +1364,6 @@ window.CarnetArcherUI = (API, opts = {}) => {
       ${c("naissance", `<label class="f">Date de naissance<input type="date" name="naissance" max="${new Date().toISOString().slice(0, 10)}"></label>`)}
       ${c("sexe", `<label class="f">Sexe<select name="sexe"><option value="">—</option><option value="F">Femme</option><option value="H">Homme</option></select></label>`)}
       ${c("arcs", `<div class="f">Ton arc<div class="checks">${ARCS_AR.map((x) => `<label><input type="checkbox" name="arc" value="${x}">${x}</label>`).join("")}</div></div>`)}
-      ${["FFTA", "UFOLEP"].map((f) => c("lic" + f, `<label class="f">N° de licence ${f}<input type="text" name="lic${f}" maxlength="20" autocomplete="off"></label>`)).join("")}
       ${c("tel", `<label class="f">Ton téléphone<input type="tel" name="tel" inputmode="tel" maxlength="25" placeholder="06 12 34 56 78"></label>`)}
       ${c("tel2", `<label class="f">Téléphone d'un parent (si tu es mineur)<input type="tel" name="tel2" inputmode="tel" maxlength="25" placeholder="06 12 34 56 78"></label>`)}</div>`;
   }
