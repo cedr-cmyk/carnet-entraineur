@@ -931,7 +931,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.65", date: "2026-11-29", site: "1.10.65", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.66", date: "2026-11-29", site: "1.10.66", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -6398,6 +6398,7 @@ function viewArcher() {
         const cat = catOf(a, f), lic = (a.licences || {})[f];
         return `<span>${fedTags([f])} ${esc([cat, lic ? "licence " + lic : ""].filter(Boolean).join(" · "))}</span>`;
       }).join("") || "Fédération non renseignée"}</span></div>
+    ${contactBar(a)}
     ${nouvFicheCard(a)}
     <div class="seg-mode ptabs ftabs" role="tablist" aria-label="Rubriques de la fiche">${FT.map(([k, l]) => `<button role="tab" data-ftab="${k}" aria-pressed="${ft === k}" aria-selected="${ft === k}">${l}</button>`).join("")}</div>
     ${corps}`;
@@ -6747,6 +6748,14 @@ let maintEtat = null;
 async function chargerMaint() { maintEtat = { charge: true }; try { maintEtat = (await window.carnetMaintenance.etat()) || { actif: false }; } catch (e) { maintEtat = { erreur: e.message }; } if (S.tab === "parametres") render(); }
 // ---------- V.1.10 : prévenir les archers en cas de problème (SMS / WhatsApp préparés, bandeau d'alerte hors Supabase) ----------
 const telNorm = (t) => String(t || "").replace(/[^\d+]/g, "").replace(/^0033/, "+33");
+// V.1.10 : écrire directement à l'archer ou à ses parents (WhatsApp, SMS, appel), depuis sa fiche
+const telWa = (t) => { const n = telNorm(t); return n.startsWith("+") ? n.slice(1) : n.startsWith("0") ? "33" + n.slice(1) : n; };
+function contactBar(a) {
+  const l = [["tel", a.prenom || "Archer"], ["tel2", "Parents"]].filter(([k]) => telNorm(a[k]).length >= 8);
+  if (!l.length) return "";
+  return `<div class="bar contact-bar" style="flex-wrap:wrap;gap:6px">${l.map(([k, who]) => { const n = telNorm(a[k]);
+    return `<span class="tirline" style="margin:0">${esc(who)} :</span><a class="btn" href="https://wa.me/${esc(telWa(a[k]))}" target="_blank" rel="noopener">💬 WhatsApp</a><a class="btn ghost" href="sms:${esc(n)}">SMS</a><a class="btn ghost" href="tel:${esc(n)}" aria-label="Appeler ${esc(who)}">📞</a>`; }).join('<span style="width:10px"></span>')}</div>`;
+}
 const PREV_MODELES = [
   ["panne", "Panne", "Bonjour, le Carnet d'entraînement a un problème en ce moment. Notez vos séances sur papier, je vous préviens dès que c'est réparé. Cédric"],
   ["maintenance", "Mise à jour prévue", "Bonjour, le Carnet d'entraînement sera en mise à jour [jour] de [heure] à [heure]. Pendant ce temps, l'appli marche hors ligne : vos notes partiront ensuite. Cédric"],
