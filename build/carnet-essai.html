@@ -935,7 +935,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.67.4", date: "2026-11-29", site: "1.10.51", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.68.5", date: "2026-11-29", site: "1.10.51", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -6819,7 +6819,14 @@ document.addEventListener("click", (e) => {
   const cl = S.prevClub || "all", par = S.prevPar || "les2", ars = S.archers.filter((a) => a.actif !== false && (cl === "all" || (a.clubIds || []).includes(cl)));
   const nums = [...new Set(ars.flatMap((a) => [par !== "parents" ? telNorm(a.tel) : "", par !== "archers" ? telNorm(a.tel2) : ""]).filter((x) => x.length >= 8))], msg = ($("#prev-txt")?.value || "").trim();
   const a = t.dataset.act;
-  if (a === "prev-sms") { const ios = /iPhone|iPad|Macintosh/.test(navigator.userAgent); location.href = ios ? `sms:/open?addresses=${nums.join(",")}&body=${encodeURIComponent(msg)}` : `sms:${nums.join(",")}?body=${encodeURIComponent(msg)}`; }
+  if (a === "prev-sms") {
+    // iPhone / Mac : sms:/open?addresses= ; Android : numéros séparés par « ; » ; ordinateur Windows / Linux : pas d'appli SMS
+    const ua = navigator.userAgent, ios = /iPhone|iPad|Macintosh/.test(ua), android = /Android/.test(ua);
+    if (!ios && !android) { toast("Les SMS s'envoient depuis un téléphone : ouvre le carnet sur ton téléphone, ou « Copier les numéros »"); return; }
+    const l = document.createElement("a"); l.href = ios ? `sms:/open?addresses=${nums.join(",")}&body=${encodeURIComponent(msg)}` : `sms:${nums.join(";")}?body=${encodeURIComponent(msg)}`;
+    document.body.appendChild(l); l.click(); l.remove();
+    if (nums.length > 10) toast(`${nums.length} numéros : si ton téléphone n'en prend qu'une partie, envoie par petits groupes avec « Copier les numéros »`);
+  }
   else if (a === "prev-wa") window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank", "noopener");
   else if (a === "prev-copie-num") copier(nums.join(", "), `${nums.length} numéros copiés`);
   else if (a === "prev-copie-txt") copier(msg, "Message copié");
