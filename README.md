@@ -17,6 +17,9 @@ L'appli fonctionne aussi sans réseau : les modifications sont envoyées dès qu
 
 - `anim.html` : page publique d'une animation (lien et QR codes, sans compte).
 - `alerte.json` : message d'alerte affiché aux archers en cas de problème (lu même si Supabase est en panne).
+- `inscription.html` : formulaire d'inscription d'un nouvel archer (lien et QR code par club, sans compte), validé ensuite par l'entraîneur.
+- RGPD : accord de l'archer à sa première connexion, « Mes données » dans son espace, conservation 2 saisons après le départ ; contact dumoulin-consulting@caramail.fr.
+- `supabase/lot-28-a-32.sql` : les scripts 28 à 32 regroupés.
 
 L'import des classements PDF lit directement les classements en tableau ; sinon l'appli prépare un texte à coller dans une conversation Claude, puis on recolle la réponse.
 
