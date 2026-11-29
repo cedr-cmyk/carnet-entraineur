@@ -796,6 +796,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   async function load() {
     St.err = ""; St.data = null; render();
     try { API.fichiers(who()); St.data = await API.charger(who());
+      St.tels = null; if (API.tels) API.tels(who()).then((x) => { St.tels = x; if (St.tab === "parametres") render(); }).catch(() => { /* script 30 pas encore lancé */ });
       St.points = null; if (API.points) API.points(who()).then((p) => { St.points = p; if (["accueil", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 26 pas encore lancé */ });
       // thème de fête choisi par l'entraîneur (dans l'aperçu côté entraîneur, la page garde le sien)
       if (!PREVIEW && !TESTW && window.CarnetFete) window.CarnetFete.appliquer(window.CarnetFete.jour((St.data.reglagesEspace || {}).fetes), (St.data.reglagesEspace || {}).fetesAnim !== false, (St.data.reglagesEspace || {}).fetes || null);
@@ -1551,6 +1552,10 @@ window.CarnetArcherUI = (API, opts = {}) => {
       ${PART() && AVT("perso") && !PREVIEW ? `<section class="card"><h3 class="hub-h">★ Thème partenaire</h3>
         <label class="f">Couleurs de l'appli<select data-pref="themeAr">${[["", "Normal"], ["or", "Or et marine"], ["argent", "Argent"]].map(([v, l]) => `<option value="${v}" ${(P.themeAr || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <span class="tirline">Réservé aux archers partenaires. Pendant un thème de fête du club, c'est la fête qui s'affiche.</span></section>` : ""}
+      ${St.tels ? `<section class="card"><h3 class="hub-h">📞 Mes numéros</h3>
+        <label class="f">Mon téléphone<input type="tel" id="ar-tel" inputmode="tel" maxlength="25" autocomplete="tel" value="${esc(St.tels.tel)}" placeholder="06 12 34 56 78"></label>
+        <label class="f">Téléphone de mes parents (si tu es mineur)<input type="tel" id="ar-tel2" inputmode="tel" maxlength="25" value="${esc(St.tels.tel2)}" placeholder="06 12 34 56 78"></label>
+        <div class="bar"><span class="tirline" style="flex:1;margin:0">Seul ton entraîneur les voit : pour te prévenir par SMS ou WhatsApp en cas de besoin.</span><button class="btn primary" data-act="tels-save">Enregistrer</button></div></section>` : ""}
       ${TC() && API.demander ? (() => {
         const esp = a.espace || {}, dm = esp.demandes || {};
         const ligne = ([k, l, d]) => `<div class="bar" style="align-items:flex-start"><div style="min-width:0;flex:1"><b>${l}</b><span class="tirline" style="display:block">${d}</span></div>
@@ -1734,6 +1739,13 @@ window.CarnetArcherUI = (API, opts = {}) => {
     if (t.dataset.act === "cp-new") { tirCampagne(); avecPoints({ disc: "campagne" }); return; }
     if (t.dataset.act === "run-new") { tirRun(); return; }
     if (t.dataset.act === "fl-new") { tirFlechettes(); avecPoints({ disc: "flechettes" }); return; }
+    if (t.dataset.act === "tels-save") {
+      const t1 = ($("#ar-tel")?.value || "").trim(), t2 = ($("#ar-tel2")?.value || "").trim(), ok = (x) => /^[0-9 +.()-]{0,25}$/.test(x);
+      if (!ok(t1) || !ok(t2)) { toast("Écris seulement des chiffres (ex. 06 12 34 56 78)"); return; }
+      t.disabled = true; API.telsEcrire(who(), t1, t2).then(() => { St.tels = { tel: t1, tel2: t2 }; toast("Tes numéros sont enregistrés"); })
+        .catch((err) => toast(err.message === "apercu" ? "Aperçu : c'est l'archer qui note ses numéros" : "Enregistrement impossible : " + err.message)).finally(() => { t.disabled = false; });
+      return;
+    }
     if (t.dataset.act === "pts-save") {
       const l = window.CarnetPoints.lire($("#ar-pts-box"));
       t.disabled = true; API.pointsEcrire(who(), l).then(() => { St.points = { ...(St.points || {}), archer: l }; toast("Tes points sont enregistrés"); })

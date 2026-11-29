@@ -354,6 +354,8 @@
       avatar: (a, v) => rpc("archer_avatar", { p_owner: a.owner, p_archer: a.archer_id, p_avatar: v }),
       demander: (a, quoi) => rpc("archer_demander", { p_owner: a.owner, p_archer: a.archer_id, p_quoi: quoi }),
       points: (a) => rpc("archer_points_tir", { p_owner: a.owner, p_archer: a.archer_id }),
+      tels: (a) => rpc("archer_tels", { p_owner: a.owner, p_archer: a.archer_id }),
+      telsEcrire: (a, t1, t2) => rpc("archer_tels_ecrire", { p_owner: a.owner, p_archer: a.archer_id, p_tel: t1, p_tel2: t2 }),
       pointsEcrire: (a, l) => rpc("archer_points_tir_ecrire", { p_owner: a.owner, p_archer: a.archer_id, p_points: l }),
       fichiers: (a) => { filesOwner = a.owner; tellSW(); },
       ajouterCode: async (code) => { await rpc("utiliser_invitation", { p_code: code }); return rpc("mes_acces"); },

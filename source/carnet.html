@@ -4222,6 +4222,8 @@ async function previewArcher(aid, testWrite = false) {
       if (cible) { if (!e.membres.includes(cible)) throw new Error("pas dans ton equipe"); if (compte) es.scores[cible] = compte; else delete es.scores[cible]; }
       await S.db.collection("animations").doc(animId).set({ ...data, updatedAt: Date.now() }); return es?.id || null; } };
   // V.1.10 : points à vérifier avant de tirer
+  api.tels = async () => ({ tel: a.tel || "", tel2: a.tel2 || "" });
+  api.telsEcrire = async (_, t1, t2) => { if (!testWrite) throw new Error("apercu"); a.tel = t1; a.tel2 = t2; patch("archers", aid, { tel: t1, tel2: t2 }); };
   api.points = async () => ({ coach: a.pointsTir || [], archer: (S.pointsTirArcher || []).find((x) => x.id === aid)?.points || [] });
   api.pointsEcrire = async (_, l) => { if (!testWrite) throw new Error("apercu"); await S.db.collection("pointsTirArcher").doc(aid).set({ archerId: aid, points: l, majLe: Date.now() }); };
   if (testWrite) {
