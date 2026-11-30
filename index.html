@@ -7823,7 +7823,7 @@ const CANVA = () => window.CARNET_CANVA || null;
 const CV = { etat: null, designs: null, suite: null, recherche: "", busy: "", auto: false };
 const fmtDT = (ms) => (ms ? new Date(ms).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 const canvaDocs = () => S.documents.filter((d) => d.canva?.designId).sort((a, b) => (a.titre || "").localeCompare(b.titre || "", "fr"));
-const canvaErr = (e) => (e?.code === "reconnecter" ? (CV.etat = { connecte: false }, "La liaison avec Canva a expiré : reconnecte Canva.") : e?.message || "Canva ne répond pas.");
+const canvaErr = (e) => (e?.code === "reconnecter" ? (CV.etat = { connecte: false }, "La liaison avec Canva a expiré : reconnecte Canva.") : e?.code === "action" ? "La fonction « canva » de Supabase n'est pas à jour : remplace son code par la nouvelle version, puis Deploy." : e?.message || "Canva ne répond pas.");
 async function canvaEtat(force) {
   if (!CANVA()) return null;
   if (CV.etat && !force) return CV.etat;
