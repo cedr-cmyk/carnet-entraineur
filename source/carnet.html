@@ -1293,7 +1293,7 @@ function marquerVu(aid) {
 }
 function renderTabs() {
   chargerNouv();
-  const counts = { seances: S.seances.length, archers: S.archers.length, clubs: S.clubs.length, exos: S.documents.length, concours: S.concours.filter((c) => (c.dateFin || c.date) >= todayISO()).length };
+  const counts = { seances: S.seances.length, archers: S.archers.length, clubs: S.clubs.length, exos: S.documents.length, concours: S.concours.filter((c) => (c.dateFin || c.date) >= todayISO() && coDuClub(c)).length };
   if (!tabOk(S.tab)) S.tab = "accueil";
   $("#tabs").innerHTML = TABS.filter(([k]) => tabOk(k) && (k !== "retours" || retoursVisibles())).map(([k, l]) => `<button class="tab" role="tab" aria-selected="${S.tab === k && !S.seance && !S.archer}" data-tab="${k}">${l}${counts[k] ? `<span class="n">${counts[k]}</span>` : ""}${k === "archers" && nouvTotal() ? `<span class="bulle" title="Séances notées par tes archers, pas encore regardées">${nouvTotal()}</span>` : ""}${k === "retours" && rtNouveaux().length + filNonLus().length ? `<span class="bulle" title="Nouveaux retours et messages des partenaires">${rtNouveaux().length + filNonLus().length}</span>` : ""}</button>`).join("");
 }
@@ -3986,13 +3986,13 @@ function viewAccueil() {
   const fl = month.reduce((s, e) => s + entVol(e), 0);
   const sessM = S.seances.filter((s) => s.date.startsWith(ym) && inC(s.clubId));
   const upcoming = S.seances.filter((s) => s.date >= today && inC(s.clubId)).sort((a, b) => (a.date + (a.heure || "")).localeCompare(b.date + (b.heure || ""))).slice(0, 4);
-  const nextCo = S.concours.filter((c) => (c.dateFin || c.date) >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const nextCo = S.concours.filter((c) => (c.dateFin || c.date) >= today && coDuClub(c)).sort((a, b) => a.date.localeCompare(b.date))[0];
   const mat = S.materiel.filter((m) => inC(m.clubId)), aRep = mat.filter((m) => ["reparer", "hs"].includes(m.etat)).length;
   const todoL = S.attributions.filter((x) => !x.fait && archIds.has(x.archerId) && S.archers.some((a) => a.id === x.archerId)).sort((p, q) => {
     const dp = S.seances.find((y) => y.id === p.seanceId)?.date || "9999", dq = S.seances.find((y) => y.id === q.seanceId)?.date || "9999"; return dp.localeCompare(dq) || fullName(S.archers.find((a) => a.id === p.archerId)).localeCompare(fullName(S.archers.find((a) => a.id === q.archerId)), "fr"); });
   // dernier concours passé avec des scores : chaque archer comparé à sa moyenne sur ses concours précédents (même type si renseigné)
   const scored = (c) => resOf(c).filter(([aid, r]) => archIds.has(aid) && num(r.score) != null && S.archers.some((a) => a.id === aid));
-  const lastCo = S.concours.filter((c) => c.date <= today && scored(c).length).sort((p, q) => q.date.localeCompare(p.date))[0];
+  const lastCo = S.concours.filter((c) => c.date <= today && coDuClub(c) && scored(c).length).sort((p, q) => q.date.localeCompare(p.date))[0];
   const lastTypes = lastCo?.types || [];
   const lastRes = lastCo ? scored(lastCo).map(([aid, r]) => {
     const prev = S.concours.filter((c) => c.id !== lastCo.id && c.date < lastCo.date && (!lastTypes.length || (c.types || []).some((t) => lastTypes.includes(t))))
