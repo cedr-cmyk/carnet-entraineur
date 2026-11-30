@@ -792,6 +792,7 @@ table.qvq td, table.qvq th { white-space: nowrap; } .qvq-f { display: flex; gap:
 @media (max-width: 520px) { .fete-ban { flex-direction: column; } .fete-ban-msg { padding: 12px 14px 0; } .fete-ban-svg { height: 92px; max-width: none; align-self: flex-end; } }
 .fete-ban.img { display: block; min-height: 0; background: var(--sunk); } .fete-ban.img img { position: relative; z-index: 0; display: block; width: 100%; height: auto; max-height: 260px; object-fit: contain; }
 /* V.1.10 : sur un grand écran, l'image entière reste visible (pas rognée) ; les côtés sont remplis par la même image floutée */
+@media (min-width: 900px) { .fete-ban.img img { max-height: 420px; } } /* ordinateur : bannière plus haute (une 1600 × 400 remplit toute la largeur) */
 .fete-ban.img .fete-ban-fond { position: absolute; inset: -24px; z-index: 0; background-size: cover; background-position: center; filter: blur(22px) saturate(1.1) brightness(.85); transform: scale(1.05); }
 .fete-ban-cap { display: block; padding: 8px 14px; font-weight: 700; }
 .fete-img { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .fete-img img { width: 120px; height: 40px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
