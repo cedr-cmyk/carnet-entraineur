@@ -935,7 +935,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.76", date: "2026-11-30", site: "1.10.51", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.77", date: "2026-11-30", site: "1.10.51", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -7868,6 +7868,51 @@ function openCanva() {
   draw();
   canvaEtat(true).then(draw);
 }
+// ---------- Bannières d'apparence reliées à Canva (V.1.10) ----------
+// Le thème garde image = { assetId, type, nom, canva: { designId, titre, modifieLe, majLe } } : la fonction « canva » exporte la 1re page en PNG.
+const canvaBannieres = () => { const f = feteCfg(prm().fetes); return [...FETES.map(([k]) => k), ...f.perso.map((t) => "t:" + t.id)].filter((k) => f[k]?.image?.canva?.designId); };
+async function canvaBanniere(k, designId, opt = {}) {
+  const f = feteCfg(prm().fetes), im = f[k]?.image;
+  const r = await CANVA()("banniere", { designId, forcer: !!opt.forcer, modifieLe: opt.forcer ? null : im?.canva?.modifieLe || null, ancien: im?.canva && im.assetId ? im.assetId : null });
+  const g = feteCfg(prm().fetes); if (!g[k]) return r;
+  if (r.etat === "ok") g[k].image = { assetId: r.assetId, type: "image/png", nom: (r.titre || "Bannière Canva") + ".png", canva: r.canva };
+  else if (g[k].image?.canva) g[k].image = { ...g[k].image, canva: { ...g[k].image.canva, titre: r.canva?.titre || g[k].image.canva.titre, majLe: Date.now() } };
+  setParam({ fetes: g });
+  return r;
+}
+async function canvaBanniereMaj(k, parle) {
+  const im = feteCfg(prm().fetes)[k]?.image; if (!im?.canva || !CANVA()) return;
+  if (parle) toast("Bannière : on demande à Canva…");
+  try { const r = await canvaBanniere(k, im.canva.designId); if (parle) toast(r.etat === "ok" ? "Bannière mise à jour depuis Canva" : "La bannière est déjà à jour"); render(); }
+  catch (e) { toast("Bannière Canva : " + canvaErr(e)); }
+}
+function openCanvaBanniere(k) {
+  const el = $("#sheet"), B = { designs: null, suite: null, recherche: "", busy: "" };
+  const draw = () => {
+    const body = el.querySelector("#cvb-body"); if (!body) return;
+    const st = CV.etat;
+    if (!st) { body.innerHTML = `<p class="tirline">Vérification de la liaison avec Canva…</p>`; return; }
+    if (!st.connecte) { body.innerHTML = `<p>Relie d'abord ton compte Canva (Documents › Fiches Canva), puis reviens ici.</p>${st.erreur ? `<p class="notice">${esc(st.erreur)}</p>` : ""}<div class="bar"><button type="button" class="btn primary" id="cvb-lier">Relier Canva</button></div>`;
+      body.querySelector("#cvb-lier").addEventListener("click", () => { el.innerHTML = ""; openCanva(); }); return; }
+    body.innerHTML = `<p class="tirline">Choisis le design de ta bannière pour « ${esc(feteNom(k, prm().fetes))} ». Le carnet prend sa 1re page en image (1600 pixels de large) et la remet à jour quand tu la modifies dans Canva.</p>
+      <div class="bar"><input type="search" id="cvb-q" placeholder="Nom du design dans Canva" value="${esc(B.recherche)}" style="flex:1;min-width:0"><button type="button" class="btn" id="cvb-find" ${B.busy ? "disabled" : ""}>${B.busy === "find" ? "Recherche…" : "Chercher"}</button></div>
+      ${B.designs ? (B.designs.length ? `<div class="list" style="margin-top:8px">${B.designs.map((x) => `<div class="row">${x.vignette ? `<img class="thumb" src="${esc(x.vignette)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="thumb">CANVA</span>`}
+          <span class="main"><span class="t">${esc(x.titre)}</span><span class="m">${x.modifieLe ? "modifié le " + esc(fmtDT(x.modifieLe)) : ""}</span></span>
+          <button type="button" class="btn" data-cvb-pick="${esc(x.id)}" ${B.busy ? "disabled" : ""}>${B.busy === "pick:" + x.id ? "Import…" : "Choisir"}</button></div>`).join("")}</div>
+          ${B.suite ? `<div class="bar"><button type="button" class="btn" id="cvb-more" ${B.busy ? "disabled" : ""}>Voir plus</button></div>` : ""}` : `<p class="tirline">Aucun design trouvé dans Canva.</p>`) : ""}`;
+    const run = async (busy, fn) => { B.busy = busy; draw(); try { await fn(); } catch (e) { toast(canvaErr(e)); } B.busy = ""; draw(); };
+    const find = (more) => { B.recherche = body.querySelector("#cvb-q")?.value.trim() || ""; run("find", async () => { const r = await CANVA()("designs", { recherche: B.recherche, suite: more ? B.suite : null }); B.designs = more ? [...(B.designs || []), ...r.designs] : r.designs; B.suite = r.suite; }); };
+    body.querySelector("#cvb-find").addEventListener("click", () => find(false));
+    body.querySelector("#cvb-more")?.addEventListener("click", () => find(true));
+    body.querySelector("#cvb-q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); find(false); } });
+    body.querySelectorAll("[data-cvb-pick]").forEach((b) => b.addEventListener("click", () => run("pick:" + b.dataset.cvbPick, async () => {
+      await canvaBanniere(k, b.dataset.cvbPick, { forcer: true }); toast("Bannière importée depuis Canva"); el.innerHTML = ""; render(); })));
+  };
+  el.innerHTML = `<div class="sheet-bg" data-close><div class="sheet" role="dialog" aria-label="Bannière depuis Canva" id="cvb-sheet"><h3>Bannière depuis Canva</h3><div id="cvb-body"></div>
+    <div class="acts"><button type="button" class="btn primary" data-close>Fermer</button></div></div></div>`;
+  el.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", (e) => { if (e.target === b) { el.innerHTML = ""; render(); } }));
+  draw(); canvaEtat(true).then(draw);
+}
 function canvaBilan(r, parle) {
   const n = (k) => (r.resultats || []).filter((x) => x.etat === k).length, maj = n("mis-a-jour"), err = (r.resultats || []).filter((x) => x.etat === "erreur");
   if (err.length) toast(`${err.length} fiche${err.length > 1 ? "s" : ""} Canva non mise${err.length > 1 ? "s" : ""} à jour : ${err[0].titre || ""} — ${err[0].message}`);
@@ -7879,11 +7924,12 @@ async function canvaDemarrage() {
   if (CV.auto || !CANVA() || !S.canWrite) return; CV.auto = true;
   let retour = null; try { const m = location.hash.match(/canva=(\w+)/); if (m) { retour = m[1]; history.replaceState(null, "", location.pathname + location.search + "#exos"); } } catch (e) {}
   if (retour) { toast(retour === "ok" ? "Canva est relié à ton carnet" : retour === "refuse" ? "Connexion à Canva annulée" : "La connexion à Canva n'a pas abouti : réessaie"); S.tab = "exos"; render(); if (retour === "ok") openCanva(); return; }
-  if (!canvaDocs().length || !navigator.onLine) return;
+  if ((!canvaDocs().length && !canvaBannieres().length) || !navigator.onLine) return;
   let last = 0; try { last = Number(localStorage.getItem("canva-sync")) || 0; } catch (e) {}
   if (Date.now() - last < 12 * 3600000) return;
   try { localStorage.setItem("canva-sync", String(Date.now())); } catch (e) {}
-  try { canvaBilan(await CANVA()("sync"), false); } catch (e) { if (["reconnecter", "pas-connecte"].includes(e?.code)) toast("Fiches Canva : " + canvaErr(e)); else console.warn("Canva", e); }
+  try { if (canvaDocs().length) canvaBilan(await CANVA()("sync"), false); } catch (e) { if (["reconnecter", "pas-connecte"].includes(e?.code)) toast("Fiches Canva : " + canvaErr(e)); else console.warn("Canva", e); }
+  for (const k of canvaBannieres()) { try { const r = await canvaBanniere(k, feteCfg(prm().fetes)[k].image.canva.designId); if (r.etat === "ok") { toast("Bannière mise à jour depuis Canva"); render(); } } catch (e) { console.warn("Bannière Canva", e); break; } }
 }
 
 function formDoc(d) {
@@ -8043,7 +8089,8 @@ function feteCard(ro) {
             <span class="fete-dates">du ${mdSel(k, "du", f[k].du, ro)} au ${mdSel(k, "au", f[k].au, ro)}</span>
             <span class="tirline">${f[k].on ? `Diffusé chaque année du ${mdLab(f[k].du)} au ${mdLab(f[k].au)}${jour === k ? " · en ce moment" : ""}` : "Pas diffusé : coche pour le programmer."}</span>
             <span class="fete-img">${f[k].image?.assetId ? `<img src="${esc(BLOB_BASE + f[k].image.assetId)}" alt="">` : ""}<span class="tirline">${f[k].image?.assetId ? "Ta bannière" : "Bannière dessinée du thème"}</span>
-              ${ro ? "" : `<label class="btn ghost fete-up">${f[k].image?.assetId ? "Changer l'image" : "Mettre ma propre image"}<input type="file" accept="image/png,image/jpeg,image/webp" data-fete-img="${k}" hidden></label>${f[k].image?.assetId ? `<button class="btn ghost" data-fete-imgdel="${k}">Reprendre le dessin</button>` : ""}`}</span></div>
+              ${ro ? "" : `<label class="btn ghost fete-up">${f[k].image?.assetId ? "Changer l'image" : "Mettre ma propre image"}<input type="file" accept="image/png,image/jpeg,image/webp" data-fete-img="${k}" hidden></label>${CANVA() ? `<button class="btn ghost" data-fete-canva="${k}">${f[k].image?.canva ? "Changer de design Canva" : "Depuis Canva"}</button>` : ""}${f[k].image?.assetId ? `<button class="btn ghost" data-fete-imgdel="${k}">Reprendre le dessin</button>` : ""}`}
+              ${f[k].image?.canva ? `<span class="tirline">Reliée à Canva : « ${esc(f[k].image.canva.titre)} »${f[k].image.canva.majLe ? " · à jour le " + esc(fmtDT(f[k].image.canva.majLe)) : ""}${ro ? "" : ` <button class="lnk" data-fete-cvmaj="${k}">Mettre à jour depuis Canva</button>`}</span>` : ""}</span></div>
           <span style="display:grid;gap:6px"><button class="btn ghost" data-fete-ap="${k}" aria-pressed="${ap === k}">Aperçu</button>${!ro ? `<button class="btn ghost" data-fete-edit="${k.startsWith("t:") ? k.slice(2) : k}">Modifier</button>` : ""}</span></div>`).join("")}
       </div>
       ${ro ? "" : `<div class="fete-new"><b>Nouveau thème</b><select id="fete-modele" aria-label="Modèle du nouveau thème">${THEMES_MODELES.filter((m) => !f.perso.some((t) => t.modele === m.modele)).map((m) => `<option value="${m.modele}">${esc(m.icone + " " + m.nom)}</option>`).join("")}<option value="">✏️ Thème vide (cause, événement du club…)</option></select>
@@ -8054,7 +8101,7 @@ function feteCard(ro) {
       <label class="fete-on"><input type="checkbox" data-fete-opt="fetesArchers" ${arch ? "checked" : ""} ${ro}> Aussi dans l'espace des archers <span class="tirline">(chacun garde son avatar)</span></label>
       <label class="fete-on"><input type="checkbox" data-fete-opt="fetesMessage" ${msg ? "checked" : ""} ${ro}> Message de fête sur la bannière de l'accueil <span class="tirline">(« Joyeux Noël ! », « Bonne année ! »)</span></label>
       <label class="fete-on"><input type="checkbox" data-fete-opt="fetesAnim" ${p.fetesAnim !== false ? "checked" : ""} ${ro}> Animation : neige et guirlande pour les fêtes de fin d'année, ruban qui brille pour les autres thèmes <span class="tirline">(coupée d'office sur les appareils réglés pour limiter les animations)</span></label>
-      <span class="tirline">Ta propre image : une bannière large (par exemple 1600 × 400 pixels), faite avec Canva ou une autre appli, enregistrée en PNG ou JPG. Elle remplace le dessin du thème sur l'accueil, pour toi et les archers ; le message de fête n'est alors pas ajouté, ton image porte son propre texte.</span>
+      <span class="tirline">Ta propre image : une bannière large (par exemple 1600 × 400 pixels), faite avec Canva ou une autre appli, enregistrée en PNG ou JPG. Avec « Depuis Canva », le carnet va la chercher tout seul dans ton compte Canva (1re page du design) et la remet à jour quand tu la modifies dans Canva. Elle remplace le dessin du thème sur l'accueil, pour toi et les archers ; le message de fête n'est alors pas ajouté, ton image porte son propre texte.</span>
       <span class="tirline">Le réglage clair ou sombre de chaque appareil reste valable. L'icône de l'appli sur l'écran d'accueil du téléphone ne change pas.</span>
     </div>`;
 }
@@ -8851,7 +8898,7 @@ function formSeance(s = null) {
 
 // ---------- Événements ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
+  const t = e.target.closest("[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
   if (!t || t.closest("#sheet")) return;
   if (t.dataset.dashSuivi) { const [sid, aid] = t.dataset.dashSuivi.split("|"); S.seance = sid; S.suivi = aid; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.tab) { go(t.dataset.tab); try { history.replaceState(null, "", "#" + t.dataset.tab); } catch (_) {} return; }
@@ -8862,6 +8909,8 @@ document.addEventListener("click", (e) => {
   }
   if (t.dataset.folder !== undefined) { S.folder = t.dataset.folder || null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.qsort) { const k = t.dataset.qsort, so = S.qvqSort || { k: "nom", d: 1 }; S.qvqSort = { k, d: so.k === k ? -so.d : k === "nom" || k === "profil" ? 1 : -1 }; render(); return; }
+  if (t.dataset.feteCanva && S.canWrite) { openCanvaBanniere(t.dataset.feteCanva); return; }
+  if (t.dataset.feteCvmaj && S.canWrite) { canvaBanniereMaj(t.dataset.feteCvmaj, true); return; }
   if (t.dataset.feteImgdel) { const f = feteCfg(prm().fetes); f[t.dataset.feteImgdel].image = null; setParam({ fetes: f }); toast("Retour à la bannière dessinée"); render(); return; }
   if (t.dataset.feteNew && S.canWrite) {
     const mod = $("#fete-modele")?.value || "", m = THEMES_MODELES.find((x) => x.modele === mod), g = feteCfg(prm().fetes);

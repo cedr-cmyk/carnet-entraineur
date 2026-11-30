@@ -1,5 +1,5 @@
 // @ts-nocheck — code JavaScript simple, sans types
-// Fonction Supabase « canva » (V.1.9) : relie le carnet de l'entraîneur à son compte Canva.
+// Fonction Supabase « canva » (V.1.9, bannières V.1.10) : relie le carnet de l'entraîneur à son compte Canva.
 // L'appli lui demande de chercher des fiches Canva, de les ajouter aux Documents et de les remettre à jour :
 // la fonction exporte le PDF chez Canva, le range dans le stockage du carnet et met à jour le document.
 // Les jetons Canva ne quittent jamais le serveur.
@@ -101,19 +101,22 @@ async function canva(token, path, opt = {}) {
   if (!r.ok) throw new Erreur("canva", "Canva : " + (d.message || d.code || r.status), 502);
   return d;
 }
-async function exporterPdf(token, designId) {
-  const { job } = await canva(token, "/exports", { method: "POST", body: JSON.stringify({ design_id: designId, format: { type: "pdf" } }) });
+// Export chez Canva : PDF pour les fiches, PNG (1re page, 1600 px de large) pour les bannières d'apparence
+async function exporter(token, designId, format = { type: "pdf" }) {
+  const quoi = format.type === "png" ? "la bannière" : "la fiche", fic = format.type === "png" ? "l'image" : "le PDF";
+  const { job } = await canva(token, "/exports", { method: "POST", body: JSON.stringify({ design_id: designId, format }) });
   let j = job;
   for (let i = 0; i < 40 && j.status === "in_progress"; i++) { await pause(i < 5 ? 1000 : 2000); j = (await canva(token, "/exports/" + encodeURIComponent(j.id))).job; }
   if (j.status !== "success") {
     const c = j.error?.code;
-    throw new Erreur("export", c === "license_required" ? "La fiche contient un élément payant de Canva : l'export PDF est refusé." : c === "approval_required" ? "La fiche doit d'abord être approuvée dans Canva." : "Canva n'a pas réussi à exporter la fiche" + (j.status === "in_progress" ? " à temps : réessaie." : "."), 502);
+    throw new Erreur("export", c === "license_required" ? `${quoi[0].toUpperCase() + quoi.slice(1)} contient un élément payant de Canva : l'export est refusé.` : c === "approval_required" ? `${quoi[0].toUpperCase() + quoi.slice(1)} doit d'abord être approuvée dans Canva.` : `Canva n'a pas réussi à exporter ${quoi}` + (j.status === "in_progress" ? " à temps : réessaie." : "."), 502);
   }
   if (!j.urls?.length) throw new Erreur("export", "Canva n'a renvoyé aucun fichier.", 502);
   const r = await fetch(j.urls[0]);
-  if (!r.ok) throw new Erreur("export", "Téléchargement du PDF impossible.", 502);
+  if (!r.ok) throw new Erreur("export", `Téléchargement de ${fic} impossible.`, 502);
   return new Uint8Array(await r.arrayBuffer());
 }
+const exporterPdf = (token, designId) => exporter(token, designId);
 const infoDesign = (d) => ({ id: d.id, titre: d.title || "Sans titre", vignette: d.thumbnail?.url || "", modifieLe: (d.updated_at || 0) * 1000, pages: d.page_count || null });
 
 // Remet un document à jour (ou le crée) à partir de sa fiche Canva
@@ -182,6 +185,20 @@ const ACTIONS = {
       }
     }
     return { resultats, reste };
+  },
+  // V.1.10 : bannière d'apparence (thème) reliée à un design Canva. Exporte la 1re page en PNG et la range dans le stockage ;
+  // l'appli garde ensuite l'image dans le thème. Ne réexporte que si le design a changé (sauf « forcer »).
+  async banniere(owner, b) {
+    if (!b.designId) throw new Erreur("parametre", "Aucune bannière choisie.");
+    const token = await acces(owner);
+    const { design } = await canva(token, "/designs/" + encodeURIComponent(b.designId));
+    const info = infoDesign(design), lien = { designId: info.id, titre: info.titre, modifieLe: info.modifieLe };
+    if (!b.forcer && b.modifieLe && Number(b.modifieLe) >= info.modifieLe) return { etat: "a-jour", canva: lien };
+    const png = await exporter(token, info.id, { type: "png", width: 1600, pages: [1] });
+    const assetId = hex32();
+    await stocker(owner, assetId, png, "image/png");
+    if (typeof b.ancien === "string" && /^[0-9a-f]{32}$/.test(b.ancien) && b.ancien !== assetId) await effacer(owner, b.ancien);
+    return { etat: "ok", assetId, taille: png.byteLength, titre: info.titre, canva: { ...lien, majLe: Date.now() } };
   },
   async deconnecter(owner) {
     const [lien] = (await rest(`canva_lien?owner=eq.${q(owner)}&select=refresh_token`)) || [];
