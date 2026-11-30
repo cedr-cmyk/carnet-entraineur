@@ -935,7 +935,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.75.1", date: "2026-11-30", site: "1.10.51", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.76", date: "2026-11-30", site: "1.10.51", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -8206,7 +8206,7 @@ function accesCard() {
     <div class="list"><div class="row"><span class="main"><span class="t">${esc(prm().nom || "Toi")} <span class="tag ar-app">Admin</span></span><span class="m">Accès complet : tous les clubs, tous les réglages, l'espace des archers (badges, options de test), les comptes</span></span></div>
     ${[...encListe].sort((a, b) => (a.nom || a.email).localeCompare(b.nom || b.email, "fr")).map(row).join("")}</div>
     <div class="bar"><button class="btn primary" data-act="enc-new" ${S.clubs.length ? "" : "disabled"}>+ Donner un accès</button><span class="grow"></span></div>
-    <div class="card"><span class="tirline">Comment ça marche : tu donnes un accès à l'adresse e-mail d'un encadrant ou d'un animateur. Il ouvre le même lien que le carnet, choisit « Créer un compte » avec cette adresse et confirme son e-mail. Il arrive alors dans ton carnet, limité aux clubs et aux droits que tu as choisis. Il ne voit jamais le matériel, les animations, les réglages ni les autres clubs. Tu peux suspendre ou retirer son accès à tout moment.</span></div>`;
+    <div class="card"><span class="tirline">Comment ça marche : tu donnes un accès à l'adresse e-mail d'un encadrant ou d'un animateur. Il ouvre le même lien que le carnet, choisit « Créer un compte » avec cette adresse et confirme son e-mail. Il arrive alors dans ton carnet, limité aux clubs et aux droits que tu as choisis. Il ne voit jamais les animations, les réglages, l'espace des archers (badges, options de test) ni les autres clubs ; le matériel seulement si tu le lui ouvres. Tu peux suspendre ou retirer son accès à tout moment.</span></div>`;
 }
 // V.1.10 : ce qu'un encadrant / entraîneur du club voit — mêmes règles que la base (enc_peut, scripts 16 et 29)
 const APE_COLS = ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "carnets", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires", "pointsTirArcher"];
