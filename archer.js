@@ -467,7 +467,7 @@ window.CarnetFlechettes = (() => {
   const VISEES = { bull: "le centre (bull)", t20: "le triple 20", "": "" };
   const CRICKET = [20, 19, 18, 17, 16, 15, 25];
   const est = (t) => !!(t && t.discipline === "flechettes" && t.fl);
-  const badge = (a) => a?.espace?.badges?.testeur === true || a?.espace?.badges?.partenaire === true;
+  const badge = (a) => (window.CarnetBadges?.niveau ? window.CarnetBadges.niveau(a) > 0 : a?.espace?.badges?.testeur === true || a?.espace?.badges?.partenaire === true);
   const ouvert = (a) => a?.espace?.flechettes === true && badge(a); // ouvert par l'entraîneur, et seulement aux testeurs
   // valeur d'une fléchette : "S20", "D20", "T20", "25", "50", "M"
   const val = (c) => { if (!c || c === "M") return 0; if (c === "25") return 25; if (c === "50") return 50; const n = Number(c.slice(1)) || 0; return c[0] === "T" ? 3 * n : c[0] === "D" ? 2 * n : n; };
@@ -814,20 +814,22 @@ window.CarnetArcherUI = (API, opts = {}) => {
       ${window.CarnetAvatar && St.data?.archer ? window.CarnetAvatar.svg(St.data.archer, 40) : ""}
       <div class="ar-nom"><h1>Espace <em>${esc(St.data?.archer ? name(St.data.archer) : name(who()))}</em></h1>${window.CarnetBadges && St.data?.archer ? window.CarnetBadges.html(St.data.archer) : ""}</div><span class="sub">${PREVIEW || TESTW ? "" : API.versCoach ? `<button class="btn" id="ar-coach">↩ Mode entraîneur</button>` : `<button class="btn ghost" id="ar-out">Se déconnecter</button>`}</span></div>
       <nav class="tabs" role="tablist">${shownTabs.map(([k, l]) => { const nb = k === "retours" && St.tab !== "retours" ? rtNonVus().length + filNonLus().length : 0;
-      return `<button class="tab" role="tab" aria-selected="${St.tab === k}" data-atab="${k}">${k === "retours" && PART() ? "★ Partenaire" : l}${nb ? `<span class="bulle" title="Réponses et messages pas encore lus">${nb}</span>` : ""}</button>`; }).join("")}</nav></div>`;
+      return `<button class="tab" role="tab" aria-selected="${St.tab === k}" data-atab="${k}">${k === "retours" ? (PART() ? "🥇 Partenaire" : CONTRIB() ? "🥈 Contributeur" : l) : l}${nb ? `<span class="bulle" title="Réponses et messages pas encore lus">${nb}</span>` : ""}</button>`; }).join("")}</nav></div>`;
     // V.1.10.77 : sur téléphone, la barre d'onglets défile jusqu'à l'onglet ouvert (Documents, Paramètres… n'étaient plus coupés)
     const act = top.querySelector('.tabs .tab[aria-selected="true"]'), nav = act?.parentElement;
     if (act && nav && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, act.offsetLeft - nav.offsetLeft - (nav.clientWidth - act.offsetWidth) / 2);
   }
   // V.1.10 : avantages des badges (testeur, partenaire)
   const BDG = () => St.data?.archer?.espace?.badges || {};
-  const PART = () => BDG().partenaire === true, TEST = () => BDG().testeur === true || PART();
+  // V.1.10.78 : trois niveaux qui s'empilent — 🥉 testeur < 🥈 contributeur < 🥇 partenaire
+  const PART = () => BDG().partenaire === true, CONTRIB = () => !PART() && BDG().contributeur === true, TEST = () => BDG().testeur === true || BDG().contributeur === true || PART();
+  const THEMES_AR = () => (PART() ? [["", "Normal"], ["or", "Or et marine"], ["argent", "Argent"]] : [["", "Normal"], ["argent", "Argent"]]);
   // avantage ouvert par l'entraîneur pour cet archer (onglet ★ Partenaires › Membres)
   const AVT = (k) => !!St.data?.archer && (window.CarnetBadges?.avantage ? window.CarnetBadges.avantage(St.data.archer, k) : TEST());
   const RT = () => window.CarnetRetours || { statuts: [], lib: (k) => k, type: {}, clos: [], parcours: "" };
   function applyArTheme() {
     if (PREVIEW || TESTW) return;
-    const v = PART() && AVT("perso") ? prefs().themeAr || "" : "", r = document.documentElement;
+    let v = AVT("perso") ? prefs().themeAr || "" : ""; if (!THEMES_AR().some(([k]) => k === v)) v = ""; const r = document.documentElement;
     if (v) r.setAttribute("data-ar-theme", v); else r.removeAttribute("data-ar-theme");
   }
   // réponses de l'entraîneur pas encore lues (gardé sur cet appareil)
@@ -901,12 +903,12 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const tabs = [["fil", `💬 Fil${nf ? ` (${nf})` : ""}`], ["carte", "Ma carte"], ["bilan", "Mon bilan"], ["stage", "Stage perso"], ["retours", `Mes retours${nr ? ` (${nr})` : ""}`]].filter(([k]) => k === "retours" || AVT(k));
     if (!tabs.some(([k]) => k === pt)) pt = St.ptab = tabs[0][0];
     const body = { fil: vFilAr, carte: vCarte, bilan: vBilan, stage: vStagePerso, retours: () => vRetours(true) }[pt] || vFilAr;
-    return `<div class="chips" role="tablist" aria-label="Espace partenaire">${tabs.map(([k, l]) => `<button class="chip" role="tab" data-ptab="${k}" aria-pressed="${pt === k}">${l}</button>`).join("")}</div>${body()}`;
+    return `<div class="chips" role="tablist" aria-label="${PART() ? "Espace partenaire" : "Espace contributeur"}">${tabs.map(([k, l]) => `<button class="chip" role="tab" data-ptab="${k}" aria-pressed="${pt === k}">${l}</button>`).join("")}</div>${body()}`;
   }
   function vRetours(dansPart) {
-    if (PART() && !dansPart) return vPartenaire();
+    if ((PART() || (CONTRIB() && AVT("bilan"))) && !dansPart) return vPartenaire();
     const rts = St.data.retours || [];
-    const h = `<div class="card ar-avant"><h3 class="hub-h">${PART() ? "★ Mes retours de partenaire" : "✓ Mes retours de testeur"}</h3>
+    const h = `<div class="card ar-avant"><h3 class="hub-h">${PART() ? "🥇 Mes retours de partenaire" : CONTRIB() ? "🥈 Mes retours de contributeur" : "🥉 Mes retours de testeur"}</h3>
       <span class="tirline" style="margin:0">Envoie à ton entraîneur un problème rencontré dans l'appli ou une idée. Tu suis ici où ça en est et ses réponses.</span>
       ${API.retour && AVT("retours") ? `<div class="acts-w"><button class="btn" data-act="retour-bug">🐞 Signaler un problème</button><button class="btn" data-act="retour-idee">💡 Proposer une idée</button></div>` : ""}</div>
       ${rts.length ? rts.map((r) => `<div class="card" style="gap:4px"><div class="bar" style="align-items:center"><b>${RT().type[r.type] || "Retour"}</b><span class="grow"></span><span class="rt-st s-${esc(r.statut)}">${esc(RT().lib(r.statut))}</span></div>
@@ -920,12 +922,13 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const nv = rtNonVus().length, nf = filNonLus().length;
     return `${nv ? `<div class="card rt-notif"><div class="bar" style="align-items:center"><span>🔔 <b>Ton entraîneur a répondu à ${nv > 1 ? nv + " de tes retours" : "un de tes retours"}</b></span><span class="grow"></span><button class="btn primary" data-atab="retours" data-ptab-go="retours">Voir</button></div></div>` : ""}
       ${nf ? `<div class="card rt-notif"><div class="bar" style="align-items:center"><span>💬 <b>${nf} nouveau${nf > 1 ? "x" : ""} message${nf > 1 ? "s" : ""}</b> dans le fil des partenaires</span><span class="grow"></span><button class="btn primary" data-atab="retours" data-ptab-go="fil">Voir</button></div></div>` : ""}
-      <div class="card ar-avant"><h3 class="hub-h">${PART() ? "★ Ton espace partenaire" : "✓ Ton espace testeur"}</h3>
-      <span class="tirline" style="margin:0">${PART() ? "Merci pour ton partenariat ! Tes idées de terrain font avancer l'appli." : "Merci de tester les nouveautés !"} Un problème, une idée ? Envoie-les directement à ton entraîneur.</span>
+      <div class="card ar-avant"><h3 class="hub-h">${PART() ? "🥇 Ton espace partenaire" : CONTRIB() ? "🥈 Ton espace contributeur" : "🥉 Ton espace testeur"}</h3>
+      <span class="tirline" style="margin:0">${PART() ? "Merci pour ton partenariat ! Tes idées de terrain font avancer l'appli." : CONTRIB() ? "Merci pour ta contribution ! Tu aides l'appli à grandir." : "Merci de tester les nouveautés !"} Un problème, une idée ? Envoie-les directement à ton entraîneur.</span>
       <div class="acts-w">${API.retour && !PREVIEW && AVT("retours") ? `<button class="btn" data-act="retour-bug">🐞 Signaler un problème</button><button class="btn" data-act="retour-idee">💡 Proposer une idée</button>` : ""}
         ${rts.length ? `<button class="btn ghost" data-atab="retours">Mes retours (${rts.length})</button>` : ""}
         ${RT().parcours && AVT("parcours") ? `<a class="btn ghost" href="${RT().parcours}" target="_blank" rel="noopener">🌲 Appli Tir Parcours</a>` : ""}</div>
-      ${PART() && AVT("perso") ? `<span class="tirline" style="margin:0">Thèmes et avatars réservés aux partenaires : dans tes Paramètres.</span>` : ""}</div>`;
+      ${AVT("perso") ? `<span class="tirline" style="margin:0">Thèmes et avatars réservés à ton badge : dans tes Paramètres.</span>` : ""}
+      ${CONTRIB() && AVT("bilan") ? `<div class="acts-w"><button class="btn ghost" data-atab="retours" data-ptab-go="bilan">📊 Mon bilan de saison</button></div>` : ""}</div>`;
   }
   function retourForm(type) {
     const el = $("#sheet"), bug = type === "bug";
@@ -1616,10 +1619,10 @@ window.CarnetArcherUI = (API, opts = {}) => {
     return `<div class="ar-params">
       <section class="card"><h3 class="hub-h">Mon avatar</h3>
         <div class="av-prev">${window.CarnetAvatar ? window.CarnetAvatar.svg(a, 72) : ""}<div style="display:grid;gap:6px"><b>${esc(name(a))}</b>${window.CarnetBadges ? window.CarnetBadges.html(a) : ""}<button class="btn" data-act="avatar">Changer d'avatar</button></div></div>
-        <span class="tirline">Un dessin à choisir, ou tes initiales. Ton entraîneur le voit sur ses listes.${PART() && AVT("perso") ? " ★ Partenaire : 4 dessins et 2 fonds rien que pour toi." : ""}</span></section>
-      ${PART() && AVT("perso") && !PREVIEW ? `<section class="card"><h3 class="hub-h">★ Thème partenaire</h3>
-        <label class="f">Couleurs de l'appli<select data-pref="themeAr">${[["", "Normal"], ["or", "Or et marine"], ["argent", "Argent"]].map(([v, l]) => `<option value="${v}" ${(P.themeAr || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-        <span class="tirline">Réservé aux archers partenaires. Pendant un thème de fête du club, c'est la fête qui s'affiche.</span></section>` : ""}
+        <span class="tirline">Un dessin à choisir, ou tes initiales. Ton entraîneur le voit sur ses listes.${AVT("perso") ? ` ${PART() ? "🥇 Partenaire" : CONTRIB() ? "🥈 Contributeur" : "Ton badge"} : 4 dessins et 2 fonds rien que pour toi.` : ""}</span></section>
+      ${AVT("perso") && !PREVIEW ? `<section class="card"><h3 class="hub-h">${PART() ? "🥇 Thème partenaire" : "🥈 Thème contributeur"}</h3>
+        <label class="f">Couleurs de l'appli<select data-pref="themeAr">${THEMES_AR().map(([v, l]) => `<option value="${v}" ${(P.themeAr || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <span class="tirline">${PART() ? "Réservé aux archers partenaires" : "Réservé aux contributeurs et aux partenaires"}. Pendant un thème de fête du club, c'est la fête qui s'affiche.</span></section>` : ""}
       ${St.rgpd ? `<section class="card"><h3 class="hub-h">🔒 Mes données</h3>
         <span class="tirline" style="margin:0">${St.rgpd.accord ? `Accord donné le ${esc(new Date(St.rgpd.accord + "T12:00:00").toLocaleDateString("fr-FR"))}.` : "Tu n'as pas encore donné ton accord."}</span>
         <details><summary>Ce que deviennent tes informations</summary>${RGPD_TXT}</details>
