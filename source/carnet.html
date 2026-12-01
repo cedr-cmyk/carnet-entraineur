@@ -4324,6 +4324,7 @@ async function previewArcher(aid, testWrite = false) {
     };
     api.supprimer = async (_, id) => { if (String(id).startsWith("a_")) await S.db.collection("carnetEntrees").doc(id).delete(); };
     api.avatar = async (_, v) => { a.avatar = v; await S.db.collection("archers").doc(aid).update({ avatar: v }); };
+    api.badgePerso = async (_, img) => { if (!(niveauBadge(a) >= 3 && imgOk(img))) throw new Error("reserve aux partenaires"); await S.db.collection("badgesPerso").doc(aid).set({ archerId: aid, img, statut: "attente", createdAt: Date.now() }); };
     api.mot = async (_, id, action, texte) => {
       const m = S.mots.find((x) => x.id === id && x.archerId === aid); if (!m) throw new Error("mot introuvable");
       const v = action === "repondre" ? { reponse: String(texte || "").trim().slice(0, 1000), reponseLe: Date.now(), archive: true } : { archive: action === "archiver" };

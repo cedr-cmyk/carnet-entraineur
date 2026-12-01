@@ -873,7 +873,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   function vCarte() {
     const a = St.data.archer, end = saisonOf(today()), clubs = (St.data.clubs || []).map((c) => c.nom).filter(Boolean).join(" · "), logo = window.CARNET_AUTEUR?.logo;
     return `<div class="pcard"><div class="pcard-top">${logo ? `<img src="${logo}" alt="" width="54" height="54">` : ""}<div><b>Dumoulin Consulting</b><small>Saison ${end - 1}-${end}</small></div></div>
-      <div class="pcard-mid">${window.CarnetAvatar ? window.CarnetAvatar.svg(a, 76) : ""}<div><span class="pcard-nom">${esc(name(a))}</span><span class="pcard-titre">★ Archer partenaire</span>${clubs ? `<small>${esc(clubs)}</small>` : ""}</div></div>
+      <div class="pcard-mid">${window.CarnetAvatar ? window.CarnetAvatar.svg(a, 76) : ""}<div><span class="pcard-nom">${esc(name(a))}</span><span class="pcard-titre">🥇 Archer partenaire</span>${clubs ? `<small>${esc(clubs)}</small>` : ""}</div></div>
       <div class="pcard-bas">Carte de partenaire · Carnet d'entraînement</div></div>
       <div class="bar"><button class="btn" data-act="print-pcard">🖨 Imprimer / PDF</button><span class="tirline" style="margin:0">À montrer, ou à imprimer.</span></div>`;
   }
@@ -888,7 +888,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const o = (St.data.carnets || []).find((x) => x.saison === key)?.objectifs || {};
     const sec = (t, h) => h ? `<div class="bl-sec"><h4>${t}</h4>${h}</div>` : "";
     return `<div class="bar"><button class="btn" data-saison="-1" aria-label="Saison précédente">‹</button><b>Saison ${end - 1}-${end}</b><button class="btn" data-saison="1" aria-label="Saison suivante">›</button><span class="grow"></span><button class="btn" data-act="print-bilan">🖨 Imprimer / PDF</button></div>
-      <div class="bilan-page card"><div class="bl-head"><div>${window.CarnetAvatar ? window.CarnetAvatar.svg(St.data.archer, 56) : ""}</div><div><span class="bl-t">Bilan de saison ${end - 1}-${end}</span><b class="bl-nom">${esc(name(St.data.archer))}</b><small>★ Archer partenaire · Dumoulin Consulting</small></div></div>
+      <div class="bilan-page card"><div class="bl-head"><div>${window.CarnetAvatar ? window.CarnetAvatar.svg(St.data.archer, 56) : ""}</div><div><span class="bl-t">Bilan de saison ${end - 1}-${end}</span><b class="bl-nom">${esc(name(St.data.archer))}</b><small>${PART() ? "🥇 Archer partenaire" : "🥈 Contributeur"} · Dumoulin Consulting</small></div></div>
         <div class="hub-stats"><div class="hub-stat"><div class="hub-stat-top"><span>Flèches tirées</span></div><b class="c-gold">${tot.toLocaleString("fr-FR")}</b><small>notées dans ton carnet</small></div>
           <div class="hub-stat"><div class="hub-stat-top"><span>Concours avec score</span></div><b class="c-cyan">${co.length}</b><small>${co.length ? "meilleur : " + Math.max(...co.map((c) => num(c.resultat.score))) + " pts" : "—"}</small></div></div>
         ${sec("Volume mois par mois", ms.length ? `<div class="bl-mois">${ms.map((k) => `<div class="bl-m"><span>${esc(dObj(k + "-15").toLocaleDateString("fr-FR", { month: "short" }))}</span><i style="width:${Math.round((mois[k] / max) * 100)}%"></i><b>${mois[k]}</b></div>`).join("")}</div>` : "")}
