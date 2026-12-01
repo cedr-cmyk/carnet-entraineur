@@ -822,6 +822,15 @@ window.CarnetArcherUI = (API, opts = {}) => {
   // V.1.10 : avantages des badges (testeur, partenaire)
   const BDG = () => St.data?.archer?.espace?.badges || {};
   // V.1.10.78 : trois niveaux qui s'empilent — 🥉 testeur < 🥈 contributeur < 🥇 partenaire
+  // V.1.10.78 : badge importé par un partenaire → image carrée 160 px (JPEG), envoyée pour validation
+  const badgeReduit = (file) => new Promise((ok, ko) => {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { ko(new Error("choisis une image PNG ou JPEG")); return; }
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const c = document.createElement("canvas"), n = 160, k = Math.min(im.width, im.height); c.width = c.height = n;
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, n, n); g.drawImage(im, (im.width - k) / 2, (im.height - k) / 2, k, k, 0, 0, n, n); URL.revokeObjectURL(u);
+      let q = 0.86, d = c.toDataURL("image/jpeg", q); while (d.length > 60000 && q > 0.4) { q -= 0.1; d = c.toDataURL("image/jpeg", q); } ok(d); };
+    im.onerror = () => { URL.revokeObjectURL(u); ko(new Error("image illisible")); }; im.src = u;
+  });
   const PART = () => BDG().partenaire === true, CONTRIB = () => !PART() && BDG().contributeur === true, TEST = () => BDG().testeur === true || BDG().contributeur === true || PART();
   const THEMES_AR = () => (PART() ? [["", "Normal"], ["or", "Or et marine"], ["argent", "Argent"]] : [["", "Normal"], ["argent", "Argent"]]);
   // avantage ouvert par l'entraîneur pour cet archer (onglet ★ Partenaires › Membres)
@@ -1619,7 +1628,9 @@ window.CarnetArcherUI = (API, opts = {}) => {
     return `<div class="ar-params">
       <section class="card"><h3 class="hub-h">Mon avatar</h3>
         <div class="av-prev">${window.CarnetAvatar ? window.CarnetAvatar.svg(a, 72) : ""}<div style="display:grid;gap:6px"><b>${esc(name(a))}</b>${window.CarnetBadges ? window.CarnetBadges.html(a) : ""}<button class="btn" data-act="avatar">Changer d'avatar</button></div></div>
-        <span class="tirline">Un dessin à choisir, ou tes initiales. Ton entraîneur le voit sur ses listes.${AVT("perso") ? (PART() ? " 🥇 Partenaire : 8 dessins et 4 fonds rien que pour toi (argent et or)." : " 🥈 Contributeur : 4 dessins et 2 fonds argentés rien que pour toi.") : ""}</span></section>
+        <span class="tirline">Un dessin à choisir, ou tes initiales. Ton entraîneur le voit sur ses listes.${PART() && AVT("perso") ? " 🥇 Partenaire : 12 dessins et 6 fonds rien que pour les badges (bronze, argent, or), le chromographe pour la couleur de ton choix, et ton propre badge." : CONTRIB() && AVT("perso") ? " 🥈 Contributeur : 8 dessins et 4 fonds (bronze et argent), et le chromographe pour la couleur de ton choix." : TEST() ? " 🥉 Testeur : 4 dessins et 2 fonds bronze rien que pour les badges." : ""}</span>
+        ${PART() && AVT("perso") && !PREVIEW && API.badgePerso ? `<div class="bar" style="align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px"><button class="btn" data-act="badge-perso">📷 Proposer mon badge</button><input type="file" id="badge-perso-f" accept="image/png,image/jpeg,image/webp" hidden>
+          <span class="tirline" style="margin:0;flex:1;min-width:160px">${a.espace?.badgeImg ? "✓ Ton badge est validé : choisis-le dans « Changer d'avatar ». Tu peux en proposer un autre." : "Ton logo ou ton dessin : il s'affiche après l'accord de ton entraîneur."}</span></div>` : ""}</section>
       ${AVT("perso") && !PREVIEW ? `<section class="card"><h3 class="hub-h">${PART() ? "🥇 Thème partenaire" : "🥈 Thème contributeur"}</h3>
         <label class="f">Couleurs de l'appli<select data-pref="themeAr">${THEMES_AR().map(([v, l]) => `<option value="${v}" ${(P.themeAr || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <span class="tirline">${PART() ? "Réservé aux archers partenaires" : "Réservé aux contributeurs et aux partenaires"}. Pendant un thème de fête du club, c'est la fête qui s'affiche.</span></section>` : ""}
@@ -1856,6 +1867,11 @@ window.CarnetArcherUI = (API, opts = {}) => {
     if (t.dataset.act === "fil-ar-send") { const tx = ($("#ar-fil-txt")?.value || "").trim(); if (!tx) return; t.disabled = true;
       try { await API.filEcrire(who(), tx); St.data.fil = await API.fil(who()); lsSet(filVuKey(), Date.now()); render(); } catch (e) { t.disabled = false; toast(/function/i.test(e.message) ? "Ton entraîneur doit d'abord mettre l'appli à jour (script 19)." : "Message non envoyé : " + e.message); } return; }
     if (t.dataset.act === "print-bilan" || t.dataset.act === "print-pcard") { document.body.classList.add(t.dataset.act === "print-bilan" ? "pr-bilan" : "pr-pcard"); setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove("pr-bilan", "pr-pcard"), 500); }, 50); return; }
+    if (t.dataset.act === "badge-perso") { const f = $("#badge-perso-f"); if (!f) return;
+      f.onchange = async () => { const file = f.files && f.files[0]; f.value = ""; if (!file) return;
+        try { const img = await badgeReduit(file); await API.badgePerso(who(), img); toast("Badge envoyé : il s'affichera quand ton entraîneur l'aura validé"); }
+        catch (err) { toast(/function|archer_badge_perso/i.test(err.message) ? "Ton entraîneur doit d'abord mettre l'appli à jour (script 33)." : "Badge non envoyé : " + err.message); } };
+      f.click(); return; }
     if (t.dataset.act === "avatar" && window.CarnetAvatar) {
       window.CarnetAvatar.choisir(St.data.archer, async (v) => {
         if (PREVIEW) { toast("Aperçu : l'archer choisira son avatar ici"); return; }

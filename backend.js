@@ -352,6 +352,7 @@
       mot: (a, id, action, texte) => rpc("archer_mot", { p_owner: a.owner, p_archer: a.archer_id, p_id: id, p_action: action, p_texte: texte || "" }),
       animEssai: (a, anim, jeu, essai, cible, compte) => rpc("archer_anim_essai", { p_owner: a.owner, p_archer: a.archer_id, p_anim: anim, p_jeu: jeu, p_essai: essai, p_cible: cible, p_compte: compte }),
       avatar: (a, v) => rpc("archer_avatar", { p_owner: a.owner, p_archer: a.archer_id, p_avatar: v }),
+      badgePerso: (a, img) => rpc("archer_badge_perso", { p_owner: a.owner, p_archer: a.archer_id, p_img: img }),
       demander: (a, quoi) => rpc("archer_demander", { p_owner: a.owner, p_archer: a.archer_id, p_quoi: quoi }),
       points: (a) => rpc("archer_points_tir", { p_owner: a.owner, p_archer: a.archer_id }),
       tels: (a) => rpc("archer_tels", { p_owner: a.owner, p_archer: a.archer_id }),

@@ -626,6 +626,9 @@ svg.chart .szl { stroke: var(--line-2, var(--line)); stroke-dasharray: 3 3; }
 .fil-m.moi { justify-self: end; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
 .fil-m.nv { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); }
 .fil-n { font-size: .75rem; color: var(--muted); } .fil-t { white-space: pre-wrap; }
+.bp-val { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px; border-radius: 12px; background: var(--card2, rgba(255,255,255,.04)); flex-wrap: wrap; }
+.bp-val img { border-radius: 50%; object-fit: cover; background: #13294B; } .bp-val span { flex: 1; min-width: 140px; display: grid; } .bp-val small { opacity: .75; }
+.av-chromo input { width: 100%; height: 44px; padding: 2px; border-radius: 10px; }
 /* V.1.10 : carte de partenaire et bilan de saison (imprimables) */
 .pcard { max-width: 420px; aspect-ratio: 1.586; border-radius: 18px; padding: 16px 18px; display: grid; grid-template-rows: auto 1fr auto; gap: 8px; color: #F8F3E3; background: linear-gradient(135deg, #13294B 0%, #1E3A6B 55%, #13294B 100%); border: 2px solid #D4A017; box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 0 0 1px rgba(246,211,101,.25); }
 .pcard-top { display: flex; align-items: center; gap: 10px; } .pcard-top img { border-radius: 10px; background: #fff; } .pcard-top b { display: block; letter-spacing: .04em; } .pcard-top small { color: #F6D365; }
@@ -1073,7 +1076,7 @@ const PALETTE = [
   ["#6aa84f", "Vert pomme"], ["#8a9a3b", "Olive"], ["#8b5a2b", "Marron"], ["#a8896c", "Sable"], ["#7d8a96", "Gris"], ["#3a4652", "Ardoise"],
 ];
 const COLORS = PALETTE.map(([c]) => c);
-const S = { clubs: [], archers: [], seances: [], mots: [], tab: "accueil", club: "all", q: "", seance: null, archer: null, loaded: {}, db: null, canWrite: true, past: false, suivi: null, tirOpen: null, overlay: {}, tt: {}, stale: false, evaluations: [], evaluation: null, evalFrom: null, evalOv: {}, evalT: {}, dossiers: [], documents: [], fiches: [], animations: [], anim: null, animVue: null, exMode: null, fTheme: "all", folder: null, assets: null, uploading: 0, parametres: [], attributions: [], concours: [], materiel: [], matEtat: "all", concoursId: null, coSaison: null, carnets: [], centrees: [], annonces: [], reponses: [], retours: [], filPartenaires: [], carnet: null, cSaison: null, cTab: null, cMonth: 9 };
+const S = { clubs: [], archers: [], seances: [], mots: [], badgesPerso: [], tab: "accueil", club: "all", q: "", seance: null, archer: null, loaded: {}, db: null, canWrite: true, past: false, suivi: null, tirOpen: null, overlay: {}, tt: {}, stale: false, evaluations: [], evaluation: null, evalFrom: null, evalOv: {}, evalT: {}, dossiers: [], documents: [], fiches: [], animations: [], anim: null, animVue: null, exMode: null, fTheme: "all", folder: null, assets: null, uploading: 0, parametres: [], attributions: [], concours: [], materiel: [], matEtat: "all", concoursId: null, coSaison: null, carnets: [], centrees: [], annonces: [], reponses: [], retours: [], filPartenaires: [], carnet: null, cSaison: null, cTab: null, cMonth: 9 };
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -1306,7 +1309,7 @@ function renderTabs() {
   chargerNouv();
   const counts = { seances: S.seances.length, archers: S.archers.length, clubs: S.clubs.length, exos: S.documents.length, concours: S.concours.filter((c) => (c.dateFin || c.date) >= todayISO() && coDuClub(c)).length };
   if (!tabOk(S.tab)) S.tab = "accueil";
-  $("#tabs").innerHTML = TABS.filter(([k]) => tabOk(k) && (k !== "retours" || retoursVisibles())).map(([k, l]) => `<button class="tab" role="tab" aria-selected="${S.tab === k && !S.seance && !S.archer}" data-tab="${k}">${l}${counts[k] ? `<span class="n">${counts[k]}</span>` : ""}${k === "archers" && nouvTotal() ? `<span class="bulle" title="Séances notées par tes archers, pas encore regardées">${nouvTotal()}</span>` : ""}${k === "retours" && rtNouveaux().length + filNonLus().length ? `<span class="bulle" title="Nouveaux retours et messages des partenaires">${rtNouveaux().length + filNonLus().length}</span>` : ""}</button>`).join("");
+  $("#tabs").innerHTML = TABS.filter(([k]) => tabOk(k) && (k !== "retours" || retoursVisibles())).map(([k, l]) => `<button class="tab" role="tab" aria-selected="${S.tab === k && !S.seance && !S.archer}" data-tab="${k}">${l}${counts[k] ? `<span class="n">${counts[k]}</span>` : ""}${k === "archers" && nouvTotal() ? `<span class="bulle" title="Séances notées par tes archers, pas encore regardées">${nouvTotal()}</span>` : ""}${k === "retours" && rtNouveaux().length + filNonLus().length + badgesProposes().length ? `<span class="bulle" title="Nouveaux retours, messages des partenaires et badges à valider">${rtNouveaux().length + badgesProposes().length + filNonLus().length}</span>` : ""}</button>`).join("");
 }
 
 function clubChips() {
@@ -3700,16 +3703,48 @@ const AV_ARGENT = {
   argfleches: ["Flèches d'argent", `<path d="M14 50L46 18M18 50L50 18" stroke="#C0C7D1" stroke-width="3" stroke-linecap="round"/><path d="M46 18l-8 1 7 7zM50 18l-8 1 7 7z" fill="#E5E9EF" stroke="#6B7685" stroke-width="1"/><path d="M14 50l-2-6 5 1zM18 50l-2-6 5 1zM14 50l6 2-1-5zM18 50l6 2-1-5z" fill="#38BDF8"/>`],
 };
 const AV_FONDS_ARGENT = ["#C0C7D1", "#2B3340"];
-const avDef = (id) => AV[id] || AV_EXCLU[id] || AV_ARGENT[id];
+// V.1.10.78 : dessins et fonds bronze, pour tous les badges (🥉 testeurs et au-dessus)
+const AV_BRONZE = {
+  brzmedaille: ["Médaille de bronze", `<path d="M22 8h8l6 16h-8zM42 8h-8l-6 16h8z" fill="#7C2D12"/><path d="M28 8h8l-4 14z" fill="#16A34A"/><circle cx="32" cy="40" r="15" fill="#E0A872" stroke="#8A4B1F" stroke-width="2.4"/><circle cx="32" cy="40" r="10" fill="none" stroke="#A0622D" stroke-width="1.6"/><text x="32" y="45.5" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="800" fill="#5C2E0E">3</text>`],
+  brzbouclier: ["Bouclier de bronze", `<path d="M14 12h36v18c0 12-8 19-18 24-10-5-18-12-18-24z" fill="#3B2416" stroke="#C6844A" stroke-width="3" stroke-linejoin="round"/><path d="M22 22h20M22 30h20M22 38h20" stroke="#E0A872" stroke-width="2.4" stroke-linecap="round"/>`],
+  brzetoile: ["Étoile de bronze", `<path d="M32 8l6.6 14 15.4 2-11.3 10.6 2.9 15.2L32 42.4 18.4 49.8l2.9-15.2L10 24l15.4-2z" fill="#E0A872" stroke="#8A4B1F" stroke-width="2.2" stroke-linejoin="round"/><circle cx="32" cy="30" r="5" fill="#A0622D"/>`],
+  brzcible: ["Cible de bronze", `<circle cx="32" cy="32" r="22" fill="#3B2416" stroke="#C6844A" stroke-width="2.4"/><circle cx="32" cy="32" r="15" fill="none" stroke="#E0A872" stroke-width="2.4"/><circle cx="32" cy="32" r="8" fill="none" stroke="#E0A872" stroke-width="2.4"/><circle cx="32" cy="32" r="3" fill="#E0A872"/>`],
+};
+const AV_FONDS_BRONZE = ["#E0A872", "#3B2416"];
+const avDef = (id) => AV[id] || AV_EXCLU[id] || AV_ARGENT[id] || AV_BRONZE[id];
+// V.1.10.78 : un avatar créé dans une version plus récente (copie d'essai) s'affiche quand même ici : son dessin est
+// enregistré avec lui (av.svg) et redessiné après un nettoyage strict (formes simples seulement, aucun lien ni script).
+const AV_TAGS = new Set(["path", "circle", "rect", "ellipse", "polygon", "polyline", "line", "text", "tspan", "g"]);
+const AV_ATTRS = new Set(["d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "x2", "y1", "y2", "width", "height", "points", "fill", "stroke", "stroke-width", "stroke-linejoin", "stroke-linecap", "opacity", "transform", "text-anchor", "font-family", "font-size", "font-weight"]);
+const avSvgCache = new Map();
+function avSvgPropre(svg) {
+  if (typeof svg !== "string" || svg.length > 6000) return "";
+  if (avSvgCache.has(svg)) return avSvgCache.get(svg);
+  let out = "";
+  try {
+    const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${svg}</svg>`, "image/svg+xml");
+    if (!doc.querySelector("parsererror")) {
+      const ser = (n) => { if (n.nodeType === 3) return esc(n.textContent); if (n.nodeType !== 1 || !AV_TAGS.has(n.localName)) return "";
+        const at = [...n.attributes].filter((x) => AV_ATTRS.has(x.name) && !/url\(|javascript|expression|[<>"]/i.test(x.value)).map((x) => ` ${x.name}="${esc(x.value)}"`).join("");
+        return `<${n.localName}${at}>${[...n.childNodes].map(ser).join("")}</${n.localName}>`; };
+      out = [...doc.documentElement.childNodes].map(ser).join("");
+    }
+  } catch (e) { out = ""; }
+  avSvgCache.set(svg, out); return out;
+}
+// V.1.10.78 : badge importé par un partenaire, validé par l'entraîneur (rangé dans espace.badgeImg)
+const imgOk = (u) => typeof u === "string" && u.length < 90000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(u);
+let avClipN = 0;
 const estPartenaire = (a) => a?.espace?.badges?.partenaire === true;
 const LISERE = ["", "#B87333", "#C0C7D1", "#D4A017"]; // bronze, argent, or
 const avHash = (s) => [...String(s || "")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 const avInit = (a) => ((a?.prenom || "").trim()[0] || "") + ((a?.nom || "").trim()[0] || "") || "?";
 // Avatar d'un archer (ou de toute fiche {prenom, nom, avatar}) ; size en px
 function avatarSvg(a, size = 40) {
-  const av = a?.avatar, d = av && avDef(av.id);
+  const av = a?.avatar, d = av && avDef(av.id), img = av?.id === "img" && imgOk(a?.espace?.badgeImg) ? a.espace.badgeImg : "", sv = !d && !img && av?.svg ? avSvgPropre(av.svg) : "";
   const fond = (av && av.fond) || AV_FONDS[avHash(a?.id || (a?.prenom || "") + (a?.nom || "")) % AV_FONDS.length];
-  const inner = d ? d[1] : `<text x="32" y="41" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="800" fill="${AV_K}">${esc(avInit(a).toUpperCase())}</text>`;
+  const cid = img ? "avc" + ++avClipN : "";
+  const inner = img ? `<clipPath id="${cid}"><circle cx="32" cy="32" r="30"/></clipPath><image href="${img}" x="2" y="2" width="60" height="60" preserveAspectRatio="xMidYMid slice" clip-path="url(#${cid})"/>` : sv ? sv : d ? d[1] : `<text x="32" y="41" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="800" fill="${AV_K}">${esc(avInit(a).toUpperCase())}</text>`;
   // liseré autour de l'avatar à la couleur du badge (bronze, argent, or)
   return `<svg class="av" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="${fond}"/><g>${inner}</g>${niveauBadge(a) ? `<circle cx="32" cy="32" r="30.4" fill="none" stroke="${LISERE[niveauBadge(a)]}" stroke-width="3.2"/>` : ""}</svg>`;
 }
@@ -3718,21 +3753,26 @@ function avatarPicker(a, onPick) {
   let cur = { id: a?.avatar?.id || "", fond: a?.avatar?.fond || "" };
   const el = document.createElement("div"); el.className = "sheet-bg av-layer"; document.body.appendChild(el);
   const draw = () => {
-    const prev = { ...a, avatar: cur.id ? cur : null };
+    const prev = { ...a, avatar: cur.id ? cur : null }; // (Chromographe : la couleur choisie au nuancier garde la main)
     el.innerHTML = `<div class="sheet" role="dialog" aria-label="Choisir un avatar"><h3>Choisir un avatar</h3>
-      <div class="av-prev">${avatarSvg(cur.id ? { ...prev, avatar: { id: cur.id, fond: cur.fond || AV_FONDS[0] } } : prev, 88)}<b>${esc(cur.id && avDef(cur.id) ? avDef(cur.id)[0] : "Initiales")}</b></div>
+      <div class="av-prev">${avatarSvg(cur.id ? { ...prev, avatar: { id: cur.id, fond: cur.fond || AV_FONDS[0] } } : prev, 88)}<b>${esc(cur.id && avDef(cur.id) ? avDef(cur.id)[0] : cur.id === "img" ? "Ton badge" : "Initiales")}</b></div>
       <div class="av-grid" role="group" aria-label="Dessins">${[["", "Initiales"], ...Object.entries(AV).map(([k, v]) => [k, v[0]])].map(([k, n]) => `<button type="button" class="av-pick" data-av="${k}" aria-pressed="${cur.id === k}" aria-label="${esc(n)}">${avatarSvg(k ? { avatar: { id: k, fond: cur.fond || AV_FONDS[0] } } : a, 52)}</button>`).join("")}</div>
+      ${niveauBadge(a) >= 1 ? `<div class="f">🥉 Réservés aux badges<div class="av-grid" role="group" aria-label="Dessins bronze">${Object.entries(AV_BRONZE).map(([k, v]) => `<button type="button" class="av-pick" data-av="${k}" aria-pressed="${cur.id === k}" aria-label="${esc(v[0])}">${avatarSvg({ avatar: { id: k, fond: cur.fond || AV_FONDS_BRONZE[1] } }, 52)}</button>`).join("")}</div></div>` : ""}
       ${aAvantage(a, "perso") ? `<div class="f">🥈 Réservés aux contributeurs<div class="av-grid" role="group" aria-label="Dessins des contributeurs">${Object.entries(AV_ARGENT).map(([k, v]) => `<button type="button" class="av-pick" data-av="${k}" aria-pressed="${cur.id === k}" aria-label="${esc(v[0])}">${avatarSvg({ avatar: { id: k, fond: cur.fond || AV_FONDS_ARGENT[1] } }, 52)}</button>`).join("")}</div></div>` : ""}
       ${aAvantage(a, "perso") && niveauBadge(a) >= 3 ? `<div class="f">🥇 Réservés aux archers partenaires<div class="av-grid" role="group" aria-label="Dessins des partenaires">${Object.entries(AV_EXCLU).map(([k, v]) => `<button type="button" class="av-pick" data-av="${k}" aria-pressed="${cur.id === k}" aria-label="${esc(v[0])}">${avatarSvg({ avatar: { id: k, fond: cur.fond || AV_FONDS_EXCLU[0] } }, 52)}</button>`).join("")}</div></div>` : ""}
-      <div class="f">Couleur du fond<div class="av-cols">${[...AV_FONDS, ...(aAvantage(a, "perso") ? AV_FONDS_ARGENT : []), ...(aAvantage(a, "perso") && niveauBadge(a) >= 3 ? AV_FONDS_EXCLU : [])].map((c) => `<button type="button" class="av-col" data-fond="${c}" aria-pressed="${(cur.fond || "") === c}" aria-label="Fond ${c}" style="background:${c}"></button>`).join("")}</div></div>
+      ${niveauBadge(a) >= 3 && imgOk(a?.espace?.badgeImg) ? `<div class="f">🥇 Ton badge<div class="av-grid" role="group" aria-label="Ton badge"><button type="button" class="av-pick" data-av="img" aria-pressed="${cur.id === "img"}" aria-label="Ton badge">${avatarSvg({ espace: a.espace, avatar: { id: "img", fond: cur.fond || "#13294B" } }, 52)}</button></div></div>` : ""}
+      <div class="f">Couleur du fond<div class="av-cols">${[...AV_FONDS, ...(niveauBadge(a) >= 1 ? AV_FONDS_BRONZE : []), ...(aAvantage(a, "perso") ? AV_FONDS_ARGENT : []), ...(aAvantage(a, "perso") && niveauBadge(a) >= 3 ? AV_FONDS_EXCLU : [])].map((c) => `<button type="button" class="av-col" data-fond="${c}" aria-pressed="${(cur.fond || "") === c}" aria-label="Fond ${c}" style="background:${c}"></button>`).join("")}</div></div>
+      ${aAvantage(a, "perso") ? `<label class="f av-chromo">🎨 Chromographe : la couleur de ton choix<input type="color" id="av-chromo" value="${/^#[0-9a-f]{6}$/i.test(cur.fond || "") ? cur.fond : "#13294B"}"></label>` : ""}
       <div class="acts"><button type="button" class="btn" data-avx="no">Annuler</button><button type="button" class="btn primary" data-avx="ok">Choisir</button></div></div>`;
+    el.querySelector("#av-chromo")?.addEventListener("input", (e) => { cur.fond = e.target.value.toUpperCase(); const pv = el.querySelector(".av-prev"); if (pv) pv.outerHTML = `<div class="av-prev">${avatarSvg({ ...a, avatar: { ...cur } }, 88)}<b>${esc(cur.id && avDef(cur.id) ? avDef(cur.id)[0] : cur.id === "img" ? "Ton badge" : "Initiales")}</b></div>`; });
   };
   el.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-av],[data-fond],[data-avx]"); if (!b) { if (ev.target === el) el.remove(); return; }
     if (b.dataset.av != null) { cur.id = b.dataset.av; if (cur.id && !cur.fond) cur.fond = AV_FONDS[avHash(a?.id) % AV_FONDS.length]; draw(); return; }
     if (b.dataset.fond) { cur.fond = b.dataset.fond; draw(); return; }
     if (b.dataset.avx === "no") { el.remove(); return; }
-    if (b.dataset.avx === "ok") { el.remove(); onPick(cur.id ? { id: cur.id, fond: cur.fond || AV_FONDS[0] } : null); }
+    if (b.dataset.avx === "ok") { el.remove(); const dd = cur.id && cur.id !== "img" ? avDef(cur.id) : null;
+      onPick(cur.id ? { id: cur.id, fond: cur.fond || AV_FONDS[0], ...(dd ? { svg: dd[1] } : {}) } : null); }
   });
   draw();
 }
@@ -3912,14 +3952,28 @@ function viewFil() {
     <div class="fil-l" id="fil-l">${msgs.length ? msgs.map((m) => `<div class="fil-m${m.auteur === "coach" ? " moi" : ""}${m.auteur !== "coach" && (m.createdAt || 0) > vu ? " nv" : ""}"><span class="fil-n">${esc(m.auteur === "coach" ? "Toi" : m.nom || fullName(S.archers.find((a) => a.id === m.auteur) || {}))} · ${esc(new Date(m.createdAt || 0).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}${S.canWrite ? ` <button class="lnk" data-fil-del="${esc(m.id)}" aria-label="Supprimer ce message" title="Supprimer">✕</button>` : ""}</span><span class="fil-t">${esc(m.texte)}</span></div>`).join("") : `<p class="tirline">Aucun message pour l'instant. Lance la discussion !</p>`}</div>
     ${S.canWrite ? `<div class="bar" style="align-items:flex-end"><textarea id="fil-txt" maxlength="1500" rows="2" style="flex:1;min-height:44px" placeholder="Écris à tes partenaires…" aria-label="Message aux partenaires"></textarea><button class="btn primary" data-act="fil-send">Envoyer</button></div>` : ""}</div>`;
 }
+// V.1.10.78 : badge importé par un partenaire (collection badgesPerso, script 33), affiché seulement après validation
+const badgesProposes = () => (S.badgesPerso || []).filter((x) => x.statut === "attente" && imgOk(x.img) && S.archers.some((a) => a.id === x.archerId));
+const badgePropose = (aid) => badgesProposes().find((x) => x.archerId === aid);
+document.addEventListener("click", (e) => {
+  const ok = e.target.closest("[data-bpok]"), no = e.target.closest("[data-bpno]"), rm = e.target.closest("[data-bprm]"); if (!(ok || no || rm) || !S.canWrite) return;
+  const aid = (ok || no || rm).dataset.bpok || (ok || no || rm).dataset.bpno || (ok || no || rm).dataset.bprm, a = S.archers.find((x) => x.id === aid); if (!a) return;
+  if (rm) { const v = { ...(a.espace || {}), badgeImg: null }; a.espace = v; const pa = { espace: v }; if (a.avatar?.id === "img") { a.avatar = null; pa.avatar = null; } patch("archers", a.id, pa); toast("Badge retiré"); render(); return; }
+  const bp = badgePropose(aid); if (!bp) return;
+  if (ok) { const v = { ...(a.espace || {}), badgeImg: bp.img }; a.espace = v; patch("archers", a.id, { espace: v }); toast(`Badge validé : ${a.prenom || fullName(a)} peut le choisir comme avatar`); }
+  else toast("Badge refusé");
+  S.badgesPerso = S.badgesPerso.filter((x) => x.id !== bp.id); remove("badgesPerso", bp.id); render();
+});
 // Accès rapide aux archers testeurs et partenaires, avec leurs badges et leurs avantages
 function viewMembres() {
   const mb = S.archers.filter((a) => a.actif !== false && badgesOf(a).length).sort(byName), autres = S.archers.filter((a) => a.actif !== false && !badgesOf(a).length).sort(byName);
   const ouverts = (a) => rtTous().filter((r) => r.archerId === a.id && !RT_CLOS.includes(r.statut)).length;
-  const carte = (a) => { const avs = AVANTAGES.filter(([, , min]) => avOuvertPar(a, min)), n = ouverts(a);
+  const carte = (a) => { const avs = AVANTAGES.filter(([, , min]) => avOuvertPar(a, min)), n = ouverts(a), bp = badgePropose(a.id);
     return `<div class="card mb-c"><div class="bar" style="align-items:center;gap:10px">${avatarSvg(a, 40)}<span style="display:grid;gap:3px;min-width:0"><button class="lnk" style="justify-self:start;text-align:left" data-archer="${a.id}"><b>${esc(fullName(a))}</b></button><span class="tirline" style="margin:0">${esc((a.clubIds || []).map(clubName).join(", "))}${n ? ` · ${n} retour${n > 1 ? "s" : ""} à traiter` : ""}</span></span><span class="grow"></span>
       <select data-mbniveau="1" data-mbar="${a.id}" aria-label="Badge de ${esc(fullName(a))}" ${S.canWrite ? "" : "disabled"}><option value="0">Retirer le badge</option>${BADGES.map(([k, l], i) => `<option value="${i + 1}" ${niveauBadge(a) === i + 1 ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
       ${aBadgeTest(a) ? `<span class="tirline" style="margin:8px 0 0">Options de test</span><div class="mb-avs">${TESTS.map(([k, l]) => `<label class="esp-m${testOn(a, k) ? " on" : ""}"><input type="checkbox" data-mbtest="${k}" data-mbar="${a.id}" ${testOn(a, k) ? "checked" : ""} ${S.canWrite ? "" : "disabled"}><span>${esc(l)}</span></label>`).join("")}</div>` : ""}
+      ${bp ? `<div class="bp-val"><img src="${bp.img}" alt="Badge proposé par ${esc(fullName(a))}" width="64" height="64"><span><b>Badge proposé</b><small>le ${new Date(bp.createdAt || 0).toLocaleDateString("fr-FR")} · il ne s'affiche qu'après ton accord</small></span>${S.canWrite ? `<button class="btn primary" data-bpok="${a.id}">Valider</button><button class="btn" data-bpno="${a.id}">Refuser</button>` : ""}</div>` : ""}
+      ${imgOk(a.espace?.badgeImg) ? `<div class="bp-val"><img src="${a.espace.badgeImg}" alt="Badge de ${esc(fullName(a))}" width="40" height="40"><span><b>Son badge validé</b><small>il peut le choisir comme avatar</small></span>${S.canWrite ? `<button class="btn" data-bprm="${a.id}">Retirer</button>` : ""}</div>` : ""}
       ${avs.length ? `<div class="mb-avs">${avs.map(([k, l]) => `<label class="esp-m${a.espace?.avantages?.[k] !== false ? " on" : ""}"><input type="checkbox" data-mbav="${k}" data-mbar="${a.id}" ${a.espace?.avantages?.[k] !== false ? "checked" : ""} ${S.canWrite ? "" : "disabled"}><span>${esc(l)}</span></label>`).join("")}</div>` : ""}</div>`; };
   return `<div class="card"><span class="tirline" style="margin:0">Tes archers avec un badge : 🥉 testeurs, 🥈 contributeurs, 🥇 partenaires. Change le niveau dans la liste, et coche ou décoche un avantage pour l'ouvrir ou le couper à cet archer. Les options de test restent fermées tant que tu ne les coches pas. Le nom ouvre sa fiche.</span>
       ${S.canWrite && autres.length ? `<div class="bar" style="align-items:flex-end"><label class="f" style="flex:1;min-width:180px" for="mb-ar">Ajouter un archer<select id="mb-ar"><option value="">Choisir…</option>${autres.map((a) => `<option value="${a.id}">${esc(fullName(a))}</option>`).join("")}</select></label>
@@ -3942,7 +3996,7 @@ document.addEventListener("change", (e) => { const t = e.target; if (!t.dataset)
 document.addEventListener("click", (e) => { if (!e.target.closest('[data-act="mb-add"]')) return; const aid = $("#mb-ar")?.value, b = $("#mb-bd")?.value; if (!aid) { toast("Choisis un archer"); return; } majBadgeAvantage(aid, "niveau", "", Number(b) || 1); });
 function viewRetours() {
   const vue = S.rtVue || (rtNouveaux().length ? "retours" : filNonLus().length ? "fil" : "membres"), nfl = filNonLus().length;
-  const vueChips = `<div class="chips" role="tablist" aria-label="Vue">${[["membres", "👥 Membres"], ["retours", `Retours et demandes${rtNouveaux().length ? ` (${rtNouveaux().length})` : ""}`], ["fil", `💬 Fil des partenaires${nfl ? ` (${nfl})` : ""}`]].map(([k, l]) => `<button class="chip" role="tab" data-rtvue="${k}" aria-pressed="${vue === k}">${l}</button>`).join("")}</div>`;
+  const vueChips = `<div class="chips" role="tablist" aria-label="Vue">${[["membres", `👥 Membres${badgesProposes().length ? ` (${badgesProposes().length})` : ""}`], ["retours", `Retours et demandes${rtNouveaux().length ? ` (${rtNouveaux().length})` : ""}`], ["fil", `💬 Fil des partenaires${nfl ? ` (${nfl})` : ""}`]].map(([k, l]) => `<button class="chip" role="tab" data-rtvue="${k}" aria-pressed="${vue === k}">${l}</button>`).join("")}</div>`;
   if (vue === "membres") return `<div class="head"><span class="pill">🥉 🥈 🥇 Badges</span><h2>Membres</h2></div>${vueChips}${viewMembres()}`;
   if (vue === "fil") return `<div class="head"><span class="pill">🥉 🥈 🥇 Badges</span><h2>Fil des partenaires</h2></div>${vueChips}${viewFil()}`;
   return retoursListeVue(vueChips);
@@ -7551,7 +7605,7 @@ render();
   S.db = db;
   if (user) { const w = await user.can("data.write"); if (w === false) S.canWrite = false; }
   S.seesData = user ? (user.isOwner() || user.canEdit()) : null;
-  ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "carnets", "parametres", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires", "pointsTirArcher", "inscriptions", "rgpd"].forEach(subscribe);
+  ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "carnets", "parametres", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires", "pointsTirArcher", "inscriptions", "rgpd", "badgesPerso"].forEach(subscribe);
   claude.use("assets").then((as) => { S.assets = as; render(); });
   render();
 })();
