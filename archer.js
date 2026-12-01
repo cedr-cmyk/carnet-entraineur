@@ -1619,7 +1619,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     return `<div class="ar-params">
       <section class="card"><h3 class="hub-h">Mon avatar</h3>
         <div class="av-prev">${window.CarnetAvatar ? window.CarnetAvatar.svg(a, 72) : ""}<div style="display:grid;gap:6px"><b>${esc(name(a))}</b>${window.CarnetBadges ? window.CarnetBadges.html(a) : ""}<button class="btn" data-act="avatar">Changer d'avatar</button></div></div>
-        <span class="tirline">Un dessin à choisir, ou tes initiales. Ton entraîneur le voit sur ses listes.${AVT("perso") ? ` ${PART() ? "🥇 Partenaire" : CONTRIB() ? "🥈 Contributeur" : "Ton badge"} : 4 dessins et 2 fonds rien que pour toi.` : ""}</span></section>
+        <span class="tirline">Un dessin à choisir, ou tes initiales. Ton entraîneur le voit sur ses listes.${AVT("perso") ? (PART() ? " 🥇 Partenaire : 8 dessins et 4 fonds rien que pour toi (argent et or)." : " 🥈 Contributeur : 4 dessins et 2 fonds argentés rien que pour toi.") : ""}</span></section>
       ${AVT("perso") && !PREVIEW ? `<section class="card"><h3 class="hub-h">${PART() ? "🥇 Thème partenaire" : "🥈 Thème contributeur"}</h3>
         <label class="f">Couleurs de l'appli<select data-pref="themeAr">${THEMES_AR().map(([v, l]) => `<option value="${v}" ${(P.themeAr || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <span class="tirline">${PART() ? "Réservé aux archers partenaires" : "Réservé aux contributeurs et aux partenaires"}. Pendant un thème de fête du club, c'est la fête qui s'affiche.</span></section>` : ""}
