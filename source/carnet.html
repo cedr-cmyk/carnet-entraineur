@@ -3960,8 +3960,9 @@ document.addEventListener("click", (e) => {
   const aid = (ok || no || rm).dataset.bpok || (ok || no || rm).dataset.bpno || (ok || no || rm).dataset.bprm, a = S.archers.find((x) => x.id === aid); if (!a) return;
   if (rm) { const v = { ...(a.espace || {}), badgeImg: null }; a.espace = v; const pa = { espace: v }; if (a.avatar?.id === "img") { a.avatar = null; pa.avatar = null; } patch("archers", a.id, pa); toast("Badge retiré"); render(); return; }
   const bp = badgePropose(aid); if (!bp) return;
-  if (ok) { const v = { ...(a.espace || {}), badgeImg: bp.img }; a.espace = v; patch("archers", a.id, { espace: v }); toast(`Badge validé : ${a.prenom || fullName(a)} peut le choisir comme avatar`); }
-  else toast("Badge refusé");
+  // la date de la réponse prévient l'archer sur son accueil (une seule fois)
+  if (ok) { const v = { ...(a.espace || {}), badgeImg: bp.img, badgeImgLe: Date.now() }; a.espace = v; patch("archers", a.id, { espace: v }); toast(`Badge validé : ${a.prenom || fullName(a)} est prévenu sur son accueil`); }
+  else { const v = { ...(a.espace || {}), badgeRefusLe: Date.now() }; a.espace = v; patch("archers", a.id, { espace: v }); toast(`Badge refusé : ${a.prenom || fullName(a)} est prévenu sur son accueil`); }
   S.badgesPerso = S.badgesPerso.filter((x) => x.id !== bp.id); remove("badgesPerso", bp.id); render();
 });
 // Accès rapide aux archers testeurs et partenaires, avec leurs badges et leurs avantages
