@@ -75,6 +75,11 @@ main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: m
 .chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: .9rem; display: inline-flex; align-items: center; gap: 6px; }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+/* V.1.10.78 : logo du club à la place de la pastille de couleur (liseré de la couleur du club autour) */
+.club-logo { width: 22px; height: 22px; flex: none; display: inline-block; vertical-align: middle; object-fit: contain; border-radius: 6px; background: #fff; padding: 1px; box-shadow: 0 0 0 2px var(--club, rgba(0,0,0,.15)); }
+.club-logo.gd { width: 40px; height: 40px; border-radius: 9px; padding: 2px; }
+.logo-prev { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.logo-prev .club-logo { width: 64px; height: 64px; border-radius: 12px; }
 
 .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .bar .grow { flex: 1 1 200px; min-width: 0; }
@@ -937,7 +942,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.78", date: "2026-12-01", site: "1.10.78", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.78", date: "2026-12-02", site: "1.10.78", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -3001,6 +3006,10 @@ const fmtLong = (iso) => dObj(iso).toLocaleDateString("fr-FR", { weekday: "long"
 const club = (id) => S.clubs.find((c) => c.id === id);
 const clubName = (id) => club(id)?.nom || "Club supprimé";
 const clubColor = (id) => club(id)?.couleur || "var(--muted)";
+// V.1.10.78 : repère visuel du club — son logo s'il en a un, sinon la pastille de couleur habituelle
+const clubPuce = (c, { gd = false, style = "" } = {}) => c?.logo ? `<img class="club-logo${gd ? " gd" : ""}" src="${esc(c.logo)}" alt="" style="--club:${esc(c.couleur || "")}">`
+  : `<span class="dot" style="background:${esc(c?.couleur || "var(--muted)")}${style}"></span>`;
+const clubPuceId = (id) => clubPuce(club(id));
 const fullName = (a) => `${a.prenom || ""} ${a.nom || ""}`.trim() || "Sans nom";
 const creneaux = (c) => Array.isArray(c?.creneaux) ? c.creneaux : (c?.creneaux ? [{ texte: c.creneaux }] : []);
 const hhmm = (x) => (x || "").replace(":", "h");
@@ -3232,7 +3241,7 @@ function clubChips() {
   if (S.clubs.length < 2) return "";
   return `<div class="chips" role="group" aria-label="Filtrer par club">
     <button class="chip" data-club="all" aria-pressed="${S.club === "all"}">Tous les clubs</button>
-    ${S.clubs.map((c) => `<button class="chip" data-club="${c.id}" aria-pressed="${S.club === c.id}"><span class="dot" style="background:${esc(c.couleur)}"></span>${esc(c.nom)}</button>`).join("")}
+    ${S.clubs.map((c) => `<button class="chip" data-club="${c.id}" aria-pressed="${S.club === c.id}">${clubPuce(c)}${esc(c.nom)}</button>`).join("")}
   </div>`;
 }
 const inClub = (clubId) => S.club === "all" || S.club === clubId;
@@ -3294,7 +3303,7 @@ function seanceRow(s) {
   return `<button class="row club-edge" data-seance="${s.id}" style="--club:${esc(clubColor(s.clubId))}">
     <span class="date"><span class="d">${d.getDate()}</span><span class="mo">${d.toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
     <span class="main"><span class="t">${esc(s.theme || "Entraînement")} ${s.date === todayISO() ? '<span class="tag today">Aujourd\'hui</span>' : ""}</span>
-      <span class="m" style="display:flex;gap:6px;align-items:center"><span class="dot" style="background:${esc(clubColor(s.clubId))}"></span>${esc(clubName(s.clubId))}${s.heure ? " · " + esc(s.heure) : ""}${s.groupe ? " · " + esc(s.groupe) : ""}${s.lieu ? " · " + esc(s.lieu) : ""}</span>
+      <span class="m" style="display:flex;gap:6px;align-items:center">${clubPuceId(s.clubId)}${esc(clubName(s.clubId))}${s.heure ? " · " + esc(s.heure) : ""}${s.groupe ? " · " + esc(s.groupe) : ""}${s.lieu ? " · " + esc(s.lieu) : ""}</span>
       ${s.periodeId && folderName(s.periodeId) || (s.exercices || []).length ? `<span class="tirline">${esc([folderName(s.periodeId), (s.exercices || []).length ? `${s.exercices.length} fiche${s.exercices.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · "))}</span>` : ""}</span>
     <span class="count">${compte}</span>
   </button>`;
@@ -3327,7 +3336,7 @@ function formInviter(s) {
   if (!groups.length) { toast("Aucun archer d'un autre club à inviter"); return; }
   const vus = new Set();
   sheet("Inviter des archers à cette séance", `<span class="tirline">Ils restent dans leur club : ils sont seulement ajoutés à cette séance, et la verront dans leur espace.</span>
-    ${groups.map(([k, l]) => `<details class="pick" open><summary><span class="dot" style="background:${esc(k.couleur)};display:inline-block"></span> ${esc(k.nom)}</summary>
+    ${groups.map(([k, l]) => `<details class="pick" open><summary>${clubPuce(k, { style: ";display:inline-block" })} ${esc(k.nom)}</summary>
       ${l.filter((a) => !vus.has(a.id) && vus.add(a.id)).map((a) => `<label><input type="checkbox" name="archer" value="${a.id}" ${deja.has(a.id) ? "checked" : ""}> ${esc(fullName(a))}</label>`).join("")}</details>`).join("")}`, {
     onSave(fd) {
       const ids = [...new Set(fd.getAll("archer"))], partis = [...deja].filter((id) => !ids.includes(id) && (s.presents || []).includes(id));
@@ -3345,7 +3354,7 @@ function viewSeance() {
   return `<div class="bar"><button class="btn ghost" data-act="back">← Séances</button><span class="grow"></span>
       <button class="btn" data-act="chrono">⏱ Chrono</button>${S.canWrite && (s.presents || []).some((id) => RA.ouvert(S.archers.find((a) => a.id === id))) ? `<button class="btn" data-act="run-groupe">${RA.enCours(`grp:${s.id}`) ? "🏃 Reprendre le run en cours" : "🏃 Run-archery en groupe"}</button>` : ""}<button class="btn" data-act="print-sheet">Imprimer les fiches</button>
       ${S.canWrite ? `<button class="btn" data-act="quick-entry">Saisir la feuille papier</button><button class="btn" data-act="edit-seance">Modifier</button>` : ""}</div>
-    <div class="head club-edge" style="--club:${esc(clubColor(s.clubId))}"><span class="m" style="display:flex;gap:6px;align-items:center"><span class="dot" style="background:${esc(clubColor(s.clubId))}"></span>${esc(clubName(s.clubId))}</span>
+    <div class="head club-edge" style="--club:${esc(clubColor(s.clubId))}"><span class="m" style="display:flex;gap:6px;align-items:center">${clubPuceId(s.clubId)}${esc(clubName(s.clubId))}</span>
       <h2>${esc(s.theme || "Entraînement")}</h2>
       <span class="m">${esc(fmtLong(s.date))}${s.heure ? " · " + esc(s.heure) : ""}${s.groupe ? " · " + esc(s.groupe) : ""}${s.lieu ? " · " + esc(s.lieu) : ""}</span>
       ${s.periodeId && folderName(s.periodeId) ? `<span><span class="tag fed">${esc(folderName(s.periodeId))}</span></span>` : ""}${s.public ? `<span><span class="tag">Proposée : ${esc(pubLab(s.public).toLowerCase())}</span></span>` : ""}</div>
@@ -3448,7 +3457,7 @@ function formAttrFromDoc(d) {
   const byClub = S.clubs.map((c) => [c, archers.filter((a) => (a.clubIds || []).includes(c.id))]).filter(([, l]) => l.length);
   const cid = S.club !== "all" ? S.club : null;
   sheet(`Attribuer « ${d.titre || d.nomFichier} »`, `
-    <div class="f">Archer(s)${byClub.map(([c, l]) => `<details class="pick" ${!cid || c.id === cid ? "open" : ""}><summary><span class="dot" style="background:${esc(c.couleur)};display:inline-block"></span> ${esc(c.nom)} <span class="tirline">${l.length}</span></summary>
+    <div class="f">Archer(s)${byClub.map(([c, l]) => `<details class="pick" ${!cid || c.id === cid ? "open" : ""}><summary>${clubPuce(c, { style: ";display:inline-block" })} ${esc(c.nom)} <span class="tirline">${l.length}</span></summary>
       ${l.map((a) => `<label><input type="checkbox" name="archer" value="${a.id}"> ${esc(fullName(a))}</label>`).join("")}</details>`).join("")}</div>
     <div class="f">Pour<div class="radio"><label><input type="radio" name="quand" value="next" checked> Sa prochaine séance</label><label><input type="radio" name="quand" value="none"> Sans date (à faire)</label></div></div>
     <label class="f" for="ad-rem">Remarque (facultatif)<textarea id="ad-rem" name="remarque" placeholder="Consigne ou point d'attention pour l'archer"></textarea></label>
@@ -3475,7 +3484,7 @@ function viewSuivi() {
   const ev = S.evaluations.find((e) => e.seanceId === s.id && e.archerId === a.id);
   return `<div class="bar"><button class="btn ghost" data-act="back">← Séance</button><span class="grow"></span>
       ${ev ? `<button class="btn" data-eval="${ev.id}">Évaluation technique ›</button>` : S.canWrite ? `<button class="btn" data-act="new-eval">+ Évaluation technique</button>` : ""}</div>
-    <div class="head"><span class="m" style="display:flex;gap:6px;align-items:center"><span class="dot" style="background:${esc(clubColor(s.clubId))}"></span>${esc(clubName(s.clubId))} · ${esc(fmtLong(s.date))}</span>
+    <div class="head"><span class="m" style="display:flex;gap:6px;align-items:center">${clubPuceId(s.clubId)}${esc(clubName(s.clubId))} · ${esc(fmtLong(s.date))}</span>
       <h2>${esc(fullName(a))}</h2><span class="m">${esc(s.theme || "Entraînement")}${present ? "" : " · non pointé présent"}</span>${pretTag(a.id) ? `<span>${pretTag(a.id)}</span>` : ""}</div>
     <div class="card"><label class="f" for="suivi-note">Note de l'entraîneur</label>
       <textarea id="suivi-note" placeholder="Ce qu'il a travaillé, tes observations, les points à reprendre…" ${S.canWrite ? "" : "readonly"}>${esc(v.note)}</textarea></div>
@@ -4679,7 +4688,7 @@ function formInscrire() {
   const groups = S.clubs.map((k) => [k, S.archers.filter((a) => a.actif !== false && tire(a) && (a.clubIds || []).includes(k.id) && deLaFed(a)).sort(byName)]).filter(([, l]) => l.length);
   const autres = S.archers.filter((a) => a.actif !== false && tire(a) && !deLaFed(a)).sort(byName);
   if (!groups.length && !autres.length) { toast("Ajoute d'abord des archers"); return; }
-  sheet(`Inscrire au concours · ${cTitle(c)}`, (c.federation ? `<span class="tirline">Archers ${esc(c.federation)} de tes clubs.</span>` : "") + groups.map(([k, l]) => `<details class="pick" open><summary><span class="dot" style="background:${esc(k.couleur)};display:inline-block"></span> ${esc(k.nom)}</summary>
+  sheet(`Inscrire au concours · ${cTitle(c)}`, (c.federation ? `<span class="tirline">Archers ${esc(c.federation)} de tes clubs.</span>` : "") + groups.map(([k, l]) => `<details class="pick" open><summary>${clubPuce(k, { style: ";display:inline-block" })} ${esc(k.nom)}</summary>
     ${l.map((a) => `<label><input type="checkbox" name="archer" value="${a.id}" ${inscrits.has(a.id) ? "checked disabled" : ""}> ${esc(fullName(a))}${inscrits.has(a.id) ? ' <span class="tirline">déjà inscrit</span>' : ""}</label>`).join("")}</details>`).join("")
     + (autres.length ? `<details class="pick"><summary>Autres archers (pas licenciés ${esc(c.federation)}) <span class="tirline">${autres.length}</span></summary>${autres.map((a) => `<label><input type="checkbox" name="archer" value="${a.id}" ${inscrits.has(a.id) ? "checked disabled" : ""}> ${esc(fullName(a))} <span class="tirline">${esc((a.federations || []).join(", "))}</span></label>`).join("")}</details>` : ""), {
     onSave(fd) {
@@ -5095,7 +5104,7 @@ function viewMateriel() {
   h += `<div class="scroll"><table class="vol mat"><thead><tr>${cid ? "" : "<th>Club</th>"}${showType ? "<th>Type</th>" : ""}${S.canWrite ? "<th></th>" : ""}<th>N°</th><th>Taille</th><th>Puissance</th><th>Main</th><th>Modèle</th><th>État</th><th>Prêté à</th><th>Remarque</th></tr></thead><tbody>
     ${list.map((m) => {
       const k = mtype(m), ar = S.archers.filter((a) => (a.clubIds || []).includes(m.clubId) && a.actif !== false).sort(byName);
-      return `<tr class="et-row-${m.etat || "bon"}">${cid ? "" : `<td class="txt"><span class="dot" style="background:${esc(clubColor(m.clubId))};display:inline-block"></span> ${esc(clubName(m.clubId))}</td>`}
+      return `<tr class="et-row-${m.etat || "bon"}">${cid ? "" : `<td class="txt">${clubPuce(club(m.clubId), { style: ";display:inline-block" })} ${esc(clubName(m.clubId))}</td>`}
         ${showType ? `<td class="txt">${esc(mtLab(k).replace(" de compétition", ""))}</td>` : ""}
         ${S.canWrite ? `<td><button class="btn ghost mat-mod" data-mat="${m.id}" aria-label="Modifier le n°${esc(m.numero)}" title="Modifier">✎ Modifier</button></td>` : ""}
         <th>${esc(m.numero)}${m.quantite ? ` <small class="tirline" title="Quantité">×${esc(m.quantite)}</small>` : ""}</th><td>${esc(tailleTxt(m)) || "—"}</td><td>${has(k, "puissance") && m.puissance ? esc(m.puissance) + " lbs" : has(k, "spine") && m.spine ? "spine " + esc(m.spine) : "—"}</td><td>${has(k, "main") ? (m.main === "G" ? "Gaucher" : m.main === "D" ? "Droitier" : m.main === "A" ? "Ambidextre" : "—") : "—"}</td>
@@ -6183,7 +6192,7 @@ async function previewArcher(aid, testWrite = false) {
     const entrees = S.db ? (await S.db.collection("carnetEntrees").where("archerId", "==", aid).get()).docs.map((d) => ({ id: d.id, ...d.data() })) : [];
     return {
       archer: { id: aid, prenom: a.prenom, nom: a.nom, arcs: a.arcs, clubIds: a.clubIds, federations: a.federations, role: roleOf(a), avatar: a.avatar || null, naissance: a.naissance || null, espace: a.espace || null },
-      clubs: S.clubs.filter((c) => (a.clubIds || []).includes(c.id)).map((c) => ({ id: c.id, nom: c.nom, couleur: c.couleur })),
+      clubs: S.clubs.filter((c) => (a.clubIds || []).includes(c.id)).map((c) => ({ id: c.id, nom: c.nom, couleur: c.couleur, logo: c.logo || "" })),
       entrees,
       carnets: S.carnets.filter((c) => c.archerId === aid).map((c) => ({ id: c.id, saison: c.saison, objectifs: c.objectifs, dates: c.dates })),
       concours: S.concours.filter((c) => c.resultats && c.resultats[aid] && typeof c.resultats[aid] === "object").map((c) => ({ id: c.id, nom: c.nom, lieu: c.lieu, date: c.date, dateFin: c.dateFin, types: c.types, federation: c.federation, resultat: c.resultats[aid], classements: (c.classements || []).map((k) => ({ id: k.id, nom: k.nom, assetId: k.assetId, taille: k.taille })) })),
@@ -6673,7 +6682,7 @@ function viewClubs() {
   return `<div class="list">${S.clubs.map((c) => {
     const na = S.archers.filter((a) => (a.clubIds || []).includes(c.id) && a.actif !== false).length;
     const ns = S.seances.filter((s) => s.clubId === c.id).length;
-    return `<button class="row" data-club-edit="${c.id}"><span class="dot" style="background:${esc(c.couleur)};width:16px;height:16px"></span>
+    return `<button class="row" data-club-edit="${c.id}">${clubPuce(c, { gd: true, style: ";width:16px;height:16px" })}
       <span class="main"><span class="t">${esc(c.nom)} ${fedTags(c.federations)}</span><span class="m">${esc(c.lieu) || "Lieu non renseigné"}</span>
         <span class="clubline">${creneaux(c).map((k) => `<span>${esc(fmtCren(k))}</span>`).join("") || "Aucun créneau"}</span></span>
       <span class="count">${na}<small> archers</small> · ${ns}<small> séances</small></span></button>`;
@@ -8818,7 +8827,7 @@ function sheet(title, body, { onSave, onDelete, deleteLabel, saveLabel } = {}) {
 const clubOptions = (sel) => S.clubs.map((c) => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${esc(c.nom)}</option>`).join("");
 
 function formClub(c = null) {
-  let color = c?.couleur || COLORS[S.clubs.length % COLORS.length];
+  let color = c?.couleur || COLORS[S.clubs.length % COLORS.length], logo = c?.logo || "";
   sheet(c ? "Modifier le club" : "Nouveau club", `
     <label class="f" for="f-nom">Nom du club<input type="text" id="f-nom" name="nom" required value="${esc(c?.nom)}" placeholder="Ex. Archers du Haut-Poitou"></label>
     <label class="f" for="f-lieu">Lieu d'entraînement<input type="text" id="f-lieu" name="lieu" value="${esc(c?.lieu)}" placeholder="Ex. Gymnase municipal"></label>
@@ -8827,6 +8836,10 @@ function formClub(c = null) {
     <label class="checks"><label><input type="checkbox" name="stage" ${c?.stage ? "checked" : ""}> Club de stages et d'interventions : inviter dans ses séances des archers d'autres clubs</label></label>
     <div class="f">Créneaux d'entraînement<div class="cren-list" id="cren-list"></div>
       <div><button type="button" class="btn" id="cren-add">+ Ajouter un créneau</button></div></div>
+    <div class="f">Logo du club<div class="logo-prev"><span id="logo-vue">${c?.logo ? clubPuce(c) : `<span class="tirline" style="margin:0">Pas de logo : la pastille de couleur est utilisée.</span>`}</span>
+      <label class="btn" for="f-logo" style="cursor:pointer">${c?.logo ? "Changer le logo" : "Ajouter un logo"}<input type="file" id="f-logo" accept="image/*" hidden></label>
+      <button type="button" class="btn ghost" id="logo-x" ${c?.logo ? "" : "hidden"}>Retirer</button></div>
+      <span class="tirline">PNG à fond transparent ou SVG de préférence. L'image est réduite automatiquement.</span></div>
     <div class="f" style="display:grid;gap:6px;font-size:.85rem;font-weight:600;color:var(--muted)">Couleur du club <span class="tirline" id="sw-name" style="font-weight:500">${esc((PALETTE.find(([c]) => c === color) || [, "Couleur personnalisée"])[1])}</span><div class="swatches" id="sw">${PALETTE.map(([x, n]) => { const used = S.clubs.some((k) => k.couleur === x && k.id !== c?.id); return `<button type="button" aria-label="${n}${used ? " (déjà utilisée)" : ""}" title="${n}${used ? " · déjà utilisée par un club" : ""}" data-col="${x}" data-name="${n}" class="${used ? "used" : ""}" style="background:${x}" aria-pressed="${x === color}"></button>`; }).join("")}
       <label class="sw-custom" title="Autre couleur"><input type="color" id="sw-pick" value="${esc(/^#[0-9a-f]{6}$/i.test(color) ? color : "#2f7fc1")}" aria-label="Choisir une autre couleur"><span>+</span></label></div>
       <span class="tirline">Les couleurs barrées sont déjà prises par un autre club.</span></div>`,
@@ -8836,7 +8849,7 @@ function formClub(c = null) {
         const cr = [...document.querySelectorAll("#cren-list .cren")].map((r) => ({
           jour: r.querySelector(".j").value, debut: r.querySelector(".d").value, fin: r.querySelector(".fi").value, groupe: r.querySelector(".g").value.trim(),
         })).filter((k) => k.jour || k.debut || k.groupe);
-        const data = { nom, lieu: fd.get("lieu").trim(), federations: fd.getAll("fed"), creneaux: cr, periodeId: fd.get("periodeId") || null, couleur: color, stage: !!fd.get("stage"), createdAt: c?.createdAt || Date.now() };
+        const data = { nom, lieu: fd.get("lieu").trim(), federations: fd.getAll("fed"), creneaux: cr, periodeId: fd.get("periodeId") || null, couleur: color, logo, stage: !!fd.get("stage"), createdAt: c?.createdAt || Date.now() };
         const id = c?.id || newId("clubs"); save("clubs", id, garderChamps(c, data)); toast(c ? "Club enregistré" : "Club créé");
       },
       onDelete: c ? () => {
@@ -8847,6 +8860,20 @@ function formClub(c = null) {
       } : null,
       deleteLabel: "Supprimer le club et ses séances",
     });
+  // V.1.10.78 : logo réduit à 128 px max (proportions gardées, transparence gardée), rangé dans la fiche du club
+  const vueLogo = () => { $("#logo-vue").innerHTML = logo ? clubPuce({ logo, couleur: color }) : `<span class="tirline" style="margin:0">Pas de logo : la pastille de couleur est utilisée.</span>`; $("#logo-x").hidden = !logo; };
+  $("#f-logo").addEventListener("change", (e) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    if (!/^image\//.test(f.type)) { toast("Choisis une image"); return; }
+    const url = URL.createObjectURL(f), im = new Image();
+    im.onload = () => { const n = 128, k = Math.min(1, n / Math.max(im.width || n, im.height || n)), w = Math.max(1, Math.round((im.width || n) * k)), h = Math.max(1, Math.round((im.height || n) * k));
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h; cv.getContext("2d").drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url);
+      let d = cv.toDataURL("image/png"); if (d.length > 60000) d = cv.toDataURL("image/webp", 0.85); if (d.length > 60000) { toast("Image trop lourde, essaie une version plus simple"); return; }
+      logo = d; vueLogo(); };
+    im.onerror = () => { URL.revokeObjectURL(url); toast("Image illisible"); };
+    im.src = url;
+  });
+  $("#logo-x").addEventListener("click", () => { logo = ""; $("#f-logo").value = ""; vueLogo(); });
   const pickSw = (b, col, name) => { color = col; $("#sw").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); $("#sw-name").textContent = name; };
   $("#sw").addEventListener("click", (e) => { const b = e.target.closest("[data-col]"); if (!b) return; pickSw(b, b.dataset.col, b.dataset.name); });
   $("#sw-pick").addEventListener("input", (e) => { const v = e.target.value; const hit = [...$("#sw").querySelectorAll("button")].find((x) => x.dataset.col.toLowerCase() === v.toLowerCase()); pickSw(hit || null, v, hit ? hit.dataset.name : "Couleur personnalisée"); $("#sw-pick").parentElement.style.background = v; });
