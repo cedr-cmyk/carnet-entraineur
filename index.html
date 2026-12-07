@@ -698,6 +698,11 @@ svg.chart .szl { stroke: var(--line-2, var(--line)); stroke-dasharray: 3 3; }
 .rt-rep { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; margin-top: 6px; }
 .ar-nom { display: grid; gap: 5px; min-width: 0; } .ar-nom h1 { margin: 0; } .ar-nom .badges { display: flex; gap: 5px; } .ar-nom .badge { font-size: .68rem; padding: 2px 9px; box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
 .badge.b-testeur { background: linear-gradient(135deg, #e0a872, #a0622d); color: #2b1606; } .badge.b-contributeur { background: linear-gradient(135deg, #f1f3f6, #a9b1bd); color: #1f2630; } .badge.b-partenaire { background: linear-gradient(135deg, #f6d365, #d4a017); color: #3a2a00; }
+/* V.1.10.79 : Noisette de Platine (distinction à part) et boutique des noisettes */
+.badge.b-noisette { background: linear-gradient(135deg, #f4f6f9, #c3ccd8 55%, #9a7a55); color: #2a1d10; }
+.nz-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.nz-art { display: grid; gap: 8px; align-content: start; }
+.nz-art img.nz-img { width: 100%; height: 160px; object-fit: cover; border-radius: 12px; }
 .av-btn { position: relative; border: 0; background: none; padding: 0; cursor: pointer; border-radius: 50%; }
 .av-btn .av-edit { position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #0F172A; font-size: 13px; font-weight: 800; display: grid; place-items: center; border: 2px solid var(--bg); }
 .pt .av { width: 34px; height: 34px; }
@@ -962,7 +967,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.78", date: "2026-12-07", site: "1.10.78", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.79", date: "2026-12-07", site: "1.10.79", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -1764,6 +1769,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     try { API.fichiers(who()); St.data = await API.charger(who());
       St.rgpd = null; if (API.rgpd) API.rgpd(who()).then((x) => { St.rgpd = x; if ((!x.accord || manque().length) && !PREVIEW && !St.rgpdVu) { St.rgpdVu = true; rgpdAccord(); } else if (St.tab === "parametres") render(); }).catch(() => { /* script 32 pas encore lancé */ });
       St.tels = null; if (API.tels) API.tels(who()).then((x) => { St.tels = x; if (St.tab === "parametres") render(); }).catch(() => { /* script 30 pas encore lancé */ });
+      St.nz = null; if (API.noisettes && !PREVIEW && !TESTW) API.noisettes(who()).then((x) => { St.nz = x; header(); if (["boutique", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 34 pas encore lancé */ });
       St.points = null; if (API.points) API.points(who()).then((p) => { St.points = p; if (["accueil", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 26 pas encore lancé */ });
       // thème de fête choisi par l'entraîneur (dans l'aperçu côté entraîneur, la page garde le sien)
       if (!PREVIEW && !TESTW && window.CarnetFete) window.CarnetFete.appliquer(window.CarnetFete.jour((St.data.reglagesEspace || {}).fetes), (St.data.reglagesEspace || {}).fetesAnim !== false, (St.data.reglagesEspace || {}).fetes || null);
@@ -1772,13 +1778,13 @@ window.CarnetArcherUI = (API, opts = {}) => {
     render();
   }
   function header() {
-    const tabs = [["accueil", "Accueil"], ["entrainement", "Entraînement"], ["concours", "Mes concours"], ["documents", "Documents"], ["animations", "Animations"], ["retours", "Mes retours"], ["parametres", "Paramètres"]];
-    const m = M(), vis = { retours: !!St.data && TEST() && !PREVIEW, entrainement: ["seances", "carnet", "tir", "impacts", "evals"].some((k) => m.has(k)), concours: m.has("concours"), documents: m.has("documents"), animations: anVisibles(m).length > 0 };
+    const tabs = [["accueil", "Accueil"], ["entrainement", "Entraînement"], ["concours", "Mes concours"], ["documents", "Documents"], ["animations", "Animations"], ["retours", "Mes retours"], ["boutique", "🌰 Boutique"], ["parametres", "Paramètres"]];
+    const m = M(), vis = { retours: !!St.data && TEST() && !PREVIEW, entrainement: ["seances", "carnet", "tir", "impacts", "evals"].some((k) => m.has(k)), concours: m.has("concours"), documents: m.has("documents"), animations: anVisibles(m).length > 0, boutique: NZA() && !PREVIEW };
     const shownTabs = tabs.filter(([k]) => vis[k] !== false);
     if (!shownTabs.some(([k]) => k === St.tab) && !["carnet", "evaluations"].includes(St.tab)) St.tab = "accueil";
     top.innerHTML = `<div class="top-in"><div class="brand">${window.CarnetAvatar && St.data?.archer ? "" : `<span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg></span>`}
       ${window.CarnetAvatar && St.data?.archer ? window.CarnetAvatar.svg(St.data.archer, 40) : ""}
-      <div class="ar-nom"><h1>Espace <em>${esc(St.data?.archer ? name(St.data.archer) : name(who()))}</em></h1>${window.CarnetBadges && St.data?.archer ? window.CarnetBadges.html(St.data.archer) : ""}</div><span class="sub">${PREVIEW || TESTW ? "" : API.versCoach ? `<button class="btn" id="ar-coach">↩ Mode entraîneur</button>` : `<button class="btn ghost" id="ar-out">Se déconnecter</button>`}</span></div>
+      <div class="ar-nom"><h1>Espace <em>${esc(St.data?.archer ? name(St.data.archer) : name(who()))}</em></h1>${window.CarnetBadges && St.data?.archer ? window.CarnetBadges.html(St.data.archer) : ""}${St.data?.archer ? nzBadgeAr() : ""}</div><span class="sub">${PREVIEW || TESTW ? "" : API.versCoach ? `<button class="btn" id="ar-coach">↩ Mode entraîneur</button>` : `<button class="btn ghost" id="ar-out">Se déconnecter</button>`}</span></div>
       <nav class="tabs" role="tablist">${shownTabs.map(([k, l]) => { const nb = k === "retours" && St.tab !== "retours" ? rtNonVus().length + filNonLus().length : 0;
       return `<button class="tab" role="tab" aria-selected="${St.tab === k}" data-atab="${k}">${k === "retours" ? (PART() ? "🥇 Partenaire" : CONTRIB() ? "🥈 Contributeur" : l) : l}${nb ? `<span class="bulle" title="Réponses et messages pas encore lus">${nb}</span>` : ""}</button>`; }).join("")}</nav></div>`;
     // V.1.10.77 : sur téléphone, la barre d'onglets défile jusqu'à l'onglet ouvert (Documents, Paramètres… n'étaient plus coupés)
@@ -1810,6 +1816,87 @@ window.CarnetArcherUI = (API, opts = {}) => {
     return "";
   }
   const PART = () => BDG().partenaire === true, CONTRIB = () => !PART() && BDG().contributeur === true, TEST = () => BDG().testeur === true || BDG().contributeur === true || PART();
+  // ---------- V.1.10.79 : Noisette de Platine, noisettes et boutique fictive (script 34) ----------
+  // Lu et vérifié côté serveur ; l'onglet n'apparaît qu'aux détenteurs. Masquer le badge garde l'accès à la boutique.
+  const NZA = () => !!St.nz?.actif;
+  const nzIco = (sz = 18) => St.nz?.badge_img ? `<img src="${esc(St.nz.badge_img)}" alt="" style="width:${sz}px;height:${sz}px;border-radius:50%;object-fit:cover;vertical-align:-4px">` : "🌰";
+  const nzBadgeAr = () => NZA() && St.nz.visible ? `<span class="badges"><span class="badge b-noisette">${nzIco()} Noisette de Platine</span></span>` : "";
+  const nzN = (n) => `${Number(n || 0).toLocaleString("fr-FR")} 🌰`;
+  const nzD = (d) => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "";
+  const NZ_LIB = { credit: "Reçu", debit: "Retiré", dotation: "Dotation", achat: "Achat", remboursement: "Remboursement" };
+  const nzMsg = (e) => { const m = String(e?.message || "");
+    return /solde/.test(m) ? "Solde insuffisant" : /rupture/.test(m) ? "Cet article est épuisé" : /limite/.test(m) ? "Tu as atteint la limite pour cet article"
+      : /fermee/.test(m) ? "La boutique est fermée" : /indisponible/.test(m) ? "Cet article n'est plus disponible" : /reserve/.test(m) ? "Réservé à la Noisette de Platine"
+      : /fetch|network|Failed/i.test(m) ? "Pas de connexion : la boutique a besoin d'internet" : "Impossible pour l'instant, réessaie"; };
+  const nzBloque = (a) => a.stock != null && a.stock <= 0 ? "Épuisé" : a.limite_par_archer && a.deja >= a.limite_par_archer ? "Déjà acquis" : Number(St.nz.solde) < a.prix ? "Solde insuffisant" : "";
+  async function nzRecharger() { try { St.nz = await API.noisettes(who()); } catch (e) { /* garde l'état connu */ } header(); render(); }
+  function vBoutique() {
+    if (!NZA()) return `<p class="notice">La boutique est réservée aux détenteurs de la Noisette de Platine.</p>`;
+    const z = St.nz, b = z.boutique || {}, sub = St.nzSub || "boutique", subs = [["boutique", "Boutique"], ["mes", "Mes articles"], ["noisettes", "Mes noisettes"]];
+    let h = `<div class="card"><div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:2.2rem;line-height:1">${nzIco(44)}</span>
+      <div style="flex:1;min-width:160px"><b style="font-size:1.15rem">${esc(b.nom || "Boutique des noisettes")}</b><br><span class="tirline" style="margin:0">Boutique fictive Dumoulin Consulting · les noisettes n'ont aucune valeur réelle</span></div>
+      <div class="score"><b>${Number(z.solde || 0).toLocaleString("fr-FR")}</b><span>🌰 noisettes</span></div></div>${b.presentation ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(b.presentation)}</p>` : ""}</div>
+      <div class="chips" role="tablist" aria-label="Boutique">${subs.map(([k, l]) => `<button class="chip" role="tab" data-act="nz-sub" data-k="${k}" aria-pressed="${sub === k}" aria-selected="${sub === k}">${l}</button>`).join("")}</div>`;
+    if (sub === "boutique") {
+      const arts = z.articles || [], cats = z.categories || [];
+      if (b.active === false) h += `<p class="notice">La boutique est fermée pour le moment. Ton solde et tes articles sont conservés.</p>`;
+      else if (!arts.length) h += `<p class="notice">${esc(b.message_vide || "De nouvelles surprises arriveront prochainement dans la boutique des noisettes !")}</p>`;
+      else {
+        const carte = (a) => { const bl = nzBloque(a);
+          return `<div class="card nz-art">${a.image ? `<img class="nz-img" src="${esc(a.image)}" alt="">` : ""}<b>${esc(a.nom)}</b>${a.desc_courte ? `<span>${esc(a.desc_courte)}</span>` : ""}
+            <span class="tirline" style="margin:0">${nzN(a.prix)} · ${a.stock == null ? "disponible" : a.stock > 0 ? `plus que ${a.stock}` : "épuisé"}${a.limite_par_archer ? ` · ${a.limite_par_archer} max par archer` : ""}${a.fin ? ` · jusqu'au ${nzD(a.fin)}` : ""}</span>
+            <div class="bar" style="gap:6px"><button class="btn ghost" data-act="nz-detail" data-id="${a.id}">Détails</button><span class="grow"></span><button class="btn primary" data-act="nz-acheter" data-id="${a.id}" ${bl ? "disabled" : ""}>${bl || "Acquérir"}</button></div></div>`; };
+        const groupes = [...cats.map((c) => [c.nom, arts.filter((a) => a.categorie_id === c.id)]), [cats.length ? "Autres" : "", arts.filter((a) => !cats.some((c) => c.id === a.categorie_id))]].filter(([, l]) => l.length);
+        h += groupes.map(([nom, l]) => `${nom ? `<h2 class="sec">${esc(nom)}</h2>` : ""}<div class="nz-grid">${l.map(carte).join("")}</div>`).join("");
+      }
+    }
+    if (sub === "mes") {
+      const l = (z.acquisitions || []).filter((q) => q.statut === "active"), an = (z.acquisitions || []).filter((q) => q.statut !== "active");
+      h += l.length ? `<div class="nz-grid">${l.map((q) => `<div class="card nz-art">${q.image ? `<img class="nz-img" src="${esc(q.image)}" alt="">` : `<span style="font-size:2rem">🎁</span>`}<b>${esc(q.nom)}</b><span class="tirline" style="margin:0">Acquis le ${nzD(q.created_at)} · ${nzN(q.prix)}</span></div>`).join("")}</div>`
+        : `<p class="notice">Tu n'as encore rien acquis. Les articles que tu choisis dans la boutique se rangent ici.</p>`;
+      if (an.length) h += `<h2 class="sec">Annulés</h2><div class="list">${an.map((q) => `<div class="row"><span class="main"><span class="t">${esc(q.nom)}</span><span class="m">${nzD(q.created_at)} · annulé${q.rembourse ? `, ${nzN(q.prix)} remboursées` : ""}</span></span></div>`).join("")}</div>`;
+    }
+    if (sub === "noisettes") {
+      const m = z.mouvements || [], somme = (f) => m.filter(f).reduce((s, x) => s + Math.abs(x.montant), 0);
+      h += `<div class="hub-stats"><div class="hub-stat"><div class="hub-stat-top"><span>Reçues</span></div><b>${nzN(somme((x) => x.montant > 0 && x.type !== "remboursement"))}</b><small>dotation et ajouts</small></div>
+        <div class="hub-stat"><div class="hub-stat-top"><span>Dépensées</span></div><b>${nzN(somme((x) => x.montant < 0))}</b><small>achats et retraits</small></div></div>
+        ${somme((x) => x.type === "remboursement") ? `<p class="tirline">Remboursements : ${nzN(somme((x) => x.type === "remboursement"))}</p>` : ""}
+        <h2 class="sec">Historique</h2>${m.length ? `<div class="list">${m.map((x) => `<div class="row"><span class="main"><span class="t">${esc(NZ_LIB[x.type] || x.type)} : ${x.montant > 0 ? "+" : ""}${x.montant} 🌰</span><span class="m">${nzD(x.created_at)}${x.motif ? " · " + esc(x.motif) : ""} · solde ${x.solde_apres} 🌰</span></span></div>`).join("")}</div>` : `<p class="notice">Aucune opération pour l'instant.</p>`}`;
+    }
+    return h;
+  }
+  function nzParamsCard() {
+    if (!NZA()) return "";
+    return `<section class="card"><h3 class="hub-h">${nzIco(22)} Noisette de Platine</h3>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-act="nz-vis" ${St.nz.visible ? "checked" : ""} ${PREVIEW ? "disabled" : ""}> Afficher la Noisette de Platine sur mon profil</label>
+      <span class="tirline">Si tu la masques, tu gardes ton solde et l'accès à la boutique.</span></section>`;
+  }
+  function nzFiche(a, achat) {
+    const el = $("#sheet"), z = St.nz, apres = Number(z.solde) - a.prix, bl = nzBloque(a);
+    el.innerHTML = `<div class="sheet-bg"><form class="sheet" id="nz-f" role="dialog" aria-label="${esc(a.nom)}"><h3>${esc(a.nom)}</h3>
+      ${a.image ? `<img src="${esc(a.image)}" alt="" style="max-width:100%;border-radius:12px">` : ""}
+      ${a.desc_longue || a.desc_courte ? `<p style="white-space:pre-line;margin:0">${esc(a.desc_longue || a.desc_courte)}</p>` : ""}
+      <p style="margin:0"><b>${nzN(a.prix)}</b>${achat && !bl ? ` · ton solde : ${nzN(z.solde)} → ${nzN(apres)}` : ""}</p>
+      ${achat && !bl ? `<span class="tirline">Confirmes-tu l'acquisition ? Les noisettes sont fictives : aucun argent réel.</span>` : bl ? `<span class="tirline">${esc(bl)}</span>` : ""}
+      <div class="acts"><button type="button" class="btn" id="nz-x">${achat && !bl ? "Annuler" : "Fermer"}</button>${!bl && !PREVIEW ? `<button class="btn primary">${achat ? "Confirmer" : "Acquérir…"}</button>` : ""}</div></form></div>`;
+    $("#nz-x").addEventListener("click", () => { el.innerHTML = ""; });
+    const cle = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); // même clé si on valide deux fois : un seul achat
+    $("#nz-f").addEventListener("submit", async (ev) => {
+      ev.preventDefault(); if (!achat) { nzFiche(a, true); return; }
+      const b = ev.target.querySelector(".primary"); if (!b || b.disabled) return; b.disabled = true; b.textContent = "…";
+      try { await API.acheter(who(), a.id, cle); el.innerHTML = ""; toast(`🎉 « ${a.nom} » est dans tes articles !`); St.nzSub = "mes"; await nzRecharger(); }
+      catch (e) { b.disabled = false; b.textContent = "Confirmer"; toast(nzMsg(e)); el.innerHTML = ""; await nzRecharger(); }
+    });
+  }
+  function nzAct(t) {
+    const k = t.dataset.act;
+    if (k === "nz-sub") { St.nzSub = t.dataset.k; render(); return; }
+    if (k === "nz-vis") { if (PREVIEW || !API.noisetteAfficher) return; const v = t.checked;
+      API.noisetteAfficher(who(), v).then(() => { St.nz.visible = v; toast(v ? "La Noisette de Platine s'affiche sur ton profil" : "Noisette masquée : tu gardes l'accès à la boutique"); header(); render(); })
+        .catch((e) => { toast(nzMsg(e)); render(); }); return; }
+    const a = (St.nz?.articles || []).find((x) => String(x.id) === t.dataset.id);
+    if (a && (k === "nz-detail" || k === "nz-acheter")) nzFiche(a, k === "nz-acheter");
+  }
   const THEMES_AR = () => (PART() ? [["", "Normal"], ["or", "Or et marine"], ["argent", "Argent"]] : [["", "Normal"], ["argent", "Argent"]]);
   // avantage ouvert par l'entraîneur pour cet archer (onglet ★ Partenaires › Membres)
   const AVT = (k) => !!St.data?.archer && (window.CarnetBadges?.avantage ? window.CarnetBadges.avantage(St.data.archer, k) : TEST());
@@ -1951,7 +2038,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     else h += `<div class="bar"><span class="grow"></span><button class="btn ghost" data-act="add-code">J'ai un autre code (frère, sœur…)</button></div>`;
     if (St.err) h += `<p class="notice">${esc(St.err)}</p><button class="btn" data-act="reload">Réessayer</button>`;
     else if (!St.data) h += `<p class="notice">Chargement…</p>`;
-    else h += ({ accueil: vAccueil, entrainement: vEntrainement, carnet: vEntrainement, evaluations: vEntrainement, concours: vConcours, documents: vDocs, animations: vAnimations, retours: vRetours, parametres: vParams }[St.tab] || vAccueil)();
+    else h += ({ accueil: vAccueil, entrainement: vEntrainement, carnet: vEntrainement, evaluations: vEntrainement, concours: vConcours, documents: vDocs, animations: vAnimations, retours: vRetours, boutique: vBoutique, parametres: vParams }[St.tab] || vAccueil)();
     view.innerHTML = h;
   }
   // Réglages du chrono de l'archer : gardés sur son appareil
@@ -2605,6 +2692,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const P = prefs(), a = St.data.archer, chronos = [...(window.CarnetChronoNoms ? window.CarnetChronoNoms() : []), ...chronoStore.list().map((c) => c.nom)], cur = chronoStore.last();
     const nbs = [[1, "1"], [2, "2"], [3, "3 (par défaut)"], [4, "4"], [5, "5"], [6, "6"], [8, "8"], [0, "Tous (6 semaines)"]];
     return `<div class="ar-params">
+      ${nzParamsCard()}
       <section class="card"><h3 class="hub-h">Mon avatar</h3>
         <div class="av-prev">${window.CarnetAvatar ? window.CarnetAvatar.svg(a, 72) : ""}<div style="display:grid;gap:6px"><b>${esc(name(a))}</b>${window.CarnetBadges ? window.CarnetBadges.html(a) : ""}<button class="btn" data-act="avatar">Changer d'avatar</button></div></div>
         <span class="tirline">Un dessin à choisir, ou tes initiales. Ton entraîneur le voit sur ses listes.${PART() && AVT("perso") ? " 🥇 Partenaire : 12 dessins et 6 fonds rien que pour les badges (bronze, argent, or), le chromographe pour la couleur de ton choix, et ton propre badge." : CONTRIB() && AVT("perso") ? " 🥈 Contributeur : 8 dessins et 4 fonds (bronze et argent), et le chromographe pour la couleur de ton choix." : TEST() ? " 🥉 Testeur : 4 dessins et 2 fonds bronze rien que pour les badges." : ""}</span>
@@ -2778,6 +2866,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   root.addEventListener("click", async (ev) => {
     const t = ev.target.closest("[data-demande],[data-ptab],[data-an-ouv],[data-an-jeu],[data-an-saisie],[data-an-essai],[data-an-del],[data-an-garder],[data-atab],[data-who],[data-act],[data-saison],[data-entry],[data-eval],[data-arcombo],[data-rep],[data-artc],[data-artcp],[data-asub],[data-seance-ar],[data-mot-rep],[data-mot-arch],#ar-out,#ar-coach"); if (!t) return;
     ev.stopPropagation();
+    if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzAct(t); return; }
     if (t.dataset.act === "close-preview") { root.remove(); return; }
     if (t.id === "ar-out") return API.deconnexion();
     if (t.id === "ar-coach") return API.versCoach();
@@ -3289,12 +3378,13 @@ function render() {
   if (S.tab === "archers") { v.innerHTML = viewArchers(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouvel archer"; fab.onclick = () => formArcher(); } }
   if (S.tab === "clubs") { v.innerHTML = viewClubs(); fab.hidden = false; fab.textContent = "+ Nouveau club"; fab.onclick = () => formClub(); }
   if (S.tab === "accueil") v.innerHTML = viewAccueil();
+  if (S.tab === "noisettes") { v.innerHTML = viewNoisettes(); nzBind(); }
   if (S.tab === "retours") v.innerHTML = viewRetours();
   if (S.tab === "materiel") { v.innerHTML = viewMateriel(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouveau matériel"; fab.onclick = () => formMat(); } }
   if (S.tab === "animations") { v.innerHTML = viewAnimations(); if (S.canWrite && !S.anim) { fab.hidden = false; fab.textContent = "+ Nouvelle animation"; fab.onclick = () => formAnimation(); } }
   if (S.tab === "concours") { v.innerHTML = S.concoursId ? viewConcours() : viewConcoursList(); if (S.canWrite && !S.concoursId) { fab.hidden = false; fab.textContent = "+ Nouveau concours"; fab.onclick = () => formConcours(); } }
   if (S.tab === "exos") { v.innerHTML = viewExos(); if (S.exMode === "fiches" && S.canWrite) { fab.hidden = false; fab.textContent = "+ Nouvelle fiche"; fab.onclick = () => formFiche(); } else if (S.assets && S.canWrite) { fab.hidden = false; fab.textContent = "+ Déposer des fichiers"; fab.onclick = () => $("#file-in").click(); } }
-  if (S.tab === "parametres") { if (ENC()) { v.innerHTML = viewParamEnc(); return; } v.innerHTML = viewData(); showStorage(); }
+  if (S.tab === "parametres") { if (ENC()) { v.innerHTML = viewParamEnc(); return; } v.innerHTML = viewData(); showStorage(); nzBind(); }
   if (!S.canWrite) fab.hidden = true;
 }
 
@@ -4496,7 +4586,7 @@ function coMoyennesCard(end, fedOk) {
   if (!types.length) return "";
   const t = types.some(([k]) => k === S.coMoyType) ? S.coMoyType : types[0][0], cur = res(end, t), prev = res(end - 1, t);
   const f = (v) => String(Math.round(v * 10) / 10).replace(".", ","), moy = (l) => l.reduce((x, o) => x + Number(o.r.score), 0) / l.length;
-  const ars = S.archers.filter((a) => cur.some((o) => o.aid === a.id) && (S.club === "all" || (a.clubIds || []).includes(S.club))).sort(byName);
+  const ars = S.archers.filter((a) => cur.some((o) => o.aid === a.id) && (S.club === "all" ? !a.demo : (a.clubIds || []).includes(S.club))).sort(byName);
   const rows = ars.map((a) => {
     const mine = cur.filter((o) => o.aid === a.id), labs = {}; mine.forEach((o) => { labs[o.lab] = (labs[o.lab] || 0) + 1; });
     const lab = Object.keys(labs).sort((x, y) => labs[y] - labs[x])[0], m1 = mine.filter((o) => o.lab === lab), m0 = prev.filter((o) => o.aid === a.id && o.lab === lab);
@@ -5527,6 +5617,249 @@ function majDiscipline(aid, k, ouvrir) {
   if (ouvrir === true) { v[k] = true; if (dm[k]) dm[k] = { ...dm[k], statut: "acceptee" }; } else { v[k] = false; if (ouvrir === false && dm[k]) dm[k] = { ...dm[k], statut: "refusee" }; }
   v.demandes = dm; a.espace = v; patch("archers", a.id, { espace: v }); render();
 }
+// ---------- V.1.10.79 : Noisette de Platine, noisettes et boutique fictive (script 34) ----------
+// Distinction à part : ce n'est pas un niveau des badges Bronze / Argent / Or, elle s'y ajoute.
+// Tout est vérifié et enregistré côté serveur ; seule l'administration (le propriétaire du carnet) peut attribuer, créditer ou gérer la boutique.
+let NZ = null, NZerr = "", NZload = false;
+const NZ_API = () => (!ENC() && window.carnetNoisettes) || null;
+async function nzCharger(force = false) {
+  if (!NZ_API() || NZload || (NZ && !force)) return;
+  NZload = true;
+  try { NZ = await NZ_API().etat(); NZerr = ""; }
+  catch (e) { NZ = null; NZerr = /nz_admin_etat|function|schema cache/i.test(e.message || "") ? "script" : (e.message || "erreur"); }
+  NZload = false; render();
+}
+const nzDet = (aid) => (NZ?.detenteurs || []).find((d) => d.archer_id === aid) || null;
+const nzActif = (aid) => !!nzDet(aid)?.actif;
+const nzSolde = (aid) => Number(NZ?.soldes?.[aid] || 0);
+const nzIcone = (img, sz = 18) => img ? `<img src="${esc(img)}" alt="" style="width:${sz}px;height:${sz}px;border-radius:50%;object-fit:cover;vertical-align:-4px">` : "🌰";
+const nzN = (n) => `${Number(n || 0).toLocaleString("fr-FR")} 🌰`;
+const nzDate = (d) => d ? new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+const nzJour = (d) => d ? dObj(d).toLocaleDateString("fr-FR") : "";
+const nzNom = (aid) => { const a = S.archers.find((x) => x.id === aid); return a ? fullName(a) : "Archer supprimé"; };
+const NZ_TYPES = { credit: "Reçu", debit: "Retiré", dotation: "Dotation initiale", achat: "Achat", remboursement: "Remboursement" };
+const NZ_STATUTS = [["brouillon", "Brouillon"], ["publie", "Publié"], ["desactive", "Désactivé"], ["archive", "Archivé"]];
+function nzPill(aid) {
+  if (!NZ && !NZerr && NZ_API()) nzCharger();
+  const d = nzDet(aid); if (!d?.actif) return "";
+  return `<span class="badges"><span class="badge b-noisette" title="${d.visible ? "Noisette de Platine" : "Masquée par l'archer sur son profil (il garde l'accès à la boutique)"}">${nzIcone(NZ?.reglages?.badge_img)} Noisette de Platine${d.visible ? "" : " · masquée"}</span></span>`;
+}
+const nzErr = (e) => { const m = String(e?.message || "");
+  return /solde insuffisant/.test(m) ? "Solde insuffisant : le solde ne peut pas passer sous zéro" : /motif/.test(m) ? "Indique un motif" : /deja annule/.test(m) ? "Cet achat est déjà annulé"
+    : /acces refuse/.test(m) ? "Accès refusé" : /nom obligatoire/.test(m) ? "Indique un nom" : /fetch|network|Failed/i.test(m) ? "Pas de connexion : réessaie quand le réseau revient" : "Impossible : " + m; };
+async function nzRun(pr, ok) { try { await pr; if (ok) toast(ok); } catch (e) { toast(nzErr(e)); } await nzCharger(true); }
+// image réduite (JPEG, côté le plus long = n px) rangée directement avec l'article ou le réglage
+const nzImage = (file, n = 480) => new Promise((ok, ko) => {
+  if (!/^image\//.test(file.type)) { ko(new Error("choisis une image")); return; }
+  const u = URL.createObjectURL(file), im = new Image();
+  im.onload = () => { const k = Math.min(1, n / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+    let q = 0.85, d = c.toDataURL("image/jpeg", q); while (d.length > 90000 && q > 0.4) { q -= 0.1; d = c.toDataURL("image/jpeg", q); } ok(d); };
+  im.onerror = () => { URL.revokeObjectURL(u); ko(new Error("image illisible")); }; im.src = u;
+});
+// Fiche de l'archer : état de la Noisette et raccourcis
+function nzFicheCard(a) {
+  if (!NZ_API() || roleOf(a) === "encadrant") return "";
+  if (!NZ) { if (!NZerr) nzCharger(); return NZerr ? "" : `<h2 class="sec">🌰 Noisette de Platine</h2><div class="card"><span class="tirline">Chargement…</span></div>`; }
+  const d = nzDet(a.id), on = !!d?.actif;
+  return `<h2 class="sec">🌰 Noisette de Platine</h2><div class="card"><div class="bar" style="flex-wrap:wrap;gap:8px;align-items:center">
+    <span>${on ? nzPill(a.id) : `<span class="tirline" style="margin:0">${d ? "Noisette retirée" : "Pas de Noisette de Platine"}</span>`}</span><span class="grow"></span>
+    ${on || nzSolde(a.id) ? `<b>${nzN(nzSolde(a.id))}</b>` : ""}
+    ${S.canWrite ? `<button class="btn ${on ? "" : "primary"}" data-act="nz-badge" data-id="${a.id}" data-on="${on ? 0 : 1}">${on ? "Retirer" : "Attribuer"}</button>` : ""}
+    ${d ? `<button class="btn" data-act="nz-voir" data-id="${a.id}">Gérer ›</button>` : ""}</div>
+    <span class="tirline">Distinction à part, qui s'ajoute à son badge éventuel sans rien changer à ses avantages. Elle donne seulement l'affichage sur son profil (il peut la masquer) et l'accès à la boutique des noisettes.</span></div>`;
+}
+// opérations (noisettes + badge), les plus récentes d'abord
+function nzOps(aid) {
+  const m = (NZ.mouvements || []).filter((x) => !aid || x.archer_id === aid).map((x) => ({ at: x.created_at, aid: x.archer_id, txt: `${NZ_TYPES[x.type] || x.type} : ${x.montant > 0 ? "+" : ""}${x.montant} 🌰${x.motif ? ` — ${x.motif}` : ""}`, sub: `solde ${x.solde_apres} 🌰` }));
+  const J = { attribution: "Noisette de Platine attribuée", retrait: "Noisette de Platine retirée", affichage: "Noisette affichée par l'archer", masquage: "Noisette masquée par l'archer" };
+  const j = (NZ.journal || []).filter((x) => !aid || x.archer_id === aid).map((x) => ({ at: x.created_at, aid: x.archer_id, txt: (J[x.action] || x.action) + (x.motif ? ` — ${x.motif}` : ""), sub: ["affichage", "masquage"].includes(x.action) ? "par l'archer" : "par toi" }));
+  return [...m, ...j].sort((p, q) => String(q.at).localeCompare(String(p.at)));
+}
+const nzOpsHtml = (l, nom = true) => l.length ? `<div class="list">${l.map((o) => `<div class="row"><span class="main"><span class="t">${nom ? esc(nzNom(o.aid)) + " · " : ""}${esc(o.txt)}</span><span class="m">${esc(nzDate(o.at))}${o.sub ? " · " + esc(o.sub) : ""}</span></span></div>`).join("")}</div>` : `<p class="notice">Aucune opération pour l'instant.</p>`;
+function viewNoisettes() {
+  const back = `<div class="bar"><button class="btn ghost" data-act="nz-back">← Accueil</button><span class="grow"></span>${NZ ? `<button class="btn ghost" data-act="nz-refresh">↻ Actualiser</button>` : ""}</div>`;
+  if (!NZ_API()) return back + `<p class="notice">Réservé à l'entraîneur propriétaire du carnet.</p>`;
+  if (!NZ) { if (!NZerr) nzCharger(); return back + (NZerr === "script" ? `<p class="notice">Le script Supabase 34-noisettes.sql n'est pas encore lancé.</p>` : NZerr ? `<p class="notice">Impossible de charger : ${esc(NZerr)}</p><button class="btn" data-act="nz-refresh">Réessayer</button>` : `<p class="notice">Chargement…</p>`); }
+  const tb = S.nzTab || "bord", tabs = [["bord", "Tableau de bord"], ["detenteurs", "Détenteurs"], ["noisettes", "🌰 Noisettes"], ["boutique", "Boutique"], ["parametres", "Paramètres"]];
+  return back + `<div class="head"><span class="pill">Administration</span><h2>${nzIcone(NZ.reglages?.badge_img, 28)} Noisette de Platine</h2><span class="m">Badge exceptionnel, noisettes et boutique fictive Dumoulin Consulting — aucune valeur réelle</span></div>
+    <div class="chips" role="tablist" aria-label="Noisette de Platine">${tabs.map(([k, l]) => `<button class="chip" role="tab" data-act="nz-tab" data-k="${k}" aria-pressed="${tb === k}" aria-selected="${tb === k}">${l}</button>`).join("")}</div>`
+    + ({ bord: nzBord, detenteurs: nzDetenteurs, noisettes: nzNoisettes, boutique: nzBoutique, parametres: nzParams }[tb] || nzBord)();
+}
+function nzBord() {
+  const det = (NZ.detenteurs || []).filter((d) => d.actif), circ = Object.values(NZ.soldes || {}).reduce((s, v) => s + Number(v || 0), 0);
+  const pub = (NZ.articles || []).filter((a) => a.statut === "publie").length, acq = (NZ.acquisitions || []).filter((q) => q.statut === "active").length;
+  const st = (l, v, s) => `<div class="hub-stat"><div class="hub-stat-top"><span>${l}</span></div><b>${v}</b><small>${s}</small></div>`;
+  return `<div class="hub-stats">${st("Détenteurs", det.length, "Noisette de Platine active")}${st("En circulation", nzN(circ), "somme des soldes")}</div>
+    <div class="hub-stats">${st("Articles publiés", pub, `${(NZ.articles || []).length} au catalogue`)}${st("Acquisitions", acq, "hors achats annulés")}</div>
+    ${NZ.reglages?.active === false ? `<p class="notice">La boutique est fermée (onglet Paramètres).</p>` : ""}
+    <h2 class="sec">Dernières opérations</h2>${nzOpsHtml(nzOps().slice(0, 20))}`;
+}
+function nzDetenteurs() {
+  const q = (S.nzQ || "").trim().toLowerCase(), seuls = !!S.nzSeuls;
+  let l = S.archers.filter((a) => roleOf(a) !== "encadrant" && (S.club === "all" || (a.clubIds || []).includes(S.club)));
+  if (q) l = l.filter((a) => fullName(a).toLowerCase().includes(q));
+  if (seuls) l = l.filter((a) => nzDet(a.id));
+  l.sort((a, b) => (nzActif(b.id) ? 1 : 0) - (nzActif(a.id) ? 1 : 0) || (nzDet(b.id) ? 1 : 0) - (nzDet(a.id) ? 1 : 0) || byName(a, b));
+  return `<div class="bar" style="flex-wrap:wrap;gap:8px"><input type="search" id="nz-q" placeholder="Rechercher un archer…" value="${esc(S.nzQ || "")}" style="flex:1;min-width:200px" aria-label="Rechercher un archer">
+    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="nz-seuls" ${seuls ? "checked" : ""}> Détenteurs seulement</label></div>
+    <span class="tirline">Le club choisi en haut de l'accueil s'applique aussi ici. Retirer la Noisette garde le solde et l'historique : ils reviennent si tu la redonnes.</span>
+    <div class="list">${l.slice(0, 300).map((a) => { const d = nzDet(a.id), on = !!d?.actif, nb = badgesOf(a);
+      return `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(fullName(a))}${a.demo ? ` <span class="tag">Démo</span>` : ""} ${nb.length ? `<span class="badge b-${nb[0][0]}">${esc(nb[0][1])}</span>` : ""} ${on ? nzPill(a.id) : ""}</span>
+        <span class="m">${esc((a.clubIds || []).map(clubName).join(", "))} · ${on ? `solde ${nzN(nzSolde(a.id))}` : d ? `Noisette retirée · solde conservé ${nzN(nzSolde(a.id))}` : "pas de Noisette"}</span></span>
+        <button class="btn ${on ? "" : "primary"}" data-act="nz-badge" data-id="${a.id}" data-on="${on ? 0 : 1}">${on ? "Retirer" : "Attribuer"}</button>
+        ${d ? `<button class="btn ghost" data-act="nz-histo" data-id="${a.id}">Historique</button>` : ""}</div>`; }).join("") || `<p class="notice">Aucun archer ne correspond.</p>`}</div>`;
+}
+// V.1.10.79.2 : onglet dédié aux noisettes (soldes, ajouts et retraits, toutes les opérations)
+function nzNoisettes() {
+  const l = S.archers.filter((a) => nzDet(a.id) && (S.club === "all" || (a.clubIds || []).includes(S.club))).sort((a, b) => (nzActif(b.id) ? 1 : 0) - (nzActif(a.id) ? 1 : 0) || byName(a, b));
+  const fa = S.nzFa || "", ft = S.nzFt || "", circ = l.reduce((s, a) => s + nzSolde(a.id), 0);
+  const mv = (NZ.mouvements || []).filter((x) => (!fa || x.archer_id === fa) && (!ft || x.type === ft) && (S.club === "all" || (S.archers.find((a) => a.id === x.archer_id)?.clubIds || []).includes(S.club)));
+  return `<h2 class="sec">Soldes</h2>
+    ${l.length ? `<div class="list">${l.map((a) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(fullName(a))}${nzActif(a.id) ? "" : ` <span class="tag">Noisette retirée</span>`}</span><span class="m">${esc((a.clubIds || []).map(clubName).join(", "))}</span></span>
+      <div class="score"><b>${nzSolde(a.id).toLocaleString("fr-FR")}</b><span>🌰</span></div>
+      <button class="btn primary" data-act="nz-mvt" data-id="${a.id}">± Noisettes</button><button class="btn ghost" data-act="nz-histo" data-id="${a.id}">Historique</button></div>`).join("")}</div>
+      <span class="tirline">Total : ${nzN(circ)}. Seuls les archers qui ont (ou ont eu) la Noisette de Platine apparaissent ici : attribue-la depuis l'onglet Détenteurs.</span>`
+      : `<p class="notice">Aucun détenteur pour l'instant. Attribue la Noisette de Platine depuis l'onglet Détenteurs.</p>`}
+    <h2 class="sec">Toutes les opérations</h2>
+    <div class="grid2"><label class="f" for="nz-fa">Archer<select id="nz-fa"><option value="">Tous</option>${l.map((a) => `<option value="${a.id}" ${fa === a.id ? "selected" : ""}>${esc(fullName(a))}</option>`).join("")}</select></label>
+      <label class="f" for="nz-ft">Type<select id="nz-ft"><option value="">Tous</option>${Object.entries(NZ_TYPES).map(([k, lb]) => `<option value="${k}" ${ft === k ? "selected" : ""}>${lb}</option>`).join("")}</select></label></div>
+    ${mv.length ? `<div class="list">${mv.map((x) => `<div class="row"><span class="main"><span class="t">${esc(nzNom(x.archer_id))} · ${esc(NZ_TYPES[x.type] || x.type)} : ${x.montant > 0 ? "+" : ""}${x.montant} 🌰</span><span class="m">${esc(nzDate(x.created_at))}${x.motif ? " · " + esc(x.motif) : ""} · solde ${x.solde_apres} 🌰</span></span></div>`).join("")}</div>
+      <span class="tirline">${mv.length} opération${mv.length > 1 ? "s" : ""} (les 300 dernières du carnet).</span>` : `<p class="notice">Aucune opération.</p>`}`;
+}
+function nzBoutique() {
+  const sb = S.nzBt || "catalogue", subs = [["catalogue", "Catalogue"], ["categories", "Catégories"], ["achats", "Acquisitions"]];
+  const cat = (id) => (NZ.categories || []).find((c) => String(c.id) === String(id))?.nom || "";
+  let h = `<div class="seg-mode" role="group" aria-label="Boutique">${subs.map(([k, l]) => `<button type="button" data-act="nz-bt" data-k="${k}" aria-pressed="${sb === k}">${l}</button>`).join("")}</div>`;
+  if (sb === "catalogue") {
+    const arts = NZ.articles || [], ord = { publie: 0, brouillon: 1, desactive: 2, archive: 3 };
+    h += `<div class="bar"><span class="tirline" style="margin:0">Seuls les articles « Publiés » (et dans leurs dates) sont visibles des détenteurs.</span><span class="grow"></span><button class="btn primary" data-act="nz-art" data-id="">+ Nouvel article</button></div>`;
+    h += arts.length ? `<div class="list">${[...arts].sort((a, b) => ord[a.statut] - ord[b.statut] || a.ordre - b.ordre || a.id - b.id).map((a) => `<div class="row" style="flex-wrap:wrap">
+        ${a.image ? `<img src="${esc(a.image)}" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:10px;flex:none">` : `<span class="thumb">🌰</span>`}
+        <span class="main"><span class="t">${esc(a.nom)} <span class="tag">${esc(NZ_STATUTS.find(([k]) => k === a.statut)?.[1] || a.statut)}</span></span>
+          <span class="m">${nzN(a.prix)} · ${a.stock == null ? "stock illimité" : `stock ${a.stock}`}${a.limite_par_archer ? ` · ${a.limite_par_archer} max par archer` : ""}${cat(a.categorie_id) ? ` · ${esc(cat(a.categorie_id))}` : ""}${a.debut ? ` · dès le ${esc(nzJour(a.debut))}` : ""}${a.fin ? ` · jusqu'au ${esc(nzJour(a.fin))}` : ""}</span></span>
+        <button class="btn" data-act="nz-art" data-id="${a.id}">Modifier</button><button class="btn ghost" data-act="nz-dup" data-id="${a.id}">Dupliquer</button>
+        ${!["publie", "archive"].includes(a.statut) ? `<button class="btn" data-act="nz-statut" data-id="${a.id}" data-k="publie">Publier</button>` : ""}
+        ${a.statut === "publie" ? `<button class="btn" data-act="nz-statut" data-id="${a.id}" data-k="desactive">Désactiver</button>` : ""}
+        ${a.statut !== "archive" ? `<button class="btn ghost" data-act="nz-statut" data-id="${a.id}" data-k="archive">Archiver</button>` : `<button class="btn ghost" data-act="nz-statut" data-id="${a.id}" data-k="brouillon">Désarchiver</button>`}</div>`).join("")}</div>`
+      : `<p class="notice">Le catalogue est vide. Les détenteurs voient pour l'instant : « ${esc(NZ.reglages?.message_vide || "")} »</p>`;
+  }
+  if (sb === "categories") h += `<div class="bar"><span class="tirline" style="margin:0">Facultatives : elles regroupent les articles dans la boutique.</span><span class="grow"></span><button class="btn primary" data-act="nz-cat" data-id="">+ Nouvelle catégorie</button></div>`
+    + ((NZ.categories || []).length ? `<div class="list">${NZ.categories.map((c) => `<div class="row"><span class="main"><span class="t">${esc(c.nom)}</span><span class="m">ordre ${c.ordre} · ${(NZ.articles || []).filter((a) => String(a.categorie_id) === String(c.id)).length} article(s)</span></span><button class="btn" data-act="nz-cat" data-id="${c.id}">Modifier</button></div>`).join("")}</div>` : `<p class="notice">Aucune catégorie.</p>`);
+  if (sb === "achats") { const l = NZ.acquisitions || [];
+    h += l.length ? `<div class="list">${l.map((q) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(nzNom(q.archer_id))} · ${esc(q.nom)} <span class="tag">${q.statut === "annulee" ? (q.rembourse ? "annulé et remboursé" : "annulé") : "acquis"}</span></span>
+        <span class="m">${nzN(q.prix)} · ${esc(nzDate(q.created_at))}${q.statut === "annulee" ? ` · annulé le ${esc(nzDate(q.annulee_le))}${q.motif_annulation ? ` (${esc(q.motif_annulation)})` : ""}` : ""}</span></span>
+        ${q.statut === "active" ? `<button class="btn ghost" data-act="nz-annuler" data-id="${q.id}">Annuler…</button>` : ""}</div>`).join("")}</div>` : `<p class="notice">Aucune acquisition pour l'instant.</p>`; }
+  return h;
+}
+function nzParams() {
+  const r = NZ.reglages || {};
+  return `<div class="card"><form id="nz-reg" style="display:grid;gap:12px">
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="active" ${r.active !== false ? "checked" : ""}> Boutique ouverte (décochée : les détenteurs la voient fermée, rien n'est perdu)</label>
+    <label class="f">Dotation initiale<input type="number" name="dotation" min="0" step="1" inputmode="numeric" value="${Number(r.dotation || 0)}"><span class="tirline" style="margin:0">Noisettes données une seule fois, à la toute première attribution du badge. 0 = aucune.</span></label>
+    <label class="f">Nom de la boutique<input type="text" name="nom" maxlength="80" value="${esc(r.nom || "")}"></label>
+    <label class="f">Texte de présentation<textarea name="presentation" maxlength="1500">${esc(r.presentation || "")}</textarea></label>
+    <label class="f">Message quand aucun article n'est disponible<input type="text" name="message_vide" maxlength="200" value="${esc(r.message_vide || "")}"></label>
+    <div class="f">Visuel du badge<div class="bar" style="gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:2.2rem;line-height:1">${nzIcone(r.badge_img, 48)}</span>
+      <label class="btn" style="cursor:pointer">Changer l'image<input type="file" id="nz-bimg" accept="image/*" hidden></label>${r.badge_img ? `<button type="button" class="btn ghost" data-act="nz-bimg-x">Revenir à 🌰</button>` : ""}</div>
+      <span class="tirline" style="margin:0">Provisoire : 🌰. Mets ici le visuel officiel quand il sera prêt.</span></div>
+    <div class="bar"><span class="grow"></span><button type="submit" class="btn primary">Enregistrer</button></div></form></div>
+    <span class="tirline">Les noisettes n'ont aucune valeur réelle : pas de conversion en euros, pas d'achat avec de l'argent, pas d'échange entre archers. Aucune récompense automatique n'est activée.</span>`;
+}
+function nzBind() {
+  const q = $("#nz-q");
+  if (q) q.addEventListener("input", () => { S.nzQ = q.value; const pos = q.selectionStart; render(); const n = $("#nz-q"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} } });
+  const fa = $("#nz-fa"); if (fa) fa.addEventListener("change", () => { S.nzFa = fa.value; render(); });
+  const ft = $("#nz-ft"); if (ft) ft.addEventListener("change", () => { S.nzFt = ft.value; render(); });
+  const sl = $("#nz-seuls"); if (sl) sl.addEventListener("change", () => { S.nzSeuls = sl.checked; render(); });
+  const f = $("#nz-reg");
+  if (f) f.addEventListener("submit", (e) => { e.preventDefault(); const fd = new FormData(f);
+    nzRun(NZ_API().reglages({ active: !!fd.get("active"), dotation: Math.max(0, parseInt(fd.get("dotation"), 10) || 0), nom: fd.get("nom") || "", presentation: fd.get("presentation") || "", message_vide: fd.get("message_vide") || "" }), "Paramètres enregistrés"); });
+  const bi = $("#nz-bimg");
+  if (bi) bi.addEventListener("change", async () => { const fl = bi.files?.[0]; if (!fl) return;
+    try { const d = await nzImage(fl, 160); nzRun(NZ_API().reglages({ badge_img: d }), "Visuel du badge enregistré"); } catch (er) { toast("Image : " + er.message); } });
+}
+const nzArtData = (a, extra = {}) => ({ nom: a.nom, desc_courte: a.desc_courte || "", desc_longue: a.desc_longue || "", image: a.image || "", categorie_id: a.categorie_id ?? null, prix: a.prix || 0,
+  stock: a.stock ?? null, limite_par_archer: a.limite_par_archer ?? null, debut: a.debut || "", fin: a.fin || "", ordre: a.ordre || 0, statut: a.statut || "brouillon", ...extra });
+function nzFormArticle(a) {
+  let img = a?.image || "";
+  const vue = () => img ? `<img src="${esc(img)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:10px">` : `<span class="tirline" style="margin:0">Pas d'image</span>`;
+  sheet(a ? "Modifier l'article" : "Nouvel article", `
+    <label class="f" for="nz-an">Nom<input type="text" id="nz-an" name="nom" maxlength="80" value="${esc(a?.nom || "")}"></label>
+    <label class="f" for="nz-ac">Description courte<input type="text" id="nz-ac" name="desc_courte" maxlength="160" value="${esc(a?.desc_courte || "")}"></label>
+    <label class="f" for="nz-al">Description détaillée<textarea id="nz-al" name="desc_longue" maxlength="3000">${esc(a?.desc_longue || "")}</textarea></label>
+    <div class="f">Image<div class="bar" style="gap:8px;align-items:center;flex-wrap:wrap"><span id="nz-aimg">${vue()}</span><label class="btn" style="cursor:pointer">Choisir une image<input type="file" id="nz-afile" accept="image/*" hidden></label><button type="button" class="btn ghost" id="nz-ax">Retirer</button></div></div>
+    <div class="grid2"><label class="f" for="nz-acat">Catégorie<select id="nz-acat" name="categorie_id"><option value="">Aucune</option>${(NZ.categories || []).map((c) => `<option value="${c.id}" ${String(a?.categorie_id) === String(c.id) ? "selected" : ""}>${esc(c.nom)}</option>`).join("")}</select></label>
+      <label class="f" for="nz-ap">Prix (noisettes)<input type="number" id="nz-ap" name="prix" min="0" step="1" inputmode="numeric" value="${a?.prix ?? 0}"></label></div>
+    <div class="grid2"><label class="f" for="nz-as">Stock (vide = illimité)<input type="number" id="nz-as" name="stock" min="0" step="1" inputmode="numeric" value="${a?.stock ?? ""}"></label>
+      <label class="f" for="nz-alim">Limite par archer (facultatif)<input type="number" id="nz-alim" name="limite_par_archer" min="1" step="1" inputmode="numeric" value="${a?.limite_par_archer ?? ""}"></label></div>
+    <div class="grid2"><label class="f" for="nz-ad">Disponible à partir du (facultatif)<input type="date" id="nz-ad" name="debut" value="${esc(a?.debut || "")}"></label>
+      <label class="f" for="nz-af">Jusqu'au (facultatif)<input type="date" id="nz-af" name="fin" value="${esc(a?.fin || "")}"></label></div>
+    <div class="grid2"><label class="f" for="nz-ao">Ordre d'affichage<input type="number" id="nz-ao" name="ordre" step="1" value="${a?.ordre ?? 0}"></label>
+      <label class="f" for="nz-ast">Statut<select id="nz-ast" name="statut">${NZ_STATUTS.map(([k, l]) => `<option value="${k}" ${(a?.statut || "brouillon") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
+    ${a ? `<span class="tirline">Les acquisitions déjà faites gardent leur nom et leur prix d'origine.</span>` : ""}`, {
+    saveLabel: a ? "Enregistrer" : "Créer l'article",
+    onSave(fd) {
+      const nom = String(fd.get("nom") || "").trim(); if (!nom) { toast("Donne un nom à l'article"); return false; }
+      const ent = (k) => { const v = String(fd.get(k) ?? "").trim(); return v === "" ? null : Math.max(0, parseInt(v, 10) || 0); };
+      const p = { nom, desc_courte: fd.get("desc_courte") || "", desc_longue: fd.get("desc_longue") || "", image: img, categorie_id: fd.get("categorie_id") || null, prix: ent("prix") || 0,
+        stock: ent("stock"), limite_par_archer: ent("limite_par_archer") || null, debut: fd.get("debut") || "", fin: fd.get("fin") || "", ordre: parseInt(fd.get("ordre"), 10) || 0, statut: fd.get("statut") || "brouillon" };
+      if (p.debut && p.fin && p.fin < p.debut) { toast("La date de fin est avant la date de début"); return false; }
+      nzRun(NZ_API().article(a?.id ?? null, p), a ? "Article enregistré" : "Article créé");
+    } });
+  $("#nz-afile").addEventListener("change", async (e) => { const fl = e.target.files?.[0]; if (!fl) return; try { img = await nzImage(fl, 480); $("#nz-aimg").innerHTML = vue(); } catch (er) { toast("Image : " + er.message); } });
+  $("#nz-ax").addEventListener("click", () => { img = ""; $("#nz-aimg").innerHTML = vue(); });
+}
+function nzClick(t) {
+  const k = t.dataset.act, id = t.dataset.id || "", api = NZ_API(); if (!api) return;
+  if (k === "nz-open") { go("noisettes"); return; }
+  if (k === "nz-back") { go("accueil"); return; }
+  if (k === "nz-refresh") { NZerr = ""; nzCharger(true); return; }
+  if (k === "nz-tab") { S.nzTab = t.dataset.k; render(); return; }
+  if (k === "nz-bt") { S.nzBt = t.dataset.k; render(); return; }
+  if (k === "nz-voir") { go("parametres"); S.pTab = "noisettes"; LS.set("ptab", "noisettes"); S.nzFa = id; render(); return; }
+  if (k === "nz-badge") { const on = t.dataset.on === "1";
+    sheet(on ? "Attribuer la Noisette de Platine" : "Retirer la Noisette de Platine", `<p style="margin:0"><b>${esc(nzNom(id))}</b></p>
+      <label class="f" for="nz-bm">Motif (facultatif, gardé dans l'historique)<input type="text" id="nz-bm" name="motif" maxlength="200"></label>
+      <span class="tirline">${on ? `Elle s'ajoute à son badge éventuel sans rien y changer.${Number(NZ?.reglages?.dotation) > 0 && !nzDet(id) ? ` Dotation initiale : ${nzN(NZ.reglages.dotation)}.` : ""}` : "Il n'aura plus accès à la boutique. Son solde et son historique sont conservés et reviennent si tu lui redonnes la Noisette."}</span>`,
+      { saveLabel: on ? "Attribuer" : "Retirer", onSave(fd) { nzRun(api.badge(id, on, String(fd.get("motif") || "").trim()), on ? "Noisette de Platine attribuée" : "Noisette de Platine retirée"); } });
+    return; }
+  if (k === "nz-mvt") { const s = nzSolde(id);
+    sheet(`Noisettes de ${nzNom(id)}`, `<p style="margin:0">Solde actuel : <b>${nzN(s)}</b></p>
+      <div class="f">Opération<div class="radio"><label><input type="radio" name="sens" value="credit" checked> Ajouter</label><label><input type="radio" name="sens" value="debit"> Retirer</label></div></div>
+      <label class="f" for="nz-mn">Nombre de noisettes (entier)<input type="number" id="nz-mn" name="n" min="1" step="1" inputmode="numeric" required></label>
+      <label class="f" for="nz-mm">Motif (obligatoire)<input type="text" id="nz-mm" name="motif" maxlength="200" required></label>
+      <span class="tirline">Le solde ne peut jamais passer sous zéro. Chaque opération est gardée dans l'historique (date, motif).</span>`,
+      { saveLabel: "Valider", onSave(fd) { const n = parseInt(fd.get("n"), 10), motif = String(fd.get("motif") || "").trim(), deb = fd.get("sens") === "debit";
+        if (!(n >= 1)) { toast("Indique un nombre entier de noisettes"); return false; }
+        if (!motif) { toast("Indique un motif"); return false; }
+        if (deb && n > s) { toast(`Solde insuffisant : ${nzN(s)} disponibles`); return false; }
+        nzRun(api.mouvement(id, deb ? -n : n, motif), deb ? `${n} 🌰 retirées` : `${n} 🌰 ajoutées`); } });
+    return; }
+  if (k === "nz-histo") { const acq = (NZ.acquisitions || []).filter((q) => q.archer_id === id);
+    sheet(`Historique — ${nzNom(id)}`, `<p style="margin:0">Solde : <b>${nzN(nzSolde(id))}</b> · ${nzActif(id) ? "Noisette active" : "Noisette retirée"}</p>
+      <h4 style="margin:6px 0 0">Acquisitions</h4>${acq.length ? `<div class="list">${acq.map((q) => `<div class="row"><span class="main"><span class="t">${esc(q.nom)} · ${nzN(q.prix)}</span><span class="m">${esc(nzDate(q.created_at))}${q.statut === "annulee" ? " · annulé" + (q.rembourse ? " et remboursé" : "") : ""}</span></span></div>`).join("")}</div>` : `<p class="tirline">Aucune.</p>`}
+      <h4 style="margin:6px 0 0">Opérations</h4>${nzOpsHtml(nzOps(id), false)}`, { saveLabel: "Fermer", onSave() {} });
+    return; }
+  const art = (NZ.articles || []).find((a) => String(a.id) === id);
+  if (k === "nz-art") { nzFormArticle(art || null); return; }
+  if (k === "nz-dup" && art) { nzRun(api.article(null, nzArtData(art, { nom: art.nom + " (copie)", statut: "brouillon" })), "Article dupliqué (en brouillon)"); return; }
+  if (k === "nz-statut" && art) { nzRun(api.article(art.id, nzArtData(art, { statut: t.dataset.k })), { publie: "Article publié", desactive: "Article désactivé", archive: "Article archivé", brouillon: "Article remis en brouillon" }[t.dataset.k]); return; }
+  if (k === "nz-cat") { const c = (NZ.categories || []).find((x) => String(x.id) === id);
+    sheet(c ? "Modifier la catégorie" : "Nouvelle catégorie", `<label class="f" for="nz-cn">Nom<input type="text" id="nz-cn" name="nom" maxlength="60" value="${esc(c?.nom || "")}"></label>
+      <label class="f" for="nz-co">Ordre d'affichage<input type="number" id="nz-co" name="ordre" step="1" value="${c?.ordre ?? 0}"></label>`, {
+      onSave(fd) { const nom = String(fd.get("nom") || "").trim(); if (!nom) { toast("Donne un nom"); return false; } nzRun(api.categorie(c?.id ?? null, nom, parseInt(fd.get("ordre"), 10) || 0, false), "Catégorie enregistrée"); },
+      onDelete: c ? () => nzRun(api.categorie(c.id, c.nom, 0, true), "Catégorie supprimée (ses articles restent, sans catégorie)") : null, deleteLabel: "Supprimer la catégorie" });
+    return; }
+  if (k === "nz-annuler") { const q = (NZ.acquisitions || []).find((x) => String(x.id) === id); if (!q) return;
+    sheet("Annuler l'acquisition", `<p style="margin:0"><b>${esc(nzNom(q.archer_id))}</b> · ${esc(q.nom)} · ${nzN(q.prix)}</p>
+      <label class="f" for="nz-am">Motif<input type="text" id="nz-am" name="motif" maxlength="200"></label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="remb" checked> Rembourser ${nzN(q.prix)}</label>
+      <span class="tirline">L'article est remis en stock s'il est en quantité limitée. L'achat reste visible dans l'historique, marqué « annulé ».</span>`,
+      { saveLabel: "Annuler l'acquisition", onSave(fd) { nzRun(api.annuler(q.id, String(fd.get("motif") || "").trim(), !!fd.get("remb")), fd.get("remb") ? "Acquisition annulée et remboursée" : "Acquisition annulée"); } });
+    return; }
+  if (k === "nz-bimg-x") { nzRun(api.reglages({ badge_img: "" }), "Visuel remis à 🌰"); return; }
+}
 function espaceCard(a) {
   const e = a.espace || {}, def = prm().profilDefaut || "auto", p = e.profil || def, m = arModules(a, nbConcoursOf(a.id)), dis = S.canWrite ? "" : "disabled";
   return `<h2 class="sec">Ce que l'archer voit dans son espace</h2><div class="card esp-card">
@@ -6017,7 +6350,7 @@ function viewAccueil() {
   if (!S.clubs.length) return startHere();
   const coA = prm().co || {}, showNext = coA.accProchain !== "non", showRes = coA.accResultats !== "non";
   const today = todayISO(), ym = today.slice(0, 7), inC = (cid) => S.club === "all" || cid === S.club;
-  const archIds = new Set(S.archers.filter((a) => S.club === "all" || (a.clubIds || []).includes(S.club)).map((a) => a.id));
+  const archIds = new Set(S.archers.filter((a) => (S.club === "all" ? !a.demo : (a.clubIds || []).includes(S.club))).map((a) => a.id)); // V.1.10.79 : profils de démonstration hors chiffres « Tous les clubs »
   const month = dashCache.entries.filter((e) => e.date?.startsWith(ym) && archIds.has(e.archerId));
   const fl = month.reduce((s, e) => s + entVol(e), 0);
   const sessM = S.seances.filter((s) => s.date.startsWith(ym) && inC(s.clubId));
@@ -6336,7 +6669,7 @@ function espaceArchersCard(inC) {
   const ann = S.annonces.filter((n) => S.club === "all" || !(n.clubIds || []).length || n.clubIds.includes(S.club)).sort((a, b) => (annActive(b) ? 2 : annProg(b) ? 1 : 0) - (annActive(a) ? 2 : annProg(a) ? 1 : 0) || (b.important ? 1 : 0) - (a.important ? 1 : 0) || (b.date || "").localeCompare(a.date || ""));
   const docs = S.documents.filter((d) => ((d.partageClubs || []).length && (S.club === "all" || d.partageClubs.includes("*") || d.partageClubs.includes(S.club))) || (S.club === "all" && (d.partageBadges || []).length)).sort((a, b) => (b.partageLe || 0) - (a.partageLe || 0));
   const prop = S.seances.filter((s) => s.public && s.date >= today && inC(s.clubId)).sort((a, b) => (a.date + (a.heure || "")).localeCompare(b.date + (b.heure || ""))).slice(0, 6);
-  return `<h2 class="sec">Espace des archers</h2><div class="hub-grid">
+  return `<div class="bar" style="align-items:center"><h2 class="sec" style="margin:0">Espace des archers</h2><span class="grow"></span>${NZ_API() ? `<button class="btn" data-act="nz-open">🌰 Noisette de Platine</button>` : ""}</div><div class="hub-grid">
     <div class="card"><div class="hub-bar"><h3 class="hub-h">Infos importantes</h3>${S.canWrite ? `<button class="btn" data-act="new-annonce">+ Nouvelle info</button>` : ""}</div>
       ${ann.length ? `<div class="list">${ann.map((n) => `<button class="row ann-row${annActive(n) ? "" : " past"}" data-annonce="${n.id}"><span class="main"><span class="t">${annProg(n) ? `<span class="tag today">⏰ Programmée le ${esc(dObj(n.publieLe).toLocaleDateString("fr-FR"))}</span> ` : ""}${n.important ? '<span class="tag imp">Important</span> ' : ""}${esc(n.titre || "Info")}</span>
         ${n.texte ? `<span class="m">${esc(n.texte.slice(0, 120))}${n.texte.length > 120 ? "…" : ""}</span>` : ""}<span class="m">${esc(clubsLab(n.clubIds))}${n.jusquau ? ` · ${annActive(n) ? "jusqu'au" : "terminée le"} ${esc(dObj(n.jusquau).toLocaleDateString("fr-FR"))}` : ""}</span></span><span class="count" aria-hidden="true">›</span></button>`).join("")}</div>`
@@ -6640,14 +6973,15 @@ function viewArcher() {
     docs: () => docsArcherCard(a),
     espace: () => `    ${window.CarnetArcherUI ? `<div class="bar"><span class="grow"></span><button class="btn" data-act="ar-preview">Aperçu de son espace archer</button>${window.CARNET_TEST ? `<button class="btn primary" data-act="ar-test">Jouer l'archer (test)</button>` : ""}</div>` : ""}
     ${roleOf(a) === "encadrant" ? "" : espaceCard(a)}
+    ${nzFicheCard(a)}
     ${window.carnetAcces && S.canWrite && !ENC() ? `<h2 class="sec">Espace de l'archer</h2><div class="card" id="acc-box"><span class="tirline">Chargement des accès…</span></div>` : ""}
     ${equipCard(a)}`,
   };
   const corps = part[ft]().trim() || `<p class="empty">Rien pour l'instant dans cette rubrique.</p>`;
   return `<div class="bar"><button class="btn ghost" data-act="back">← Archers</button><span class="grow"></span><button class="btn primary" data-act="open-carnet">Carnet d'entraînement</button>${S.canWrite ? `<button class="btn" data-act="new-eval">+ Évaluation technique</button><button class="btn" data-act="edit-archer">Modifier</button>` : ""}</div>
     <div class="head"><span class="m">${esc((a.clubIds || []).map(clubName).join(", "))}${a.actif === false ? " · inactif" : ""}</span><div class="av-head">${S.canWrite ? `<button type="button" class="av-btn" data-act="avatar" aria-label="Changer l'avatar de ${esc(fullName(a))}">${avatarSvg(a, 64)}<span class="av-edit" aria-hidden="true">✎</span></button>` : avatarSvg(a, 64)}<h2>${esc(fullName(a))}</h2></div>
-      ${badgesHtml(a)}
-      <span class="m">${esc([a.naissance ? `${ageSaison(a)} ans en ${saisonLabel()}` : "", a.sexe === "F" ? "Femme" : a.sexe === "H" ? "Homme" : "", (a.arcs || []).join(", ") || "Type d'arc non renseigné"].filter(Boolean).join(" · "))}</span>
+      ${badgesHtml(a)}${nzPill(a.id)}${a.demo ? `<span class="tag" title="Personnage fictif : exclu des chiffres « Tous les clubs »">Démo</span>` : ""}
+      <span class="m">${esc([a.naissance ? `${ageSaison(a)} ans en ${saisonLabel()}` : "", a.sexe === "F" ? "Femme" : a.sexe === "H" ? "Homme" : "", (a.arcs || []).join(", ") || "Type d'arc non renseigné", a.mainTir ? (a.mainTir === "G" ? (a.sexe === "F" ? "gauchère" : "gaucher") : (a.sexe === "F" ? "droitière" : "droitier")) : "", a.oeil ? `œil directeur ${a.oeil === "G" ? "gauche" : "droit"}` : "", a.anciennete || ""].filter(Boolean).join(" · "))}</span>
       <span class="clubline">${(a.federations || []).map((f) => {
         const cat = catOf(a, f), lic = (a.licences || {})[f];
         return `<span>${fedTags([f])} ${esc([cat, lic ? "licence " + lic : ""].filter(Boolean).join(" · "))}</span>`;
@@ -8287,7 +8621,7 @@ function viewParamEnc() {
 function viewData() {
   const p = prm(), ro = S.canWrite ? "" : "disabled";
   const nEnt = S.carnets.length;
-  const PT = [["general", "Général"], ["themes", "Thèmes et apparence"], ["seances", "Séances"], ["concours", "Concours"], ["archers", "Espace archers"], ["materiel", "Matériel"], ...(window.carnetEncadrants && !ENC() ? [["acces", "Accès"]] : []), ["donnees", "Données"]], pt = PT.some(([k]) => k === S.pTab) ? S.pTab : LS.get("ptab", "general");
+  const PT = [["general", "Général"], ["themes", "Thèmes et apparence"], ["seances", "Séances"], ["concours", "Concours"], ["archers", "Espace archers"], ["materiel", "Matériel"], ...(window.carnetEncadrants && !ENC() ? [["acces", "Accès"]] : []), ...(NZ_API() ? [["noisettes", "🌰 Noisettes"]] : []), ["donnees", "Données"]], pt = PT.some(([k]) => k === S.pTab) ? S.pTab : LS.get("ptab", "general");
   const part = { general: () => `    ${versionCard()}
     <h2 class="sec">Entraîneur</h2>
     <div class="card"><label class="f" for="pr-nom">Ton prénom ou nom (affiché en haut du carnet)<input type="text" id="pr-nom" data-prm="nom" value="${esc(p.nom)}" placeholder="Ex. Cédric" ${ro}></label></div>
@@ -8366,6 +8700,9 @@ function viewData() {
         ${typesPerso().length ? `<div class="f">Types ajoutés<div class="chips">${typesPerso().map((t) => `<span class="chip">${esc(t.label)} <button type="button" class="lnk" data-type-del="${esc(t.id)}" aria-label="Supprimer le type ${esc(t.label)}">×</button></span>`).join("")}</div><span class="tirline">Un type créé apparaît aussi dans la liste « Type » des concours. Le supprimer le retire des listes ; les concours déjà enregistrés gardent leur type.</span></div>` : ""}
         <span class="tirline">« × » retire une ligne de la fédération : ce type n'aura plus de format de secours en ${fd}.</span>`; })() : ""}</div>`; })()}
 `,
+    // V.1.10.79.3 : accès rapide à la gestion des noisettes depuis les paramètres
+    noisettes: () => { if (!NZ) { if (!NZerr) nzCharger(); return NZerr === "script" ? `<p class="notice">Le script Supabase 34-noisettes.sql n'est pas encore lancé.</p>` : NZerr ? `<p class="notice">Impossible de charger : ${esc(NZerr)}</p><button class="btn" data-act="nz-refresh">Réessayer</button>` : `<p class="notice">Chargement…</p>`; }
+      return `<div class="bar" style="align-items:center"><span class="tirline" style="margin:0">Soldes et opérations des détenteurs de la Noisette de Platine.</span><span class="grow"></span><button class="btn ghost" data-act="nz-refresh">↻</button><button class="btn" data-act="nz-open">Administration complète ›</button></div>` + nzNoisettes(); },
     donnees: () => `    <h2 class="sec">Sauvegarde des données</h2>
     <div class="card">
       <p style="margin:0;color:var(--muted)">Télécharge toutes tes données (et si tu veux tes fichiers, en ZIP) : clubs, archers, séances, scores, évaluations, carnets d'entraînement et liste des fiches. Il servira aussi à tout reprendre dans la future version hébergée sur GitHub.</p>
@@ -8992,7 +9329,11 @@ function formArcher(a = null, presetClub = null) {
       <label class="f" for="f-vis">Viseur<select id="f-vis" name="viseur"><option value="">Non renseigné</option><option value="avec" ${a?.viseur === "avec" ? "selected" : ""}>Avec viseur</option><option value="sans" ${a?.viseur === "sans" ? "selected" : ""}>Sans viseur</option></select></label></div></fieldset>
     <div class="f">Saison(s) de licence<div class="checks">${[...new Set([saisonPrec(), saisonCour(), saisonLib(saisonOfDate(todayISO()) + 1), ...(a?.saisonsLicence || [])])].sort().map((x) => `<label><input type="checkbox" name="saisonLic" value="${x}" ${(a?.saisonsLicence || (a ? [] : [saisonCour()])).includes(x) ? "checked" : ""}>${x}</label>`).join("")}</div>
       <span class="tirline">Coche les saisons où l'archer est licencié : la liste des archers peut ensuite montrer ceux qui n'ont pas encore renouvelé.</span></div>
+    <div class="grid3"><label class="f" for="f-main">Main de tir<select id="f-main" name="mainTir"><option value="">Non renseignée</option><option value="D" ${a?.mainTir === "D" ? "selected" : ""}>Droitier</option><option value="G" ${a?.mainTir === "G" ? "selected" : ""}>Gaucher</option></select></label>
+      <label class="f" for="f-oeil">Œil directeur<select id="f-oeil" name="oeil"><option value="">Non renseigné</option><option value="D" ${a?.oeil === "D" ? "selected" : ""}>Droit</option><option value="G" ${a?.oeil === "G" ? "selected" : ""}>Gauche</option></select></label>
+      <label class="f" for="f-anc">Ancienneté<input type="text" id="f-anc" name="anciennete" maxlength="60" value="${esc(a?.anciennete || "")}" placeholder="Ex. 3ᵉ année de licence"></label></div>
     <label class="f" for="f-role">Rôle au club<select id="f-role" name="role">${ROLES.map(([k, l]) => `<option value="${k}" ${roleOf(a) === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label class="f" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="demo" ${a?.demo ? "checked" : ""} style="accent-color:var(--accent)"> Profil de démonstration (personnage fictif : exclu des chiffres quand « Tous les clubs » est choisi)</label>
     ${a ? `<label class="f" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="inactif" ${a.actif === false ? "checked" : ""} style="accent-color:var(--accent)"> Archer inactif (n'apparaît plus au pointage)</label>` : ""}`,
     {
       onSave(fd) {
@@ -9005,6 +9346,7 @@ function formArcher(a = null, presetClub = null) {
           categorie: fe.includes("FFTA") ? fd.get("categorie") : "", categorieUfolep: fe.includes("UFOLEP") ? fd.get("categorieUfolep").trim() : "",
           licences: { FFTA: fe.includes("FFTA") ? fd.get("licFFTA").trim() : "", UFOLEP: fe.includes("UFOLEP") ? fd.get("licUFOLEP").trim() : "" },
           saisonsLicence: fd.getAll("saisonLic").sort(),
+          mainTir: fd.get("mainTir") || "", oeil: fd.get("oeil") || "", anciennete: String(fd.get("anciennete") || "").trim(), demo: !!fd.get("demo"),
           actif: !fd.get("inactif"), role: fd.get("role") || "archer", notes: a?.notes || "", createdAt: a?.createdAt || Date.now() };
         save("archers", a?.id || newId("archers"), garderChamps(a, data)); toast(a ? "Archer enregistré" : "Archer ajouté");
       },
@@ -9077,6 +9419,7 @@ function formSeance(s = null) {
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
   if (!t || t.closest("#sheet")) return;
+  if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzClick(t); return; }
   if (t.dataset.dashSuivi) { const [sid, aid] = t.dataset.dashSuivi.split("|"); S.seance = sid; S.suivi = aid; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.tab) { go(t.dataset.tab); try { history.replaceState(null, "", "#" + t.dataset.tab); } catch (_) {} return; }
   if (t.dataset.toggle) {

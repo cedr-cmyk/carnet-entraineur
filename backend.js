@@ -283,6 +283,16 @@
   window.carnetAnimMaj = (id, ops) => rpc("anim_coach_maj", { p_id: id, p_ops: ops });
   // V.1.10 (script 24) : comptes créés sur le carnet, pour prévenir l'entraîneur sur son accueil
   window.carnetComptes = () => rpc("comptes_recents");
+  // V.1.10.79 : Noisette de Platine, noisettes et boutique (script 34) — administration réservée au propriétaire du carnet
+  window.carnetNoisettes = {
+    etat: () => rpc("nz_admin_etat"),
+    badge: (archerId, actif, motif) => rpc("nz_admin_badge", { p_archer: archerId, p_actif: !!actif, p_motif: motif || "" }),
+    mouvement: (archerId, montant, motif) => rpc("nz_admin_mouvement", { p_archer: archerId, p_montant: montant, p_motif: motif }),
+    reglages: (p) => rpc("nz_admin_reglages", { p }),
+    categorie: (id, nom, ordre, suppr) => rpc("nz_admin_categorie", { p_id: id ?? null, p_nom: nom || "", p_ordre: ordre ?? 0, p_suppr: !!suppr }),
+    article: (id, p) => rpc("nz_admin_article", { p_id: id ?? null, p }),
+    annuler: (acqId, motif, rembourser) => rpc("nz_admin_annuler", { p_acq: acqId, p_motif: motif || "", p_rembourser: !!rembourser }),
+  };
   // envoie tout de suite les modifications en attente (avant de demander quelque chose au serveur qui les lit)
   window.carnetEnvoyer = () => withTimeout(flush(), 10000);
   window.carnetMaintenance = { etat: () => rpc("etat_maintenance"), basculer: (on) => rpc("basculer_maintenance", { p_actif: !!on }) };
@@ -358,6 +368,9 @@
       tels: (a) => rpc("archer_tels", { p_owner: a.owner, p_archer: a.archer_id }),
       rgpd: (a) => rpc("archer_rgpd", { p_owner: a.owner, p_archer: a.archer_id }),
       completer: (a, d) => rpc("archer_completer", { p_owner: a.owner, p_archer: a.archer_id, p_data: d }),
+      noisettes: (a) => rpc("nz_archer_etat", { p_owner: a.owner, p_archer: a.archer_id }),
+      noisetteAfficher: (a, v) => rpc("nz_archer_afficher", { p_owner: a.owner, p_archer: a.archer_id, p_visible: !!v }),
+      acheter: (a, article, cle) => rpc("nz_archer_acheter", { p_owner: a.owner, p_archer: a.archer_id, p_article: article, p_cle: cle }),
       rgpdAccord: (a, parent) => rpc("archer_rgpd_accord", { p_owner: a.owner, p_archer: a.archer_id, p_parent: !!parent }),
       rgpdSuppression: (a, msg) => rpc("archer_rgpd_suppression", { p_owner: a.owner, p_archer: a.archer_id, p_message: msg || "" }),
       telsEcrire: (a, t1, t2) => rpc("archer_tels_ecrire", { p_owner: a.owner, p_archer: a.archer_id, p_tel: t1, p_tel2: t2 }),

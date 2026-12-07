@@ -20,6 +20,7 @@ L'appli fonctionne aussi sans réseau : les modifications sont envoyées dès qu
 - `inscription.html` : formulaire d'inscription d'un nouvel archer (lien et QR code par club, sans compte), validé ensuite par l'entraîneur.
 - RGPD : accord de l'archer à sa première connexion, « Mes données » dans son espace, conservation 2 saisons après le départ ; contact dumoulin-consulting@caramail.fr.
 - `supabase/lot-28-a-32.sql` : les scripts 28 à 32 regroupés.
+- V.1.10.79 : Noisette de Platine (distinction à part), monnaie fictive « Noisettes » et boutique fictive Dumoulin Consulting — script `supabase/34-noisettes.sql`. Administration : accueil › « 🌰 Noisette de Platine », et Paramètres › 🌰 Noisettes.
 
 L'import des classements PDF lit directement les classements en tableau ; sinon l'appli prépare un texte à coller dans une conversation Claude, puis on recolle la réponse.
 

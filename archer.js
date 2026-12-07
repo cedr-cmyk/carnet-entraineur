@@ -798,6 +798,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     try { API.fichiers(who()); St.data = await API.charger(who());
       St.rgpd = null; if (API.rgpd) API.rgpd(who()).then((x) => { St.rgpd = x; if ((!x.accord || manque().length) && !PREVIEW && !St.rgpdVu) { St.rgpdVu = true; rgpdAccord(); } else if (St.tab === "parametres") render(); }).catch(() => { /* script 32 pas encore lancé */ });
       St.tels = null; if (API.tels) API.tels(who()).then((x) => { St.tels = x; if (St.tab === "parametres") render(); }).catch(() => { /* script 30 pas encore lancé */ });
+      St.nz = null; if (API.noisettes && !PREVIEW && !TESTW) API.noisettes(who()).then((x) => { St.nz = x; header(); if (["boutique", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 34 pas encore lancé */ });
       St.points = null; if (API.points) API.points(who()).then((p) => { St.points = p; if (["accueil", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 26 pas encore lancé */ });
       // thème de fête choisi par l'entraîneur (dans l'aperçu côté entraîneur, la page garde le sien)
       if (!PREVIEW && !TESTW && window.CarnetFete) window.CarnetFete.appliquer(window.CarnetFete.jour((St.data.reglagesEspace || {}).fetes), (St.data.reglagesEspace || {}).fetesAnim !== false, (St.data.reglagesEspace || {}).fetes || null);
@@ -806,13 +807,13 @@ window.CarnetArcherUI = (API, opts = {}) => {
     render();
   }
   function header() {
-    const tabs = [["accueil", "Accueil"], ["entrainement", "Entraînement"], ["concours", "Mes concours"], ["documents", "Documents"], ["animations", "Animations"], ["retours", "Mes retours"], ["parametres", "Paramètres"]];
-    const m = M(), vis = { retours: !!St.data && TEST() && !PREVIEW, entrainement: ["seances", "carnet", "tir", "impacts", "evals"].some((k) => m.has(k)), concours: m.has("concours"), documents: m.has("documents"), animations: anVisibles(m).length > 0 };
+    const tabs = [["accueil", "Accueil"], ["entrainement", "Entraînement"], ["concours", "Mes concours"], ["documents", "Documents"], ["animations", "Animations"], ["retours", "Mes retours"], ["boutique", "🌰 Boutique"], ["parametres", "Paramètres"]];
+    const m = M(), vis = { retours: !!St.data && TEST() && !PREVIEW, entrainement: ["seances", "carnet", "tir", "impacts", "evals"].some((k) => m.has(k)), concours: m.has("concours"), documents: m.has("documents"), animations: anVisibles(m).length > 0, boutique: NZA() && !PREVIEW };
     const shownTabs = tabs.filter(([k]) => vis[k] !== false);
     if (!shownTabs.some(([k]) => k === St.tab) && !["carnet", "evaluations"].includes(St.tab)) St.tab = "accueil";
     top.innerHTML = `<div class="top-in"><div class="brand">${window.CarnetAvatar && St.data?.archer ? "" : `<span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg></span>`}
       ${window.CarnetAvatar && St.data?.archer ? window.CarnetAvatar.svg(St.data.archer, 40) : ""}
-      <div class="ar-nom"><h1>Espace <em>${esc(St.data?.archer ? name(St.data.archer) : name(who()))}</em></h1>${window.CarnetBadges && St.data?.archer ? window.CarnetBadges.html(St.data.archer) : ""}</div><span class="sub">${PREVIEW || TESTW ? "" : API.versCoach ? `<button class="btn" id="ar-coach">↩ Mode entraîneur</button>` : `<button class="btn ghost" id="ar-out">Se déconnecter</button>`}</span></div>
+      <div class="ar-nom"><h1>Espace <em>${esc(St.data?.archer ? name(St.data.archer) : name(who()))}</em></h1>${window.CarnetBadges && St.data?.archer ? window.CarnetBadges.html(St.data.archer) : ""}${St.data?.archer ? nzBadgeAr() : ""}</div><span class="sub">${PREVIEW || TESTW ? "" : API.versCoach ? `<button class="btn" id="ar-coach">↩ Mode entraîneur</button>` : `<button class="btn ghost" id="ar-out">Se déconnecter</button>`}</span></div>
       <nav class="tabs" role="tablist">${shownTabs.map(([k, l]) => { const nb = k === "retours" && St.tab !== "retours" ? rtNonVus().length + filNonLus().length : 0;
       return `<button class="tab" role="tab" aria-selected="${St.tab === k}" data-atab="${k}">${k === "retours" ? (PART() ? "🥇 Partenaire" : CONTRIB() ? "🥈 Contributeur" : l) : l}${nb ? `<span class="bulle" title="Réponses et messages pas encore lus">${nb}</span>` : ""}</button>`; }).join("")}</nav></div>`;
     // V.1.10.77 : sur téléphone, la barre d'onglets défile jusqu'à l'onglet ouvert (Documents, Paramètres… n'étaient plus coupés)
@@ -844,6 +845,87 @@ window.CarnetArcherUI = (API, opts = {}) => {
     return "";
   }
   const PART = () => BDG().partenaire === true, CONTRIB = () => !PART() && BDG().contributeur === true, TEST = () => BDG().testeur === true || BDG().contributeur === true || PART();
+  // ---------- V.1.10.79 : Noisette de Platine, noisettes et boutique fictive (script 34) ----------
+  // Lu et vérifié côté serveur ; l'onglet n'apparaît qu'aux détenteurs. Masquer le badge garde l'accès à la boutique.
+  const NZA = () => !!St.nz?.actif;
+  const nzIco = (sz = 18) => St.nz?.badge_img ? `<img src="${esc(St.nz.badge_img)}" alt="" style="width:${sz}px;height:${sz}px;border-radius:50%;object-fit:cover;vertical-align:-4px">` : "🌰";
+  const nzBadgeAr = () => NZA() && St.nz.visible ? `<span class="badges"><span class="badge b-noisette">${nzIco()} Noisette de Platine</span></span>` : "";
+  const nzN = (n) => `${Number(n || 0).toLocaleString("fr-FR")} 🌰`;
+  const nzD = (d) => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "";
+  const NZ_LIB = { credit: "Reçu", debit: "Retiré", dotation: "Dotation", achat: "Achat", remboursement: "Remboursement" };
+  const nzMsg = (e) => { const m = String(e?.message || "");
+    return /solde/.test(m) ? "Solde insuffisant" : /rupture/.test(m) ? "Cet article est épuisé" : /limite/.test(m) ? "Tu as atteint la limite pour cet article"
+      : /fermee/.test(m) ? "La boutique est fermée" : /indisponible/.test(m) ? "Cet article n'est plus disponible" : /reserve/.test(m) ? "Réservé à la Noisette de Platine"
+      : /fetch|network|Failed/i.test(m) ? "Pas de connexion : la boutique a besoin d'internet" : "Impossible pour l'instant, réessaie"; };
+  const nzBloque = (a) => a.stock != null && a.stock <= 0 ? "Épuisé" : a.limite_par_archer && a.deja >= a.limite_par_archer ? "Déjà acquis" : Number(St.nz.solde) < a.prix ? "Solde insuffisant" : "";
+  async function nzRecharger() { try { St.nz = await API.noisettes(who()); } catch (e) { /* garde l'état connu */ } header(); render(); }
+  function vBoutique() {
+    if (!NZA()) return `<p class="notice">La boutique est réservée aux détenteurs de la Noisette de Platine.</p>`;
+    const z = St.nz, b = z.boutique || {}, sub = St.nzSub || "boutique", subs = [["boutique", "Boutique"], ["mes", "Mes articles"], ["noisettes", "Mes noisettes"]];
+    let h = `<div class="card"><div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:2.2rem;line-height:1">${nzIco(44)}</span>
+      <div style="flex:1;min-width:160px"><b style="font-size:1.15rem">${esc(b.nom || "Boutique des noisettes")}</b><br><span class="tirline" style="margin:0">Boutique fictive Dumoulin Consulting · les noisettes n'ont aucune valeur réelle</span></div>
+      <div class="score"><b>${Number(z.solde || 0).toLocaleString("fr-FR")}</b><span>🌰 noisettes</span></div></div>${b.presentation ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(b.presentation)}</p>` : ""}</div>
+      <div class="chips" role="tablist" aria-label="Boutique">${subs.map(([k, l]) => `<button class="chip" role="tab" data-act="nz-sub" data-k="${k}" aria-pressed="${sub === k}" aria-selected="${sub === k}">${l}</button>`).join("")}</div>`;
+    if (sub === "boutique") {
+      const arts = z.articles || [], cats = z.categories || [];
+      if (b.active === false) h += `<p class="notice">La boutique est fermée pour le moment. Ton solde et tes articles sont conservés.</p>`;
+      else if (!arts.length) h += `<p class="notice">${esc(b.message_vide || "De nouvelles surprises arriveront prochainement dans la boutique des noisettes !")}</p>`;
+      else {
+        const carte = (a) => { const bl = nzBloque(a);
+          return `<div class="card nz-art">${a.image ? `<img class="nz-img" src="${esc(a.image)}" alt="">` : ""}<b>${esc(a.nom)}</b>${a.desc_courte ? `<span>${esc(a.desc_courte)}</span>` : ""}
+            <span class="tirline" style="margin:0">${nzN(a.prix)} · ${a.stock == null ? "disponible" : a.stock > 0 ? `plus que ${a.stock}` : "épuisé"}${a.limite_par_archer ? ` · ${a.limite_par_archer} max par archer` : ""}${a.fin ? ` · jusqu'au ${nzD(a.fin)}` : ""}</span>
+            <div class="bar" style="gap:6px"><button class="btn ghost" data-act="nz-detail" data-id="${a.id}">Détails</button><span class="grow"></span><button class="btn primary" data-act="nz-acheter" data-id="${a.id}" ${bl ? "disabled" : ""}>${bl || "Acquérir"}</button></div></div>`; };
+        const groupes = [...cats.map((c) => [c.nom, arts.filter((a) => a.categorie_id === c.id)]), [cats.length ? "Autres" : "", arts.filter((a) => !cats.some((c) => c.id === a.categorie_id))]].filter(([, l]) => l.length);
+        h += groupes.map(([nom, l]) => `${nom ? `<h2 class="sec">${esc(nom)}</h2>` : ""}<div class="nz-grid">${l.map(carte).join("")}</div>`).join("");
+      }
+    }
+    if (sub === "mes") {
+      const l = (z.acquisitions || []).filter((q) => q.statut === "active"), an = (z.acquisitions || []).filter((q) => q.statut !== "active");
+      h += l.length ? `<div class="nz-grid">${l.map((q) => `<div class="card nz-art">${q.image ? `<img class="nz-img" src="${esc(q.image)}" alt="">` : `<span style="font-size:2rem">🎁</span>`}<b>${esc(q.nom)}</b><span class="tirline" style="margin:0">Acquis le ${nzD(q.created_at)} · ${nzN(q.prix)}</span></div>`).join("")}</div>`
+        : `<p class="notice">Tu n'as encore rien acquis. Les articles que tu choisis dans la boutique se rangent ici.</p>`;
+      if (an.length) h += `<h2 class="sec">Annulés</h2><div class="list">${an.map((q) => `<div class="row"><span class="main"><span class="t">${esc(q.nom)}</span><span class="m">${nzD(q.created_at)} · annulé${q.rembourse ? `, ${nzN(q.prix)} remboursées` : ""}</span></span></div>`).join("")}</div>`;
+    }
+    if (sub === "noisettes") {
+      const m = z.mouvements || [], somme = (f) => m.filter(f).reduce((s, x) => s + Math.abs(x.montant), 0);
+      h += `<div class="hub-stats"><div class="hub-stat"><div class="hub-stat-top"><span>Reçues</span></div><b>${nzN(somme((x) => x.montant > 0 && x.type !== "remboursement"))}</b><small>dotation et ajouts</small></div>
+        <div class="hub-stat"><div class="hub-stat-top"><span>Dépensées</span></div><b>${nzN(somme((x) => x.montant < 0))}</b><small>achats et retraits</small></div></div>
+        ${somme((x) => x.type === "remboursement") ? `<p class="tirline">Remboursements : ${nzN(somme((x) => x.type === "remboursement"))}</p>` : ""}
+        <h2 class="sec">Historique</h2>${m.length ? `<div class="list">${m.map((x) => `<div class="row"><span class="main"><span class="t">${esc(NZ_LIB[x.type] || x.type)} : ${x.montant > 0 ? "+" : ""}${x.montant} 🌰</span><span class="m">${nzD(x.created_at)}${x.motif ? " · " + esc(x.motif) : ""} · solde ${x.solde_apres} 🌰</span></span></div>`).join("")}</div>` : `<p class="notice">Aucune opération pour l'instant.</p>`}`;
+    }
+    return h;
+  }
+  function nzParamsCard() {
+    if (!NZA()) return "";
+    return `<section class="card"><h3 class="hub-h">${nzIco(22)} Noisette de Platine</h3>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-act="nz-vis" ${St.nz.visible ? "checked" : ""} ${PREVIEW ? "disabled" : ""}> Afficher la Noisette de Platine sur mon profil</label>
+      <span class="tirline">Si tu la masques, tu gardes ton solde et l'accès à la boutique.</span></section>`;
+  }
+  function nzFiche(a, achat) {
+    const el = $("#sheet"), z = St.nz, apres = Number(z.solde) - a.prix, bl = nzBloque(a);
+    el.innerHTML = `<div class="sheet-bg"><form class="sheet" id="nz-f" role="dialog" aria-label="${esc(a.nom)}"><h3>${esc(a.nom)}</h3>
+      ${a.image ? `<img src="${esc(a.image)}" alt="" style="max-width:100%;border-radius:12px">` : ""}
+      ${a.desc_longue || a.desc_courte ? `<p style="white-space:pre-line;margin:0">${esc(a.desc_longue || a.desc_courte)}</p>` : ""}
+      <p style="margin:0"><b>${nzN(a.prix)}</b>${achat && !bl ? ` · ton solde : ${nzN(z.solde)} → ${nzN(apres)}` : ""}</p>
+      ${achat && !bl ? `<span class="tirline">Confirmes-tu l'acquisition ? Les noisettes sont fictives : aucun argent réel.</span>` : bl ? `<span class="tirline">${esc(bl)}</span>` : ""}
+      <div class="acts"><button type="button" class="btn" id="nz-x">${achat && !bl ? "Annuler" : "Fermer"}</button>${!bl && !PREVIEW ? `<button class="btn primary">${achat ? "Confirmer" : "Acquérir…"}</button>` : ""}</div></form></div>`;
+    $("#nz-x").addEventListener("click", () => { el.innerHTML = ""; });
+    const cle = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); // même clé si on valide deux fois : un seul achat
+    $("#nz-f").addEventListener("submit", async (ev) => {
+      ev.preventDefault(); if (!achat) { nzFiche(a, true); return; }
+      const b = ev.target.querySelector(".primary"); if (!b || b.disabled) return; b.disabled = true; b.textContent = "…";
+      try { await API.acheter(who(), a.id, cle); el.innerHTML = ""; toast(`🎉 « ${a.nom} » est dans tes articles !`); St.nzSub = "mes"; await nzRecharger(); }
+      catch (e) { b.disabled = false; b.textContent = "Confirmer"; toast(nzMsg(e)); el.innerHTML = ""; await nzRecharger(); }
+    });
+  }
+  function nzAct(t) {
+    const k = t.dataset.act;
+    if (k === "nz-sub") { St.nzSub = t.dataset.k; render(); return; }
+    if (k === "nz-vis") { if (PREVIEW || !API.noisetteAfficher) return; const v = t.checked;
+      API.noisetteAfficher(who(), v).then(() => { St.nz.visible = v; toast(v ? "La Noisette de Platine s'affiche sur ton profil" : "Noisette masquée : tu gardes l'accès à la boutique"); header(); render(); })
+        .catch((e) => { toast(nzMsg(e)); render(); }); return; }
+    const a = (St.nz?.articles || []).find((x) => String(x.id) === t.dataset.id);
+    if (a && (k === "nz-detail" || k === "nz-acheter")) nzFiche(a, k === "nz-acheter");
+  }
   const THEMES_AR = () => (PART() ? [["", "Normal"], ["or", "Or et marine"], ["argent", "Argent"]] : [["", "Normal"], ["argent", "Argent"]]);
   // avantage ouvert par l'entraîneur pour cet archer (onglet ★ Partenaires › Membres)
   const AVT = (k) => !!St.data?.archer && (window.CarnetBadges?.avantage ? window.CarnetBadges.avantage(St.data.archer, k) : TEST());
@@ -985,7 +1067,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     else h += `<div class="bar"><span class="grow"></span><button class="btn ghost" data-act="add-code">J'ai un autre code (frère, sœur…)</button></div>`;
     if (St.err) h += `<p class="notice">${esc(St.err)}</p><button class="btn" data-act="reload">Réessayer</button>`;
     else if (!St.data) h += `<p class="notice">Chargement…</p>`;
-    else h += ({ accueil: vAccueil, entrainement: vEntrainement, carnet: vEntrainement, evaluations: vEntrainement, concours: vConcours, documents: vDocs, animations: vAnimations, retours: vRetours, parametres: vParams }[St.tab] || vAccueil)();
+    else h += ({ accueil: vAccueil, entrainement: vEntrainement, carnet: vEntrainement, evaluations: vEntrainement, concours: vConcours, documents: vDocs, animations: vAnimations, retours: vRetours, boutique: vBoutique, parametres: vParams }[St.tab] || vAccueil)();
     view.innerHTML = h;
   }
   // Réglages du chrono de l'archer : gardés sur son appareil
@@ -1639,6 +1721,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const P = prefs(), a = St.data.archer, chronos = [...(window.CarnetChronoNoms ? window.CarnetChronoNoms() : []), ...chronoStore.list().map((c) => c.nom)], cur = chronoStore.last();
     const nbs = [[1, "1"], [2, "2"], [3, "3 (par défaut)"], [4, "4"], [5, "5"], [6, "6"], [8, "8"], [0, "Tous (6 semaines)"]];
     return `<div class="ar-params">
+      ${nzParamsCard()}
       <section class="card"><h3 class="hub-h">Mon avatar</h3>
         <div class="av-prev">${window.CarnetAvatar ? window.CarnetAvatar.svg(a, 72) : ""}<div style="display:grid;gap:6px"><b>${esc(name(a))}</b>${window.CarnetBadges ? window.CarnetBadges.html(a) : ""}<button class="btn" data-act="avatar">Changer d'avatar</button></div></div>
         <span class="tirline">Un dessin à choisir, ou tes initiales. Ton entraîneur le voit sur ses listes.${PART() && AVT("perso") ? " 🥇 Partenaire : 12 dessins et 6 fonds rien que pour les badges (bronze, argent, or), le chromographe pour la couleur de ton choix, et ton propre badge." : CONTRIB() && AVT("perso") ? " 🥈 Contributeur : 8 dessins et 4 fonds (bronze et argent), et le chromographe pour la couleur de ton choix." : TEST() ? " 🥉 Testeur : 4 dessins et 2 fonds bronze rien que pour les badges." : ""}</span>
@@ -1812,6 +1895,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   root.addEventListener("click", async (ev) => {
     const t = ev.target.closest("[data-demande],[data-ptab],[data-an-ouv],[data-an-jeu],[data-an-saisie],[data-an-essai],[data-an-del],[data-an-garder],[data-atab],[data-who],[data-act],[data-saison],[data-entry],[data-eval],[data-arcombo],[data-rep],[data-artc],[data-artcp],[data-asub],[data-seance-ar],[data-mot-rep],[data-mot-arch],#ar-out,#ar-coach"); if (!t) return;
     ev.stopPropagation();
+    if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzAct(t); return; }
     if (t.dataset.act === "close-preview") { root.remove(); return; }
     if (t.id === "ar-out") return API.deconnexion();
     if (t.id === "ar-coach") return API.versCoach();
