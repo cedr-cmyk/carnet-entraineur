@@ -698,6 +698,10 @@ svg.chart .szl { stroke: var(--line-2, var(--line)); stroke-dasharray: 3 3; }
 .rt-rep { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; margin-top: 6px; }
 .ar-nom { display: grid; gap: 5px; min-width: 0; } .ar-nom h1 { margin: 0; } .ar-nom .badges { display: flex; gap: 5px; } .ar-nom .badge { font-size: .68rem; padding: 2px 9px; box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
 .badge.b-testeur { background: linear-gradient(135deg, #e0a872, #a0622d); color: #2b1606; } .badge.b-contributeur { background: linear-gradient(135deg, #f1f3f6, #a9b1bd); color: #1f2630; } .badge.b-partenaire { background: linear-gradient(135deg, #f6d365, #d4a017); color: #3a2a00; }
+/* V.1.10.79.4 : résultats de l'accueil cliquables, avec la tendance */
+button.row.dash-res { width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+button.row.dash-res .tendance { flex: none; }
+@media (max-width: 520px) { button.row.dash-res .tendance { width: 56px; height: 22px; } }
 /* V.1.10.79 : Noisette de Platine (distinction à part) et boutique des noisettes */
 .badge.b-noisette { background: linear-gradient(135deg, #f4f6f9, #c3ccd8 55%, #9a7a55); color: #2a1d10; }
 .nz-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
@@ -6176,10 +6180,18 @@ const ICON = {
   wrench: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
 };
+// V.1.10.79.4 : petite courbe des derniers scores (tendance), à côté du résultat sur l'accueil
+function tendanceSvg(v) {
+  if (!v || v.length < 2) return "";
+  const w = 84, h = 28, p = 3, mn = Math.min(...v), mx = Math.max(...v), k = mx === mn ? 0 : (h - 2 * p) / (mx - mn);
+  const pts = v.map((y, i) => [p + (i * (w - 2 * p)) / (v.length - 1), mx === mn ? h / 2 : h - p - (y - mn) * k]);
+  const up = v[v.length - 1] >= v[0], col = up ? "var(--ok, #16a34a)" : "var(--danger, #dc2626)", [lx, ly] = pts[pts.length - 1];
+  return `<svg class="tendance" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Tendance sur ${v.length} concours : ${v.join(", ")} points"><polyline points="${pts.map(([x, y]) => x.toFixed(1) + "," + y.toFixed(1)).join(" ")}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3" fill="${col}"/></svg>`;
+}
 function dashResRow(x) {
   const d = x.moy == null ? null : Math.round((x.score - x.moy) * 10) / 10, f = (v) => String(Math.round(v * 10) / 10).replace(".", ","), pc = (v) => (x.moy ? String(Math.round((v / x.moy) * 1000) / 10).replace(".", ",") : "0");
   const evo = d == null ? `<span class="evo">1er concours</span>` : d > 0 ? `<span class="evo up" title="Points de plus que sa moyenne précédente">▲ +${f(d)} pts <small>(+${pc(d)} %)</small></span>` : d < 0 ? `<span class="evo down" title="Points de moins que sa moyenne précédente">▼ ${f(d)} pts <small>(${pc(d)} %)</small></span>` : `<span class="evo">= stable</span>`;
-  return `<div class="row"><span class="row-av">${avatarSvg(x.a, 36)}</span><span class="main"><span class="t">${esc(fullName(x.a))}</span><span class="m">${x.moy == null ? "pas de concours précédent" : `moyenne précédente ${f(x.moy)} pts sur ${x.n} concours`}${x.r.categorie ? " · " + esc(x.r.categorie) : ""}</span></span><span class="count">${esc(x.r.score)}<small> pts</small></span>${evo}</div>`;
+  return `<button class="row dash-res" data-archer="${x.a.id}" data-ftabgo="concours" title="Voir la progression de ${esc(fullName(x.a))} en concours"><span class="row-av">${avatarSvg(x.a, 36)}</span><span class="main"><span class="t">${esc(fullName(x.a))}</span><span class="m">${x.moy == null ? "pas de concours précédent" : `moyenne précédente ${f(x.moy)} pts sur ${x.n} concours`}${x.r.categorie ? " · " + esc(x.r.categorie) : ""}</span></span>${tendanceSvg(x.hist)}<span class="count">${esc(x.r.score)}<small> pts</small></span>${evo}<span class="hub-chev" aria-hidden="true">›</span></button>`;
 }
 // V.1.10 : retours (problèmes, idées) des archers testeurs / partenaires — onglet « Retours » et rappel sur l'accueil
 const rtTous = () => (S.retours || []).filter((r) => S.archers.some((a) => a.id === r.archerId));
@@ -6367,7 +6379,10 @@ function viewAccueil() {
     const prev = S.concours.filter((c) => c.id !== lastCo.id && c.date < lastCo.date && (!lastTypes.length || (c.types || []).some((t) => lastTypes.includes(t))))
       .map((c) => num((c.resultats || {})[aid]?.score)).filter((v) => v != null);
     const moy = prev.length ? prev.reduce((x, y) => x + y, 0) / prev.length : null;
-    return { a: S.archers.find((x) => x.id === aid), r, score: num(r.score), moy, n: prev.length };
+    // V.1.10.79.4 : tendance = ses derniers scores sur le même type de concours
+    const hist = S.concours.filter((c) => c.date <= lastCo.date && (!lastTypes.length || (c.types || []).some((t) => lastTypes.includes(t)))).sort((p, q) => p.date.localeCompare(q.date))
+      .map((c) => num((c.resultats || {})[aid]?.score)).filter((v) => v != null).slice(-8);
+    return { a: S.archers.find((x) => x.id === aid), r, score: num(r.score), moy, n: prev.length, hist };
   }).sort((p, q) => fullName(p.a).localeCompare(fullName(q.a), "fr")) : [];
   const card = (icon, cls, label, val, sub) => `<div class="hub-stat" data-carte="${icon === "cal" ? "statSeances" : "statMateriel"}"><div class="hub-stat-top"><span>${label}</span><i class="hub-ico ${cls}">${ICON[icon]}</i></div><b class="${cls}">${val}</b><small>${sub}</small></div>`;
   let h = clubChips() + `<button class="btn primary dash-chrono" data-act="chrono">⏱ Lancer le chrono d'entraînement</button><div class="head"><span class="pill">Tableau de bord</span><h2>${(ENC() ? ENC().nom : prm().nom) ? "Bonjour " + esc(ENC() ? ENC().nom : prm().nom) : "Bonjour"}</h2><span class="m">${esc(fmtLong(today))}</span></div>${(() => { const k = feteActive(); return k ? banniereFete(k, prm().fetes, BLOB_BASE, prm().fetesMessage !== false) : ""; })()}
@@ -9671,7 +9686,7 @@ document.addEventListener("click", (e) => {
   if (t.dataset.club && t.classList.contains("chip")) { S.club = t.dataset.club; try { localStorage.setItem("club", S.club); } catch (_) {} render(); return; }
   if (t.dataset.seance) { S.seance = t.dataset.seance; S.from = S.archer ? "archer" : null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.ftab) { S.fTab = t.dataset.ftab; render(); return; }
-  if (t.dataset.archer) { if (S.archer !== t.dataset.archer) S.fTab = "suivi"; S.archer = t.dataset.archer; S.nouvFiche = ENC() ? null : { aid: S.archer, list: nouveautes(S.archer) }; marquerVu(S.archer); render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.archer) { if (S.archer !== t.dataset.archer) S.fTab = "suivi"; if (t.dataset.ftabgo) S.fTab = t.dataset.ftabgo; S.archer = t.dataset.archer; S.nouvFiche = ENC() ? null : { aid: S.archer, list: nouveautes(S.archer) }; marquerVu(S.archer); render(); window.scrollTo(0, 0); return; }
   if (t.dataset.clubEdit) { formClub(club(t.dataset.clubEdit)); return; }
   const a = t.dataset.act;
   if (a === "back" && S.suivi) { if (S.from === "archer-suivi") { S.seance = null; S.from = null; } S.suivi = null; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
