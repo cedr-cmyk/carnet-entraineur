@@ -942,7 +942,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.78", date: "2026-12-02", site: "1.10.78", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.78", date: "2026-12-07", site: "1.10.78", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -5980,6 +5980,19 @@ function formRetour(id) {
   });
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-retour]"); if (b) formRetour(b.dataset.retour); });
+// V.1.10.78 : après un concours, l'accueil réclame les résultats (concours passé depuis moins de 45 jours, sans classement importé et avec des scores manquants)
+function resultatsAttenteCard() {
+  const today = todayISO(), depuis = addDaysISO(today, -45), ign = (prm().co || {}).resIgnores || [];
+  const l = S.concours.filter((c) => coDuClub(c) && (c.dateFin || c.date) < today && (c.dateFin || c.date) >= depuis && !ign.includes(c.id) && !(c.classements || []).length)
+    .map((c) => { const rs = resOf(c), manq = rs.filter(([, r]) => num(r.score) == null).length; return { c, n: rs.length, manq }; })
+    .filter((x) => !x.n || x.manq).sort((p, q) => q.c.date.localeCompare(p.c.date));
+  if (!l.length) return "";
+  return `<div class="card" data-carte="resAttente"><div class="hub-bar"><h3 class="hub-h">🏹 Résultats à récupérer</h3></div>
+    <span class="tirline">Concours passés sans classement importé. Dépose le PDF du classement : les scores de tes archers se remplissent tout seuls.</span>
+    <div class="list">${l.map(({ c, n, manq }) => `<div class="row" style="flex-wrap:wrap"><span class="date"><span class="d">${dObj(c.date).getDate()}</span><span class="mo">${dObj(c.date).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
+      <span class="main"><span class="t">${esc(cTitle(c))}</span><span class="m">${n ? `${manq} score${manq > 1 ? "s" : ""} manquant${manq > 1 ? "s" : ""} sur ${n} inscrit${n > 1 ? "s" : ""}` : "aucun archer inscrit"} ${cTags(c)}</span></span>
+      <button class="btn primary" data-res-import="${c.id}">Importer le PDF</button><button class="btn" data-concours="${c.id}">Saisir</button><button class="btn ghost" data-res-ignore="${c.id}" title="Ne plus le demander pour ce concours">Pas de résultats</button></div>`).join("")}</div></div>`;
+}
 function viewAccueil() {
   if (!S.clubs.length) return startHere();
   const coA = prm().co || {}, showNext = coA.accProchain !== "non", showRes = coA.accResultats !== "non";
@@ -6009,6 +6022,7 @@ function viewAccueil() {
       ${card("cal", "c-cyan", "Séances du mois", sessM.length, `${upcoming.length ? "prochaine : " + dObj(upcoming[0].date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "aucune prévue"}`)}
       ${ENC() ? "" : card("wrench", aRep ? "c-red" : "c-green", "Matériel à réparer", aRep, `${mat.filter(estPrete).length} prêté${mat.filter(estPrete).length > 1 ? "s" : ""} sur ${mat.length}`)}
     </div>
+    ${ENC() || !S.canWrite ? "" : resultatsAttenteCard()}
     <div class="hub-grid">
       <div class="card" data-carte="seances"><div class="hub-bar"><h3 class="hub-h">Séances à venir</h3><button class="btn ghost" data-tab="seances">Tout voir</button></div>
         ${upcoming.length ? `<div class="list">${upcoming.map(seanceRow).join("")}</div>` : `<p class="notice">Aucune séance prévue. Crée les séances du mois depuis l'onglet Séances.</p>`}</div>
@@ -9041,7 +9055,7 @@ function formSeance(s = null) {
 
 // ---------- Événements ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
+  const t = e.target.closest("[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
   if (!t || t.closest("#sheet")) return;
   if (t.dataset.dashSuivi) { const [sid, aid] = t.dataset.dashSuivi.split("|"); S.seance = sid; S.suivi = aid; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.tab) { go(t.dataset.tab); try { history.replaceState(null, "", "#" + t.dataset.tab); } catch (_) {} return; }
@@ -9120,6 +9134,8 @@ document.addEventListener("click", (e) => {
   if (t.dataset.act === "print-sheet") { formPrint(); return; }
   if (t.dataset.act === "print-batch") { formPrintBatch(); return; }
   if (t.dataset.act === "ar-filtres-raz") { LS.set("arFiltres", "{}"); render(); return; }
+  if (t.dataset.resImport) { S.tab = "concours"; S.concoursId = t.dataset.resImport; S.archer = null; S.seance = null; S.suivi = null; render(); window.scrollTo(0, 0); startImport(); return; }
+  if (t.dataset.resIgnore) { const ign = (prm().co || {}).resIgnores || []; setParam({ co: { resIgnores: [...ign, t.dataset.resIgnore].slice(-200) } }); toast("Ce concours ne sera plus demandé"); render(); return; }
   if (t.dataset.concours) { S.tab = "concours"; S.concoursId = t.dataset.concours; S.archer = null; S.seance = null; S.suivi = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.cosaison) { S.coSaison = (S.coSaison || saisonYear()) + Number(t.dataset.cosaison); render(); return; }
   if (t.dataset.cocombo) { S.coCombo = t.dataset.cocombo; render(); return; }
