@@ -22,6 +22,8 @@ L'appli fonctionne aussi sans réseau : les modifications sont envoyées dès qu
 - `supabase/lot-28-a-32.sql` : les scripts 28 à 32 regroupés.
 - V.1.10.79 : Noisette de Platine (distinction à part), monnaie fictive « Noisettes » et boutique fictive Dumoulin Consulting — script `supabase/34-noisettes.sql`. Administration : accueil › « 🌰 Noisette de Platine », et Paramètres › 🌰 Noisettes.
 
+- V.1.10.80 : « ✉️ Contacter le support » dans les Paramètres de chaque archer (problème, question, idée ou autre) : l'appli prépare l'e-mail vers dumoulin-consulting@caramail.fr avec le nom, le club et les infos utiles (version, appareil), et ouvre la messagerie de l'archer. Pas de script Supabase.
+
 L'import des classements PDF lit directement les classements en tableau ; sinon l'appli prépare un texte à coller dans une conversation Claude, puis on recolle la réponse.
 
 ## Reprise des données

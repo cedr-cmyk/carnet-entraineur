@@ -951,7 +951,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.79", date: "2026-12-07", site: "1.10.79", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.80", date: "2026-12-09", site: "1.10.80", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -2469,6 +2469,27 @@ window.CarnetArcherUI = (API, opts = {}) => {
       try { await API.rgpdSuppression(who(), msg); St.rgpd = { ...(St.rgpd || {}), demande: { createdAt: Date.now(), message: msg } }; el.innerHTML = ""; toast("Ta demande est envoyée à ton entraîneur"); render(); }
       catch (err) { toast(err.message === "apercu" ? "Aperçu : c'est l'archer qui fait sa demande" : "Envoi impossible : " + err.message); } });
   }
+  // V.1.10.80 : contacter le support depuis les Paramètres — l'appli prépare l'e-mail (sujet, message, infos utiles) et ouvre la messagerie de l'archer
+  const SUPPORT_MAIL = "dumoulin-consulting@caramail.fr";
+  function contactSupport() {
+    const el = $("#sheet"), a = St.data.archer || {}, sujets = [["probleme", "🐞 Signaler un problème"], ["question", "❓ Poser une question"], ["idee", "💡 Proposer une idée"], ["autre", "✉️ Autre"]];
+    el.innerHTML = `<div class="sheet-bg" data-close><form class="sheet" id="sup-f" role="dialog" aria-label="Contacter le support"><h3>Contacter le support</h3>
+      <label class="f">C'est pour<select name="sujet">${sujets.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
+      <label class="f">Ton message<textarea name="msg" rows="5" maxlength="3000" required placeholder="Explique ce qui se passe : sur quel écran, ce que tu as fait, ce qui s'affiche…"></textarea></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="infos" checked> Joindre les infos utiles (version de l'appli, appareil, onglet ouvert)</label>
+      <span class="tirline" style="margin:0">Ta messagerie s'ouvre avec le message prêt : il ne reste qu'à l'envoyer. Si rien ne s'ouvre, écris à <a href="mailto:${SUPPORT_MAIL}">${SUPPORT_MAIL}</a>.</span>
+      <div class="acts"><button type="button" class="btn" data-close>Annuler</button><button class="btn primary">Préparer l'e-mail</button></div></form></div>`;
+    el.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", (ev) => { if (ev.target === b) el.innerHTML = ""; }));
+    $("#sup-f").addEventListener("submit", (ev) => {
+      ev.preventDefault(); const f = ev.target, msg = f.msg.value.trim(); if (!msg) return;
+      const lib = (sujets.find(([v]) => v === f.sujet.value) || sujets[3])[1].replace(/^\S+\s/, ""), qui = name(a), clubs = (St.data.clubs || []).map((c) => c.nom).filter(Boolean).join(", ");
+      let corps = `${msg}\n\n— ${qui}${clubs ? " (" + clubs + ")" : ""}`;
+      if (f.infos.checked) { const V = window.CARNET_VERSION; corps += `\n\n----- Infos pour le support -----\nAppli : ${V ? "V." + V.v + (V.test ? " (test)" : "") : "?"}\nOnglet : ${St.tab || "parametres"}\nAppareil : ${navigator.userAgent}\nÉcran : ${screen.width}×${screen.height}\nConnexion : ${navigator.onLine ? "en ligne" : "hors ligne"}\nDate : ${new Date().toLocaleString("fr-FR")}`; }
+      const url = `mailto:${SUPPORT_MAIL}?subject=${encodeURIComponent(`[Carnet d'entraînement] ${lib} – ${qui}`)}&body=${encodeURIComponent(corps)}`;
+      if (PREVIEW) { toast("Aperçu : c'est l'archer qui envoie son message"); return; }
+      window.location.href = url; el.innerHTML = ""; toast("Ta messagerie s'ouvre : vérifie puis envoie le message");
+    });
+  }
   function tirDirect() { if (!M().has("impacts")) return tirSimple(); return tirCible(); }
   // Tir compté sans cible : distance, blason, flèches et score, puis la moyenne et la comparaison avec le tir précédent
   function tirSimple() {
@@ -2716,6 +2737,8 @@ window.CarnetArcherUI = (API, opts = {}) => {
         <div class="grid2"><label class="f">Distance par défaut (m)<input type="number" inputmode="numeric" min="0" data-pref="tcDistance" value="${esc(P.tcDistance || "")}" placeholder="la dernière utilisée"></label>
           <label class="f">Blason par défaut<select data-pref="tcBlason"><option value="">Le dernier utilisé</option>${window.CarnetBlasonOpts ? window.CarnetBlasonOpts(P.tcBlason || "") : ""}</select></label></div>
         <span class="tirline">Utilisés quand tu lances « 🎯 Nouveau tir compté ».</span></section>`}
+      <section class="card"><h3 class="hub-h">✉️ Contacter le support</h3>
+        <div class="bar" style="align-items:center;flex-wrap:wrap;gap:8px"><span class="tirline" style="flex:1;min-width:160px;margin:0">Un problème avec l'appli, une question ou une idée ? Écris-nous : ton message part par e-mail.</span><button class="btn" data-act="support">Écrire au support</button></div></section>
       ${PREVIEW ? "" : `<section class="card"><h3 class="hub-h">Mon compte</h3>
         <div class="bar"><button class="btn" data-act="add-code">Ajouter un autre archer (frère, sœur…)</button>${API.versCoach && !PREVIEW && !TESTW ? `<button class="btn" id="ar-coach">↩ Mode entraîneur</button>` : ""}${TESTW ? "" : `<button class="btn danger" id="ar-out">Se déconnecter</button>`}</div></section>`}
       <span class="tirline">Ces préférences sont gardées sur cet appareil.</span>
@@ -2879,6 +2902,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     if (t.dataset.act === "fl-new") { tirFlechettes(); avecPoints({ disc: "flechettes" }); return; }
     if (t.dataset.act === "rgpd-accord") { rgpdAccord(); return; }
     if (t.dataset.act === "rgpd-sup") { rgpdSuppression(); return; }
+    if (t.dataset.act === "support") { contactSupport(); return; }
     if (t.dataset.act === "tels-save") {
       const t1 = ($("#ar-tel")?.value || "").trim(), t2 = ($("#ar-tel2")?.value || "").trim(), ok = (x) => /^[0-9 +.()-]{0,25}$/.test(x);
       if (!ok(t1) || !ok(t2)) { toast("Écris seulement des chiffres (ex. 06 12 34 56 78)"); return; }
