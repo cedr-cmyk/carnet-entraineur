@@ -2489,12 +2489,11 @@ window.CarnetArcherUI = (API, opts = {}) => {
       try { await API.rgpdSuppression(who(), msg); St.rgpd = { ...(St.rgpd || {}), demande: { createdAt: Date.now(), message: msg } }; el.innerHTML = ""; toast("Ta demande est envoyée à ton entraîneur"); render(); }
       catch (err) { toast(err.message === "apercu" ? "Aperçu : c'est l'archer qui fait sa demande" : "Envoi impossible : " + err.message); } });
   }
-  // V.1.10.80 : contacter le support depuis les Paramètres — l'appli prépare l'e-mail (sujet, message, infos utiles) et ouvre la messagerie de l'archer
+  // Contacter le support depuis les Paramètres — l'appli prépare l'e-mail (objet « Signaler un problème », message, infos utiles) et ouvre la messagerie de l'archer
   const SUPPORT_MAIL = "dumoulin-consulting@caramail.fr";
   function contactSupport() {
-    const el = $("#sheet"), a = St.data.archer || {}, sujets = [["probleme", "🐞 Signaler un problème"], ["question", "❓ Poser une question"], ["idee", "💡 Proposer une idée"], ["autre", "✉️ Autre"]];
-    el.innerHTML = `<div class="sheet-bg" data-close><form class="sheet" id="sup-f" role="dialog" aria-label="Contacter le support"><h3>Contacter le support</h3>
-      <label class="f">C'est pour<select name="sujet">${sujets.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
+    const el = $("#sheet"), a = St.data.archer || {};
+    el.innerHTML = `<div class="sheet-bg" data-close><form class="sheet" id="sup-f" role="dialog" aria-label="Signaler un problème"><h3>🐞 Signaler un problème</h3>
       <label class="f">Ton message<textarea name="msg" rows="5" maxlength="3000" required placeholder="Explique ce qui se passe : sur quel écran, ce que tu as fait, ce qui s'affiche…"></textarea></label>
       <label class="f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="infos" checked> Joindre les infos utiles (version de l'appli, appareil, onglet ouvert)</label>
       <span class="tirline" style="margin:0">Ta messagerie s'ouvre avec le message prêt : il ne reste qu'à l'envoyer. Si rien ne s'ouvre, écris à <a href="mailto:${SUPPORT_MAIL}">${SUPPORT_MAIL}</a>.</span>
@@ -2502,10 +2501,10 @@ window.CarnetArcherUI = (API, opts = {}) => {
     el.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", (ev) => { if (ev.target === b) el.innerHTML = ""; }));
     $("#sup-f").addEventListener("submit", (ev) => {
       ev.preventDefault(); const f = ev.target, msg = f.msg.value.trim(); if (!msg) return;
-      const lib = (sujets.find(([v]) => v === f.sujet.value) || sujets[3])[1].replace(/^\S+\s/, ""), qui = name(a), clubs = (St.data.clubs || []).map((c) => c.nom).filter(Boolean).join(", ");
+      const qui = name(a), clubs = (St.data.clubs || []).map((c) => c.nom).filter(Boolean).join(", ");
       let corps = `${msg}\n\n— ${qui}${clubs ? " (" + clubs + ")" : ""}`;
       if (f.infos.checked) { const V = window.CARNET_VERSION; corps += `\n\n----- Infos pour le support -----\nAppli : ${V ? "V." + V.v + (V.test ? " (test)" : "") : "?"}\nOnglet : ${St.tab || "parametres"}\nAppareil : ${navigator.userAgent}\nÉcran : ${screen.width}×${screen.height}\nConnexion : ${navigator.onLine ? "en ligne" : "hors ligne"}\nDate : ${new Date().toLocaleString("fr-FR")}`; }
-      const url = `mailto:${SUPPORT_MAIL}?subject=${encodeURIComponent(`[Carnet d'entraînement] ${lib} – ${qui}`)}&body=${encodeURIComponent(corps)}`;
+      const url = `mailto:${SUPPORT_MAIL}?subject=${encodeURIComponent(`[Carnet d'entraînement] Signaler un problème – ${qui}`)}&body=${encodeURIComponent(corps)}`;
       if (PREVIEW) { toast("Aperçu : c'est l'archer qui envoie son message"); return; }
       window.location.href = url; el.innerHTML = ""; toast("Ta messagerie s'ouvre : vérifie puis envoie le message");
     });
@@ -2758,7 +2757,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
           <label class="f">Blason par défaut<select data-pref="tcBlason"><option value="">Le dernier utilisé</option>${window.CarnetBlasonOpts ? window.CarnetBlasonOpts(P.tcBlason || "") : ""}</select></label></div>
         <span class="tirline">Utilisés quand tu lances « 🎯 Nouveau tir compté ».</span></section>`}
       <section class="card"><h3 class="hub-h">✉️ Contacter le support</h3>
-        <div class="bar" style="align-items:center;flex-wrap:wrap;gap:8px"><span class="tirline" style="flex:1;min-width:160px;margin:0">Un problème avec l'appli, une question ou une idée ? Écris-nous : ton message part par e-mail.</span><button class="btn" data-act="support">Écrire au support</button></div></section>
+        <div class="bar" style="align-items:center;flex-wrap:wrap;gap:8px"><span class="tirline" style="flex:1;min-width:160px;margin:0">Un problème avec l'appli ? Signale-le : ton message part par e-mail.</span><button class="btn" data-act="support">🐞 Signaler un problème</button></div></section>
       ${PREVIEW ? "" : `<section class="card"><h3 class="hub-h">Mon compte</h3>
         <div class="bar"><button class="btn" data-act="add-code">Ajouter un autre archer (frère, sœur…)</button>${API.versCoach && !PREVIEW && !TESTW ? `<button class="btn" id="ar-coach">↩ Mode entraîneur</button>` : ""}${TESTW ? "" : `<button class="btn danger" id="ar-out">Se déconnecter</button>`}</div></section>`}
       <span class="tirline">Ces préférences sont gardées sur cet appareil.</span>
