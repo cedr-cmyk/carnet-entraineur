@@ -1716,16 +1716,16 @@ window.CarnetArcherUI = (API, opts = {}) => {
     // V.1.10.96 (script 42) : calendrier de sa fédération, concours où il n'est pas encore inscrit
     const cal = (St.data.calendrier || []).filter((c) => (c.dateFin || c.date) >= t && !list.some((x) => x.id === c.id));
     const calH = cal.length ? `<h2 class="sec">Calendrier ${esc([...new Set(cal.map((c) => c.federation).filter(Boolean))].join(" / "))}</h2>
-      <p class="tirline" style="margin:-4px 0 8px">Tu n'es pas encore inscrit à ces concours. Pour t'inscrire, demande à ton entraîneur.</p>
+      <p class="tirline" style="margin:-4px 0 8px">Ton entraîneur ne t'a pas encore inscrit à ces concours. Si tu t'es inscrit toi-même, dis-le-lui avec « Ma réponse ».</p>
       <div class="list">${cal.map((c) => `<div class="row"><span class="date"><span class="d">${dObj(c.date).getDate()}${c.dateFin && c.dateFin !== c.date ? `<small>-${dObj(c.dateFin).getDate()}</small>` : ""}</span><span class="mo">${dObj(c.date).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
       <span class="main"><span class="t">${esc(c.nom || c.lieu || "Concours")}</span><span class="m">${[(c.types || []).map((x) => TYPES[x] || x).join(", "), c.federation, c.nom && c.lieu ? c.lieu : ""].filter(Boolean).map(esc).join(" · ")}</span></span>
-      <span class="count"><small>pas inscrit</small></span></div>`).join("")}</div>` : "";
+      <span class="count">${(() => { const d = decOf(c.id); return d?.statut === "inscrit" ? "<small>inscrit</small>" : d?.statut === "desinscrit" ? "<small>désinscrit</small>" : "<small>pas inscrit</small>"; })()}</span></div>${decLigne(c, false)}`).join("")}</div>` : "";
     if (!list.length) return `<p class="notice">Tu n'es inscrit à aucun concours pour l'instant.</p>` + calH;
     const up = list.filter((c) => (c.dateFin || c.date) >= t).reverse(), past = list.filter((c) => (c.dateFin || c.date) < t);
     const row = (c) => { const r = c.resultat || {}; return `<div class="row"><span class="date"><span class="d">${dObj(c.date).getDate()}</span><span class="mo">${dObj(c.date).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
       <span class="main"><span class="t">${esc(c.nom || c.lieu || "Concours")}</span><span class="m">${[(c.types || []).map((x) => TYPES[x] || x).join(", "), c.federation, r.distance ? r.distance + " m" : "", r.blason, r.place ? "place " + r.place : "", num(r.n6) != null ? r.n6 + " × 6" : "", num(r.n5) != null ? r.n5 + " × 5" : "", r.piquet ? "piquet " + r.piquet : ""].filter(Boolean).map(esc).join(" · ")}</span></span>
       <span class="count">${num(r.score) != null ? `${esc(r.score)}<small> pts</small>` : "<small>à venir</small>"}</span></div>
-      ${scLigne(c, r)}
+      ${scLigne(c, r)}${decLigne(c, true)}
       ${(c.classements || []).length ? `<div class="bar" style="margin:-4px 0 4px 66px;gap:6px">${c.classements.map((k) => `<a class="btn" href="${BLOB}${esc(k.assetId)}" target="_blank" rel="noopener">Classement PDF${c.classements.length > 1 ? " · " + esc(k.nom || "") : ""}</a>`).join("")}</div>` : ""}`; };
     let h = "";
     // courbe des scores, comme sur la fiche archer de l'entraîneur (une courbe par distance · blason, couleur par saison)
@@ -1745,6 +1745,37 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const seasons = [...new Set(past.map((c) => saisonOf(c.date)))];
     seasons.forEach((z) => { h += `<div class="sz-head"><b>Saison ${z - 1}-${z}</b><span>${past.filter((c) => saisonOf(c.date) === z && num(c.resultat?.score) != null).length} concours</span></div><div class="list">${past.filter((c) => saisonOf(c.date) === z).map(row).join("")}</div>`; });
     return h;
+  }
+  // V.1.10.97 (script 43) : l'archer dit s'il est inscrit ou désinscrit, avec un commentaire lu par l'entraîneur
+  function decOf(cid) { return (St.data?.declarations || []).find((x) => x.concoursId === cid); }
+  function decLigne(c, inscrit) {
+    if (!API.declarer || PREVIEW || TESTW || !St.data?.declarations || (c.dateFin || c.date) < today()) return "";
+    const d = decOf(c.id), st = d?.statut || "";
+    const txt = st === "inscrit" ? (inscrit ? "✅ Tu as confirmé ton inscription" : "✅ Tu as dit à ton entraîneur que tu es inscrit")
+      : st === "desinscrit" ? "❌ Tu as dit à ton entraîneur que tu t'es désinscrit" : inscrit ? "Ton entraîneur t'a inscrit" : "";
+    return `<div class="bar" style="margin:-4px 0 6px 66px;gap:6px;flex-wrap:wrap">${txt ? `<span class="tirline" style="margin:0">${txt}</span>` : ""}
+      ${d?.commentaire ? `<span class="tirline" style="margin:0;flex-basis:100%">💬 ${esc(d.commentaire)}</span>` : ""}
+      <button class="btn${d ? " ghost" : ""}" data-act="dec-ouvrir" data-id="${esc(c.id)}">${d ? "Modifier ma réponse" : "Ma réponse"}</button></div>`;
+  }
+  function decSaisir(cid) {
+    const c = [...(St.data?.concours || []), ...(St.data?.calendrier || [])].find((x) => x.id === cid); if (!c) return;
+    const inscrit = (St.data?.concours || []).some((x) => x.id === cid), d = decOf(cid) || {}, el = $("#sheet");
+    const opt = (v, l) => `<label><input type="radio" name="statut" value="${v}" ${(d.statut || "") === v ? "checked" : ""}> ${l}</label>`;
+    el.innerHTML = `<div class="sheet-bg"><form class="sheet" id="dec-f" role="dialog" aria-label="Ma réponse"><h3>${esc(c.nom || c.lieu || "Concours")} · ${esc(fmtLong(c.date))}</h3>
+      <span class="tirline">${inscrit ? "Ton entraîneur t'a inscrit à ce concours." : "Ton entraîneur ne t'a pas encore inscrit à ce concours."} Ta réponse et ton commentaire lui sont envoyés.</span>
+      <div class="f">Ma réponse<div class="radio">${opt("inscrit", inscrit ? "Je confirme, j'y vais" : "Je suis inscrit")}${opt("desinscrit", "Je me suis désinscrit")}${opt("", "Pas de réponse")}</div></div>
+      <label class="f">Commentaire pour ton entraîneur (facultatif)<textarea name="commentaire" maxlength="500" rows="3" placeholder="ex. inscrit en arc nu, je fais le départ du matin">${esc(d.commentaire || "")}</textarea></label>
+      <div class="acts"><button type="button" class="btn" id="dec-x">Annuler</button><button class="btn primary">Envoyer</button></div></form></div>`;
+    const f = $("#dec-f");
+    $("#dec-x").addEventListener("click", () => { el.innerHTML = ""; });
+    f.addEventListener("submit", async (ev) => { ev.preventDefault();
+      const statut = (f.querySelector("[name=statut]:checked") || {}).value || "", com = f.commentaire.value.trim(), b = f.querySelector(".primary"); b.disabled = true;
+      try { await API.declarer(who(), cid, statut, com);
+        St.data.declarations = (St.data.declarations || []).filter((x) => x.concoursId !== cid);
+        if (statut || com) St.data.declarations.push({ concoursId: cid, statut, commentaire: com, at: Date.now() });
+        el.innerHTML = ""; toast(statut || com ? "Réponse envoyée à ton entraîneur" : "Réponse retirée"); render(); }
+      catch (e) { b.disabled = false; const m = String(e?.message || ""); toast(/passe/.test(m) ? "Ce concours est terminé" : /fetch|network|Failed/i.test(m) ? "Pas de connexion : réessaie plus tard" : "Impossible d'envoyer : " + m); }
+    });
   }
   // V.1.10.80 : l'archer entre son score de concours, l'entraîneur le valide (script 35)
   function scLigne(c, r) {
@@ -1958,6 +1989,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     ev.stopPropagation();
     if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzAct(t); return; }
     if (t.dataset.act === "sc-saisir") { const c = (St.data?.concours || []).find((x) => x.id === t.dataset.id); if (c) scSaisir(c); return; }
+    if (t.dataset.act === "dec-ouvrir") { decSaisir(t.dataset.id); return; }
     if (t.dataset.act === "close-preview") { root.remove(); return; }
     if (t.id === "ar-out") return API.deconnexion();
     if (t.id === "ar-coach") return API.versCoach();

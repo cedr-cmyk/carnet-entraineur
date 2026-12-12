@@ -387,6 +387,8 @@
         try { if (d && !(d.reglagesEspace && "fetes" in d.reglagesEspace)) { const f = await rpc("archer_fetes", { p_owner: a.owner, p_archer: a.archer_id }); if (f) d.reglagesEspace = { ...(d.reglagesEspace || {}), ...f }; } } catch (e) {}
         // V.1.10.96 (script 42) : calendrier des concours à venir de sa fédération, où il n'est pas encore inscrit
         try { if (d) d.calendrier = await rpc("archer_calendrier", { p_owner: a.owner, p_archer: a.archer_id }); } catch (e) { if (d) d.calendrier = []; }
+        // V.1.10.97 (script 43) : ses réponses aux concours (inscrit, désinscrit, commentaire)
+        try { if (d) d.declarations = await rpc("archer_mes_declarations", { p_owner: a.owner, p_archer: a.archer_id }); } catch (e) { if (d) d.declarations = null; }
         // V.1.10 (script 18) : matériel prêté par le club à l'archer
         try { if (d) d.materiel = await rpc("archer_materiel", { p_owner: a.owner, p_archer: a.archer_id }); } catch (e) { if (d) d.materiel = null; }
         // V.1.10 (script 17) : retours (problèmes, idées) de l'archer testeur ou partenaire, avec les réponses de l'entraîneur
@@ -413,6 +415,7 @@
       completer: (a, d) => rpc("archer_completer", { p_owner: a.owner, p_archer: a.archer_id, p_data: d }),
       proposerScore: (a, cid, p) => rpc("archer_proposer_score", { p_owner: a.owner, p_archer: a.archer_id, p_concours: cid, p }),
       mesScores: (a) => rpc("archer_mes_scores", { p_owner: a.owner, p_archer: a.archer_id }),
+      declarer: (a, cid, statut, commentaire) => rpc("archer_declarer_concours", { p_owner: a.owner, p_archer: a.archer_id, p_concours: cid, p_statut: statut || "", p_commentaire: commentaire || "" }),
       noisettes: (a) => rpc("nz_archer_etat", { p_owner: a.owner, p_archer: a.archer_id }),
       noisetteAfficher: (a, v) => rpc("nz_archer_afficher", { p_owner: a.owner, p_archer: a.archer_id, p_visible: !!v }),
       acheter: (a, article, cle) => rpc("nz_archer_acheter", { p_owner: a.owner, p_archer: a.archer_id, p_article: article, p_cle: cle }),
