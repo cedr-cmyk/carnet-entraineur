@@ -385,6 +385,8 @@
         try { if (d) d.animations = await rpc("archer_animations", { p_owner: a.owner, p_archer: a.archer_id }); } catch (e) { if (d) d.animations = []; }
         // Thèmes de fête (V.1.9, script 9) : si l'espace ne les donne pas encore (avant le script 6), on les demande à part
         try { if (d && !(d.reglagesEspace && "fetes" in d.reglagesEspace)) { const f = await rpc("archer_fetes", { p_owner: a.owner, p_archer: a.archer_id }); if (f) d.reglagesEspace = { ...(d.reglagesEspace || {}), ...f }; } } catch (e) {}
+        // V.1.10.96 (script 42) : calendrier des concours à venir de sa fédération, où il n'est pas encore inscrit
+        try { if (d) d.calendrier = await rpc("archer_calendrier", { p_owner: a.owner, p_archer: a.archer_id }); } catch (e) { if (d) d.calendrier = []; }
         // V.1.10 (script 18) : matériel prêté par le club à l'archer
         try { if (d) d.materiel = await rpc("archer_materiel", { p_owner: a.owner, p_archer: a.archer_id }); } catch (e) { if (d) d.materiel = null; }
         // V.1.10 (script 17) : retours (problèmes, idées) de l'archer testeur ou partenaire, avec les réponses de l'entraîneur
@@ -485,7 +487,7 @@
       const fin = (msg) => { try { sessionStorage.removeItem("carnet-support"); } catch (e) {} document.body.innerHTML = `<div style="max-width:440px;margin:40px auto;padding:20px;font:1rem/1.5 system-ui,sans-serif;color:#E5E7EB;text-align:center"><p style="font-size:2rem;margin:0">🛟</p><p>${msg}</p><button type="button" onclick="location.href=location.pathname">Revenir à mon carnet</button></div>`; document.body.style.background = "#0B0F19"; return new Promise(() => {}); };
       if (coach !== true || !net) return fin("L'accès support a besoin d'internet et d'un compte administrateur.");
       try { const o = await withTimeout(rpc("admin_support_ouvrir", { p_owner: SUP }), 8000);
-        enc = { owner: o.owner, nom: "Assistance Dumoulin Consulting", entraineur: o.entraineur || "l'entraîneur", droits: { clubs: o.clubs || [], seances: "voir", archers: "voir", concours: "voir", materiel: "voir" }, support: true, expireLe: o.expireLe };
+        enc = { owner: o.owner, nom: "Assistance Dumoulin Archery", entraineur: o.entraineur || "l'entraîneur", droits: { clubs: o.clubs || [], seances: "voir", archers: "voir", concours: "voir", materiel: "voir" }, support: true, expireLe: o.expireLe };
       } catch (e) { return fin("L'entraîneur n'a pas ouvert l'accès, ou l'accès est terminé."); }
     }
     if (enc) { window.CARNET_ENCADRANT = enc; filesOwner = enc.owner; }

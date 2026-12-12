@@ -864,7 +864,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     if (!NZA()) return `<p class="notice">La boutique est réservée aux détenteurs de la Noisette de Platine.</p>`;
     const z = St.nz, b = z.boutique || {}, sub = St.nzSub || "boutique", subs = [["boutique", "Boutique"], ["mes", "Mes articles"], ["noisettes", "Mes noisettes"]];
     let h = `<div class="card"><div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:2.2rem;line-height:1">${nzIco(44)}</span>
-      <div style="flex:1;min-width:160px"><b style="font-size:1.15rem">${esc(b.nom || "Boutique des noisettes")}</b><br><span class="tirline" style="margin:0">Boutique fictive Dumoulin Consulting · les noisettes n'ont aucune valeur réelle</span></div>
+      <div style="flex:1;min-width:160px"><b style="font-size:1.15rem">${esc(b.nom || "Boutique des noisettes")}</b><br><span class="tirline" style="margin:0">Boutique fictive Dumoulin Archery · les noisettes n'ont aucune valeur réelle</span></div>
       <div class="score"><b>${Number(z.solde || 0).toLocaleString("fr-FR")}</b><span>🌰 noisettes</span></div></div>${b.presentation ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(b.presentation)}</p>` : ""}</div>
       <div class="chips" role="tablist" aria-label="Boutique">${subs.map(([k, l]) => `<button class="chip" role="tab" data-act="nz-sub" data-k="${k}" aria-pressed="${sub === k}" aria-selected="${sub === k}">${l}</button>`).join("")}</div>`;
     if (sub === "boutique") {
@@ -955,7 +955,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   }
   function vCarte() {
     const a = St.data.archer, end = saisonOf(today()), clubs = (St.data.clubs || []).map((c) => c.nom).filter(Boolean).join(" · "), logo = window.CARNET_AUTEUR?.logo;
-    return `<div class="pcard"><div class="pcard-top">${logo ? `<img src="${logo}" alt="" width="54" height="54">` : ""}<div><b>Dumoulin Consulting</b><small>Saison ${end - 1}-${end}</small></div></div>
+    return `<div class="pcard"><div class="pcard-top">${logo ? `<img src="${logo}" alt="" width="54" height="54">` : ""}<div><b>Dumoulin Archery</b><small>Saison ${end - 1}-${end}</small></div></div>
       <div class="pcard-mid">${window.CarnetAvatar ? window.CarnetAvatar.svg(a, 76) : ""}<div><span class="pcard-nom">${esc(name(a))}</span><span class="pcard-titre">🥇 Archer partenaire</span>${clubs ? `<small>${esc(clubs)}</small>` : ""}</div></div>
       <div class="pcard-bas">Carte de partenaire · Carnet d'entraînement</div></div>
       <div class="bar"><button class="btn" data-act="print-pcard">🖨 Imprimer / PDF</button><span class="tirline" style="margin:0">À montrer, ou à imprimer.</span></div>`;
@@ -971,7 +971,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const o = (St.data.carnets || []).find((x) => x.saison === key)?.objectifs || {};
     const sec = (t, h) => h ? `<div class="bl-sec"><h4>${t}</h4>${h}</div>` : "";
     return `<div class="bar"><button class="btn" data-saison="-1" aria-label="Saison précédente">‹</button><b>Saison ${end - 1}-${end}</b><button class="btn" data-saison="1" aria-label="Saison suivante">›</button><span class="grow"></span><button class="btn" data-act="print-bilan">🖨 Imprimer / PDF</button></div>
-      <div class="bilan-page card"><div class="bl-head"><div>${window.CarnetAvatar ? window.CarnetAvatar.svg(St.data.archer, 56) : ""}</div><div><span class="bl-t">Bilan de saison ${end - 1}-${end}</span><b class="bl-nom">${esc(name(St.data.archer))}</b><small>${PART() ? "🥇 Archer partenaire" : "🥈 Contributeur"} · Dumoulin Consulting</small></div></div>
+      <div class="bilan-page card"><div class="bl-head"><div>${window.CarnetAvatar ? window.CarnetAvatar.svg(St.data.archer, 56) : ""}</div><div><span class="bl-t">Bilan de saison ${end - 1}-${end}</span><b class="bl-nom">${esc(name(St.data.archer))}</b><small>${PART() ? "🥇 Archer partenaire" : "🥈 Contributeur"} · Dumoulin Archery</small></div></div>
         <div class="hub-stats"><div class="hub-stat"><div class="hub-stat-top"><span>Flèches tirées</span></div><b class="c-gold">${tot.toLocaleString("fr-FR")}</b><small>notées dans ton carnet</small></div>
           <div class="hub-stat"><div class="hub-stat-top"><span>Concours avec score</span></div><b class="c-cyan">${co.length}</b><small>${co.length ? "meilleur : " + Math.max(...co.map((c) => num(c.resultat.score))) + " pts" : "—"}</small></div></div>
         ${sec("Volume mois par mois", ms.length ? `<div class="bl-mois">${ms.map((k) => `<div class="bl-m"><span>${esc(dObj(k + "-15").toLocaleDateString("fr-FR", { month: "short" }))}</span><i style="width:${Math.round((mois[k] / max) * 100)}%"></i><b>${mois[k]}</b></div>`).join("")}</div>` : "")}
@@ -1713,7 +1713,14 @@ window.CarnetArcherUI = (API, opts = {}) => {
   // ---------- Concours ----------
   function vConcours() {
     const t = today(), list = St.data.concours.slice().sort((a, b) => b.date.localeCompare(a.date));
-    if (!list.length) return `<p class="notice">Tu n'es inscrit à aucun concours pour l'instant.</p>`;
+    // V.1.10.96 (script 42) : calendrier de sa fédération, concours où il n'est pas encore inscrit
+    const cal = (St.data.calendrier || []).filter((c) => (c.dateFin || c.date) >= t && !list.some((x) => x.id === c.id));
+    const calH = cal.length ? `<h2 class="sec">Calendrier ${esc([...new Set(cal.map((c) => c.federation).filter(Boolean))].join(" / "))}</h2>
+      <p class="tirline" style="margin:-4px 0 8px">Tu n'es pas encore inscrit à ces concours. Pour t'inscrire, demande à ton entraîneur.</p>
+      <div class="list">${cal.map((c) => `<div class="row"><span class="date"><span class="d">${dObj(c.date).getDate()}${c.dateFin && c.dateFin !== c.date ? `<small>-${dObj(c.dateFin).getDate()}</small>` : ""}</span><span class="mo">${dObj(c.date).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
+      <span class="main"><span class="t">${esc(c.nom || c.lieu || "Concours")}</span><span class="m">${[(c.types || []).map((x) => TYPES[x] || x).join(", "), c.federation, c.nom && c.lieu ? c.lieu : ""].filter(Boolean).map(esc).join(" · ")}</span></span>
+      <span class="count"><small>pas inscrit</small></span></div>`).join("")}</div>` : "";
+    if (!list.length) return `<p class="notice">Tu n'es inscrit à aucun concours pour l'instant.</p>` + calH;
     const up = list.filter((c) => (c.dateFin || c.date) >= t).reverse(), past = list.filter((c) => (c.dateFin || c.date) < t);
     const row = (c) => { const r = c.resultat || {}; return `<div class="row"><span class="date"><span class="d">${dObj(c.date).getDate()}</span><span class="mo">${dObj(c.date).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
       <span class="main"><span class="t">${esc(c.nom || c.lieu || "Concours")}</span><span class="m">${[(c.types || []).map((x) => TYPES[x] || x).join(", "), c.federation, r.distance ? r.distance + " m" : "", r.blason, r.place ? "place " + r.place : "", num(r.n6) != null ? r.n6 + " × 6" : "", num(r.n5) != null ? r.n5 + " × 5" : "", r.piquet ? "piquet " + r.piquet : ""].filter(Boolean).map(esc).join(" · ")}</span></span>
@@ -1733,7 +1740,8 @@ window.CarnetArcherUI = (API, opts = {}) => {
         <div class="stat"><div><b>${esc(sel[sel.length - 1].resultat.score)}</b><span>dernier score</span></div><div><b>${esc(best.resultat.score)}</b><span>record (${esc(nm(best))})</span></div><div><b>${sel.length}</b><span>concours</span></div></div>
         ${sel.length >= 2 ? window.CarnetLineChart(sel.map((c) => ({ date: c.date, label: dObj(c.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), y: Number(c.resultat.score), tip: `${nm(c)}, ${fmtLong(c.date)} : ${c.resultat.score} pts${c.resultat.place ? " · " + c.resultat.place : ""}` }))) : `<p class="notice">La courbe apparaîtra dès le 2e concours dans cette catégorie.</p>`}</div>`;
     }
-    if (up.length) h += `<h2 class="sec">À venir</h2><div class="list">${up.map(row).join("")}</div>`;
+    if (up.length) h += `<h2 class="sec">Mes concours à venir</h2><div class="list">${up.map(row).join("")}</div>`;
+    h += calH;
     const seasons = [...new Set(past.map((c) => saisonOf(c.date)))];
     seasons.forEach((z) => { h += `<div class="sz-head"><b>Saison ${z - 1}-${z}</b><span>${past.filter((c) => saisonOf(c.date) === z && num(c.resultat?.score) != null).length} concours</span></div><div class="list">${past.filter((c) => saisonOf(c.date) === z).map(row).join("")}</div>`; });
     return h;

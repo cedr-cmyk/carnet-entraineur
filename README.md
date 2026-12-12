@@ -20,7 +20,7 @@ L'appli fonctionne aussi sans réseau : les modifications sont envoyées dès qu
 - `inscription.html` : formulaire d'inscription d'un nouvel archer (lien et QR code par club, sans compte), validé ensuite par l'entraîneur.
 - RGPD : accord de l'archer à sa première connexion, « Mes données » dans son espace, conservation 2 saisons après le départ ; contact dumoulin-consulting@caramail.fr.
 - `supabase/lot-28-a-32.sql` : les scripts 28 à 32 regroupés.
-- V.1.10.79 : Noisette de Platine (distinction à part), monnaie fictive « Noisettes » et boutique fictive Dumoulin Consulting — script `supabase/34-noisettes.sql`. Administration : accueil › « 🌰 Noisette de Platine », et Paramètres › 🌰 Noisettes.
+- V.1.10.79 : Noisette de Platine (distinction à part), monnaie fictive « Noisettes » et boutique fictive Dumoulin Archery — script `supabase/34-noisettes.sql`. Administration : accueil › « 🌰 Noisette de Platine », et Paramètres › 🌰 Noisettes.
 
 - V.1.10.80 : « ✉️ Contacter le support » dans les Paramètres de chaque archer (objet unique : Signaler un problème) : l'appli prépare l'e-mail vers dumoulin-consulting@caramail.fr avec le nom, le club et les infos utiles (version, appareil), et ouvre la messagerie de l'archer. Pas de script Supabase.
 
@@ -39,4 +39,4 @@ Toute modification se fait dans `source/carnet.html` (source unique), puis `pyth
 Les règles de la base sont dans `supabase/` : un nouveau script n'est à exécuter dans Supabase › SQL Editor que s'il est ajouté.
 
 ## Droits
-© 2026 Dumoulin Consulting – Tous droits réservés. Le code est consultable mais sa réutilisation est interdite sans accord écrit (voir le fichier `LICENSE`).
+© 2026 Dumoulin Archery – Tous droits réservés. Le code est consultable mais sa réutilisation est interdite sans accord écrit (voir le fichier `LICENSE`).
