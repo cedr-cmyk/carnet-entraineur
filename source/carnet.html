@@ -75,7 +75,7 @@ main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: m
 .chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: .9rem; display: inline-flex; align-items: center; gap: 6px; }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
-/* V.1.10.78 : logo du club à la place de la pastille de couleur (liseré de la couleur du club autour) */
+/* V.1.10.78.10 : logo du club à la place de la pastille de couleur (liseré de la couleur du club autour) */
 .club-logo { width: 22px; height: 22px; flex: none; display: inline-block; vertical-align: middle; object-fit: contain; border-radius: 6px; background: #fff; padding: 1px; box-shadow: 0 0 0 2px var(--club, rgba(0,0,0,.15)); }
 .club-logo.gd { width: 40px; height: 40px; border-radius: 9px; padding: 2px; }
 .logo-prev { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -679,6 +679,7 @@ svg.chart .szl { stroke: var(--line-2, var(--line)); stroke-dasharray: 3 3; }
 .rt-rep { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; margin-top: 6px; }
 .ar-nom { display: grid; gap: 5px; min-width: 0; } .ar-nom h1 { margin: 0; } .ar-nom .badges { display: flex; gap: 5px; } .ar-nom .badge { font-size: .68rem; padding: 2px 9px; box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
 .badge.b-testeur { background: linear-gradient(135deg, #e0a872, #a0622d); color: #2b1606; } .badge.b-contributeur { background: linear-gradient(135deg, #f1f3f6, #a9b1bd); color: #1f2630; } .badge.b-partenaire { background: linear-gradient(135deg, #f6d365, #d4a017); color: #3a2a00; }
+.tag.rec { background: color-mix(in srgb, var(--gold, #f2c443) 30%, transparent); border-color: var(--gold, #f2c443); }
 /* V.1.10.79.4 : résultats de l'accueil cliquables, avec la tendance */
 button.row.dash-res { width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; }
 button.row.dash-res .tendance { flex: none; }
@@ -1099,7 +1100,7 @@ const fmtLong = (iso) => dObj(iso).toLocaleDateString("fr-FR", { weekday: "long"
 const club = (id) => S.clubs.find((c) => c.id === id);
 const clubName = (id) => club(id)?.nom || "Club supprimé";
 const clubColor = (id) => club(id)?.couleur || "var(--muted)";
-// V.1.10.78 : repère visuel du club — son logo s'il en a un, sinon la pastille de couleur habituelle
+// V.1.10.78.10 : repère visuel du club — son logo s'il en a un, sinon la pastille de couleur habituelle
 const clubPuce = (c, { gd = false, style = "" } = {}) => c?.logo ? `<img class="club-logo${gd ? " gd" : ""}" src="${esc(c.logo)}" alt="" style="--club:${esc(c.couleur || "")}">`
   : `<span class="dot" style="background:${esc(c?.couleur || "var(--muted)")}${style}"></span>`;
 const clubPuceId = (id) => clubPuce(club(id));
@@ -1256,7 +1257,218 @@ const remove = (col, id) => write(`${col}/${id}`, () => S.db.collection(col).doc
 const newId = (col) => S.db.collection(col).doc().id;
 
 // ---------- Navigation ----------
-const TABS = [["accueil", "Accueil"], ["seances", "Séances"], ["archers", "Archers"], ["clubs", "Clubs"], ["exos", "Documents"], ["concours", "Concours"], ["materiel", "Matériel"], ["animations", "Animations"], ["retours", "★ Partenaires"], ["parametres", "Paramètres"]];
+const TABS = [["accueil", "Accueil"], ["seances", "Séances"], ["archers", "Archers"], ["clubs", "Clubs"], ["exos", "Documents"], ["concours", "Concours"], ["materiel", "Matériel"], ["animations", "Animations"], ["retours", "★ Partenaires"], ["admin", "🛡 Admin"], ["parametres", "Paramètres"]];
+// ---------- V.1.10.86 : appli « Carnet Dumoulin Archery ADMIN » (ordinateur) ----------
+// Même code et mêmes données que le carnet, ouvert depuis admin/ : seulement l'administration, avec son nom et son logo.
+// Le carnet, lui, n'a plus ces parties (onglet Admin, Partenaires, Noisettes, réglage des badges, comptes, Canva).
+const APP_ADMIN = !!window.CARNET_ADMIN_APP;
+const ADMIN_TABS = [["admin", "Tableau de bord"], ["retours", "★ Partenaires et badges"], ["noisettes", "🌰 Noisettes"], ["comptes", "👤 Comptes"], ["docsadm", "📄 Documents"], ["themes", "🖌 Thèmes et apparence"], ["canva", "🎨 Canva"], ["prevenir", "📣 Prévenir"], ["donnees", "💾 Données"]];
+let admMarque = false;
+function marqueAdmin() {
+  if (!APP_ADMIN || admMarque) return; const b = document.querySelector(".brand"); if (!b) return; admMarque = true;
+  document.documentElement.dataset.app = "admin"; styleAdmin();
+  b.querySelector(".logo")?.replaceWith(Object.assign(document.createElement("img"), { src: "admin/icon-192.png", alt: "", width: 38, height: 38, style: "border-radius:10px;background:#fff;flex:none" }));
+  const h = b.querySelector("h1"); if (h) h.innerHTML = "Carnet Dumoulin Archery <em>ADMIN</em>";
+  b.querySelector('[data-act="chrono"]')?.remove();
+  const tb = document.createElement("button"); tb.type = "button"; tb.className = "btn top-chrono adm-theme";
+  tb.addEventListener("click", () => { const i = ADM_THEMES.findIndex(([k]) => k === admThemeChoix()); LS.set("adm-theme", ADM_THEMES[(i + 1) % ADM_THEMES.length][0]); admTheme(); toast(ADM_THEMES.find(([k]) => k === admThemeChoix())[2]); });
+  b.querySelector('[data-act="rafraichir"]')?.before(tb);
+}
+// écran d'arrêt de l'appli ADMIN (pas administrateur, ou pas sur ordinateur) ; null = tout va bien
+function admBlocage() {
+  if (!APP_ADMIN) return null;
+  if (ENC()) return "Cette appli est réservée à l'administrateur.";
+  if (ADM === null || ADM?.charge) { estAdmin(); return ""; }
+  if (!ADM.admin) return "Cette appli est réservée à l'administrateur de Dumoulin Consulting.";
+  if (!estOrdi()) return "Carnet Dumoulin Archery ADMIN s'utilise sur ordinateur (grand écran, souris).";
+  return null;
+}
+// ---------- V.1.10.89 : appli ADMIN, son propre visuel ; thèmes et apparence du carnet réglés depuis l'appli ADMIN ----------
+// L'appli ADMIN garde toujours le même habillage (bleu Dumoulin Consulting, clair) : les thèmes de fête et l'apparence
+// personnalisée ne s'y appliquent pas. On les règle ici pour le carnet et les espaces archers, et on voit le rendu dans le carnet.
+const ADMIN_CSS = `html:root[data-app="admin"] { --bg: #EEF2F7; --grid: transparent; --surface: #FFFFFF; --sunk: #E4EAF2; --ink: #1B2A41; --muted: #5B6B82;
+  --line: #D5DDE8; --line-2: #C2CEDD; --field: #354F75; --field-2: #2A3F5E; --field-ink: #FFFFFF; --field-muted: #C9D5E6;
+  --accent: #354F75; --accent-2: #2A3F5E; --accent-ink: #FFFFFF; --cyan: #5F82B4; --gold: #8A6D1F; --danger: #C0392B; --danger-ink: #fff;
+  --ok: #2E7D5B; --ok-soft: #DCEFE6; color-scheme: light; }
+html[data-app="admin"] body { background: var(--bg) !important; background-image: none !important; }
+html[data-app="admin"] .top { background: #354F75 !important; color: #fff; border-bottom: 0; box-shadow: 0 2px 10px rgba(27,42,65,.18); }
+html[data-app="admin"] .brand h1, html[data-app="admin"] .brand h1 em { color: #fff !important; background: none !important; -webkit-text-fill-color: currentColor; }
+html[data-app="admin"] .brand h1 em { color: #C9D5E6 !important; }
+html[data-app="admin"] .brand .sub { color: #C9D5E6; }
+html[data-app="admin"] .top .tab { color: rgba(255,255,255,.78) !important; background: transparent !important; border-color: transparent !important; }
+html[data-app="admin"] .top .tab[aria-selected="true"] { color: #fff !important; background: rgba(255,255,255,.16) !important; border-bottom-color: #fff !important; }
+html[data-app="admin"] .top .btn { background: rgba(255,255,255,.12) !important; color: #fff !important; border-color: rgba(255,255,255,.3) !important; }
+html[data-app="admin"] .card, html[data-app="admin"] .row { box-shadow: 0 1px 3px rgba(27,42,65,.08); }
+html[data-app="admin"] .btn.primary { background: #354F75 !important; background-image: none !important; color: #fff !important; border-color: #354F75 !important; box-shadow: none !important; }
+html[data-app="admin"] .pill, html[data-app="admin"] h2.sec { color: #354F75 !important; border-color: #C2CEDD !important; background: #E4EAF2 !important; }
+/* mode sombre de l'appli ADMIN */
+html:root[data-app="admin"][data-adm-theme="dark"] { --bg: #0E1624; --surface: #162132; --sunk: #1C2A3F; --ink: #E6ECF5; --muted: #9AABC2;
+  --line: #27384F; --line-2: #34496A; --field: #1B2E4B; --field-2: #142338; --field-ink: #FFFFFF; --field-muted: #AFC0D8;
+  --accent: #7FA2D6; --accent-2: #6488BE; --accent-ink: #0E1624; --cyan: #7FA2D6; --gold: #E2C26A; --danger: #F07167; --danger-ink: #0E1624;
+  --ok: #5CC497; --ok-soft: rgba(92,196,151,.16); color-scheme: dark; }
+html[data-app="admin"][data-adm-theme="dark"] .top { background: #1B2E4B !important; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+html[data-app="admin"][data-adm-theme="dark"] .btn.primary { background: #7FA2D6 !important; color: #0E1624 !important; border-color: #7FA2D6 !important; }
+html[data-app="admin"][data-adm-theme="dark"] .pill, html[data-app="admin"][data-adm-theme="dark"] h2.sec { color: #AFC0D8 !important; border-color: #34496A !important; background: #1C2A3F !important; }
+html[data-app="admin"][data-adm-theme="dark"] .card, html[data-app="admin"][data-adm-theme="dark"] .row { box-shadow: none; }
+html[data-app="admin"] .adm-theme { min-width: 40px; }`;
+const ADM_THEMES = [["auto", "🌓", "Thème : comme l'ordinateur"], ["light", "☀️", "Thème : clair"], ["dark", "🌙", "Thème : sombre"]];
+const admThemeChoix = () => { const v = LS.get("adm-theme", "auto"); return ADM_THEMES.some(([k]) => k === v) ? v : "auto"; };
+function admTheme() {
+  if (!APP_ADMIN) return;
+  const v = admThemeChoix(), sombre = v === "dark" || (v === "auto" && matchMedia("(prefers-color-scheme: dark)").matches), r = document.documentElement;
+  r.setAttribute("data-adm-theme", sombre ? "dark" : "light"); r.setAttribute("data-theme", sombre ? "dark" : "light");
+  const b = document.querySelector(".adm-theme"); if (b) { const t = ADM_THEMES.find(([k]) => k === v); b.textContent = t[1]; b.title = t[2] + " (clique pour changer)"; b.setAttribute("aria-label", t[2]); }
+}
+if (typeof window !== "undefined" && window.CARNET_ADMIN_APP) matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => admTheme());
+function styleAdmin() {
+  if (!APP_ADMIN || document.getElementById("admin-style")) return;
+  const st = document.createElement("style"); st.id = "admin-style"; st.textContent = ADMIN_CSS; document.head.appendChild(st);
+}
+const urlCarnet = (q = "") => location.origin + location.pathname.replace(/admin\/?$/, "") + q;
+function viewThemesAdmin() {
+  const ro = S.canWrite ? "" : "disabled", lie = (monAcces || []).length;
+  if (monAcces === null && window.carnetAcces?.moi) { monAcces = []; chargerMonAcces(); }
+  return `<div class="head"><h2>🎨 Thèmes et apparence</h2><span class="m">Les thèmes et l'apparence de ton carnet et des espaces de tes archers. L'appli ADMIN garde toujours son habillage : regarde le rendu dans ton carnet.</span></div>
+    <div class="card"><b>👁 Voir le rendu avec ton compte</b>
+      <span class="tirline" style="margin:0">S'ouvre dans un nouvel onglet, sur ton vrai compte.</span>
+      <div class="bar" style="flex-wrap:wrap"><a class="btn primary" href="${esc(urlCarnet())}" target="_blank" rel="noopener">Ouvrir mon carnet</a>
+        ${lie ? `<a class="btn" href="${esc(urlCarnet("?apercu=archer"))}" target="_blank" rel="noopener">Voir comme un archer</a>` : ""}
+        <a class="btn" href="${esc(urlCarnet("?studio=1"))}" target="_blank" rel="noopener">🎨 Ouvrir le studio apparence</a></div>
+      <span class="tirline" style="margin:0">Le studio s'ouvre dans ton carnet : le carnet change en direct pendant que tu règles couleurs, formes, police et cartes.${lie ? " « Voir comme un archer » ouvre ton espace archer (" + esc(monAcces.map((x) => [x.prenom, x.nom].filter(Boolean).join(" ")).join(", ")) + ") ; pour revenir en mode entraîneur, utilise le bouton de changement de mode de ton espace archer." : ""}</span></div>
+    ${feteCard(ro)}`;
+}
+// dans le carnet : ?studio=1 ouvre le studio, ?apercu=archer passe en espace archer (liens venus de l'appli ADMIN)
+let lienAdminFait = false;
+function lienAdmin() {
+  if (APP_ADMIN || lienAdminFait) return; lienAdminFait = true;
+  let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+  if (!q.has("studio") && !q.has("apercu")) return;
+  try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { /* rien */ }
+  if (q.get("apercu") === "archer" && window.carnetAcces?.basculer && !ENC()) { window.carnetAcces.basculer("archer"); return; }
+  if (q.has("studio")) setTimeout(() => { if (studioPossible()) ouvrirStudio(); else toast("Le studio s'ouvre sur ordinateur (grand écran)."); }, 400);
+}
+function viewNzAdmin() {
+  if (!NZ) { if (!NZerr) nzCharger(); return NZerr === "script" ? `<p class="notice">Le script Supabase 34-noisettes.sql n'est pas encore lancé.</p>` : NZerr ? `<p class="notice">Impossible de charger : ${esc(NZerr)}</p><button class="btn" data-act="nz-refresh">Réessayer</button>` : `<p class="notice">Chargement…</p>`; }
+  return `<div class="head"><h2>🌰 Noisettes</h2><span class="m">Noisette de Platine, soldes, boutique fictive.</span></div>
+    <div class="bar" style="align-items:center"><span class="tirline" style="margin:0">Soldes et opérations des détenteurs de la Noisette de Platine.</span><span class="grow"></span><button class="btn ghost" data-act="nz-refresh">↻</button><button class="btn" data-act="nz-open">Administration complète ›</button></div>` + nzNoisettes();
+}
+// ---------- V.1.10.87-88 : appli ADMIN › Comptes : une ligne par personne (son nom), et son profil (scripts 40 et 41) ----------
+let CPT = null, cptErr = "", cptFiltre = "tous", cptQ = "", cptOuvert = null;
+async function chargerCpt() { cptErr = ""; try { CPT = (await window.carnetAdmin.comptes()) || { comptes: [], journal: [] }; } catch (e) { CPT = null; cptErr = /admin_comptes|function/i.test(e.message) ? "script" : e.message; } if (S.tab === "comptes") render(); if (cptOuvert) ouvrirProfil(cptOuvert); }
+const cptRole = (c) => c.entraineur ? "entraineur" : c.archer.length ? "archer" : c.encadrant.length ? "encadrant" : "libre";
+const CPT_FILTRES = [["tous", "Tous"], ["libre", "Pas reliés"], ["nonconf", "Adresse non confirmée"], ["archer", "Archers"], ["encadrant", "Encadrants"], ["entraineur", "Entraîneurs"]];
+const cptDate = (ms) => (ms ? new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "");
+// nom de la personne : sa fiche archer, sinon son nom d'encadrant ou d'entraîneur ; l'adresse mail ne se voit que dans le profil
+function cptNom(c) {
+  const f = c.archer.find((x) => x.prenom || x.nom); if (f) return [f.prenom, f.nom].filter(Boolean).join(" ");
+  const e = c.encadrant.find((x) => x.nom); if (e) return e.nom;
+  if (c.entraineur) return c.entraineur.nom;
+  return "";
+}
+function cptRoleTxt(c) {
+  return [c.entraineur ? `<span class="tag">Entraîneur</span>${c.entraineur.admin ? " administrateur" : ""}${c.entraineur.actif ? "" : " · <b>suspendu</b>"}` : "",
+    ...c.archer.map((x) => `<span class="tag">Archer</span> ${x.moi ? "dans ton carnet" : "chez " + esc(x.carnet)}${x.clubs?.length ? " · " + x.clubs.map(esc).join(", ") : ""}`),
+    ...c.encadrant.map((x) => `<span class="tag">Encadrant</span> chez ${esc(x.carnet)}${x.actif ? "" : " (désactivé)"}`)].filter(Boolean).join(" · ")
+    || `<span class="tag today">Pas relié</span> ce compte ne voit rien`;
+}
+function viewComptesAdmin() {
+  if (!window.carnetAdmin?.comptes) return `<p class="notice">Comptes indisponibles ici.</p>`;
+  if (CPT === null && !cptErr) { CPT = undefined; chargerCpt(); }
+  if (cptErr === "script") return `<div class="head"><h2>👤 Comptes</h2></div><p class="notice">Lance le script Supabase <b>40-gestion-comptes.sql</b> pour gérer les comptes ici.</p>`;
+  if (cptErr) return `<p class="notice">Impossible de charger : ${esc(cptErr)}</p><button class="btn" data-cpt="maj">Réessayer</button>`;
+  if (!CPT) return `<p class="notice">Chargement…</p>`;
+  const vu = comptesVu(), L = CPT.comptes || [], q = cptQ.trim().toLowerCase();
+  const dansFiltre = (c, f) => f === "tous" || (f === "nonconf" ? !c.confirme : cptRole(c) === f);
+  const liste = L.filter((c) => dansFiltre(c, cptFiltre) && (!q || cptNom(c).toLowerCase().includes(q) || (c.email || "").toLowerCase().includes(q)))
+    .sort((a, b) => (cptNom(a) ? 0 : 1) - (cptNom(b) ? 0 : 1) || cptNom(a).localeCompare(cptNom(b), "fr") || (b.creeLe || 0) - (a.creeLe || 0));
+  const ligne = (c) => { const n = cptNom(c);
+    return `<button type="button" class="row" data-cpt="profil" data-id="${esc(c.id)}"><span class="main"><span class="t">${n ? esc(n) : `<i>Compte sans fiche</i>`}${c.moi ? ` <span class="tag">toi</span>` : ""}${(c.creeLe || 0) > vu ? ` <span class="tag today">nouveau</span>` : ""}${c.confirme ? "" : ` <span class="tag" style="background:#FDE68A;color:#78350F">adresse non confirmée</span>`}</span>
+      <span class="m">${cptRoleTxt(c)}</span><span class="m">Compte créé le ${cptDate(c.creeLe)} · ${c.derniere ? "dernière connexion le " + cptDate(c.derniere) : "jamais connecté"}</span></span><span aria-hidden="true">›</span></button>`; };
+  const J = CPT.journal || [];
+  return `<div class="head"><h2>👤 Comptes</h2><span class="m">Une ligne par personne. Clique sur une ligne pour ouvrir son profil : adresse mail, clubs, entraîneur, codes d'invitation, et les actions possibles.</span></div>
+    <div class="bar"><input type="search" id="cpt-q" placeholder="Chercher un nom ou une adresse…" value="${esc(cptQ)}" style="flex:1;min-width:220px"><button class="btn ghost" data-cpt="maj">↻ Actualiser</button></div>
+    <div class="chips">${CPT_FILTRES.map(([k, l]) => `<button class="chip" data-cptf="${k}" aria-pressed="${cptFiltre === k}">${l} (${L.filter((c) => dansFiltre(c, k)).length})</button>`).join("")}</div>
+    <div class="list">${liste.length ? liste.map(ligne).join("") : `<p class="notice">Aucun compte dans cette liste.</p>`}</div>
+    ${L.some((c) => (c.creeLe || 0) > vu) ? `<div class="bar"><span class="tirline" style="margin:0">Les comptes « nouveau » sont ceux créés depuis ta dernière visite.</span><button class="btn ghost" data-act="comptes-vu">C'est vu</button></div>` : ""}
+    ${J.length ? `<details class="pick"><summary>Journal des actions (${J.length})</summary><div class="list" style="padding:8px">${J.map((j) => `<span class="tirline" style="margin:0">${new Date(j.le).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${esc(j.action)} · ${esc(j.cible)}</span>`).join("")}</div></details>` : ""}`;
+}
+function ouvrirProfil(id) {
+  const c = (CPT?.comptes || []).find((x) => x.id === id); if (!c) { cptOuvert = null; return; }
+  cptOuvert = id; const n = cptNom(c);
+  const codes = (f) => (f.codes || []).length ? f.codes.map((k) => `<div class="bar" style="margin:0"><b style="letter-spacing:.12em">${esc(k.code)}</b><span class="tirline" style="margin:0">créé le ${cptDate(k.creeLe)} · ${k.utilise ? `utilisé le ${cptDate(k.utiliseLe)}${k.par && k.par !== c.email ? " par " + esc(k.par) : ""}` : "<b>pas encore utilisé</b>"}</span><span class="grow"></span>${k.utilise ? "" : `<button type="button" class="btn ghost" data-cpt="code-copier" data-code="${esc(k.code)}" data-nom="${esc(f.prenom || n)}">Copier le message</button><button type="button" class="btn ghost" data-cpt="code-suppr" data-code="${esc(k.code)}">Supprimer le code</button>`}</div>`).join("") : `<span class="tirline">Aucun code.</span>`;
+  const fiches = c.archer.map((f) => `<div class="card" style="gap:6px"><b>🏹 Fiche archer ${f.moi ? "dans ton carnet" : "chez " + esc(f.carnet)}</b>
+      <span class="tirline" style="margin:0">Entraîneur : <b>${esc(f.carnet)}</b> · Club${f.clubs?.length > 1 ? "s" : ""} : <b>${f.clubs?.length ? f.clubs.map(esc).join(", ") : "aucun"}</b></span>
+      <span class="tirline" style="margin:4px 0 0">Codes d'invitation</span>${f.codes ? codes(f) : `<span class="tirline">Lance le script 41 pour voir les codes.</span>`}
+      ${f.codes ? `<div class="bar"><button type="button" class="btn" data-cpt="code-creer" data-owner="${esc(f.owner)}" data-archer="${esc(f.archerId)}" data-nom="${esc(f.prenom || n)}">+ Nouveau code d'invitation</button></div>` : ""}</div>`).join("");
+  const enc = c.encadrant.map((e) => `<div class="card" style="gap:6px"><b>🧑‍🏫 Encadrant chez ${esc(e.carnet)}${e.actif ? "" : " (désactivé)"}</b><span class="tirline" style="margin:0">Club${e.clubs?.length > 1 ? "s" : ""} : <b>${e.clubs?.length ? e.clubs.map(esc).join(", ") : "aucun"}</b></span></div>`).join("");
+  const ent = c.entraineur ? `<div class="card" style="gap:6px"><b>🛡 Entraîneur${c.entraineur.admin ? " · administrateur" : ""}${c.entraineur.actif ? "" : " · suspendu"}</b><span class="tirline" style="margin:0">Carnet : <b>${esc(c.entraineur.nom)}</b>${c.entraineur.clubs ? ` · Clubs : <b>${c.entraineur.clubs.length ? c.entraineur.clubs.map(esc).join(", ") : "aucun"}</b>` : ""}</span><span class="tirline" style="margin:0">Pour suspendre ou réactiver son espace : Tableau de bord.</span></div>` : "";
+  const ok = !c.moi && !c.entraineur;
+  sheet(n || "Compte sans fiche", `
+    <div class="card" style="gap:6px">
+      <span class="tirline" style="margin:0">Adresse mail : <b>${esc(c.email || "(sans adresse)")}</b> ${c.confirme ? "· ✓ confirmée" : `· <b style="color:#B45309">pas encore confirmée</b>`}</span>
+      <span class="tirline" style="margin:0">Compte créé le <b>${cptDate(c.creeLe)}</b> · ${c.derniere ? "dernière connexion le <b>" + cptDate(c.derniere) + "</b>" : "<b>jamais connecté</b>"}</span>
+      ${c.confirme ? "" : `<div class="bar"><button type="button" class="btn" data-cpt="renvoyer" data-id="${esc(c.id)}">✉ Renvoyer le mail d'activation</button><button type="button" class="btn ghost" data-cpt="conf" data-id="${esc(c.id)}">Confirmer l'adresse moi-même</button></div>`}
+    </div>
+    ${ent}${fiches}${enc}
+    ${!c.entraineur && !c.archer.length && !c.encadrant.length ? `<p class="notice">Ce compte n'est relié à aucune fiche : il ne voit rien. C'est souvent un archer qui n'a pas encore tapé son code d'invitation.</p>` : ""}
+    ${ok ? "" : `<span class="tirline">${c.moi ? "C'est ton compte." : "Un compte entraîneur ne se supprime pas ici : tout son carnet partirait avec."}</span>`}`, {
+    saveLabel: "Fermer",
+    onSave() { cptOuvert = null; },
+    ...(ok ? { deleteLabel: "Supprimer le compte", onDelete() { cptOuvert = null; window.carnetAdmin.supprimer(c.id).then(() => { toast(`Compte supprimé${n ? " : " + n : ""}`); CPT = null; comptesL = null; render(); }).catch((e) => toast("Impossible : " + e.message)); } } : {}),
+  });
+  $("#sheet")?.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", (e) => { if (e.target === b) cptOuvert = null; }));
+}
+const cptMsgCode = (nom, code) => `Bonjour ${nom},\n\nVoici ton code pour relier ton compte à ta fiche dans le Carnet d'entraînement : ${code}\n1. Ouvre ${location.origin + location.pathname.replace(/admin\/?$/, "")}\n2. Connecte-toi (ou crée ton compte avec ton adresse mail).\n3. Tape le code quand l'appli te le demande.\n\nDumoulin Consulting`;
+const cptRecharger = () => { CPT = null; render(); };
+document.addEventListener("click", (e) => {
+  const f = e.target.closest("[data-cptf]"); if (f) { cptFiltre = f.dataset.cptf; render(); return; }
+  const t = e.target.closest("[data-cpt]"); if (!t || !window.carnetAdmin?.comptes) return;
+  const a = t.dataset.cpt, c = (CPT?.comptes || []).find((x) => x.id === t.dataset.id), err = (x) => toast("Impossible : " + x.message);
+  if (a === "maj") { CPT = null; cptErr = ""; comptesL = null; render(); }
+  else if (a === "profil" && c) ouvrirProfil(c.id);
+  else if (a === "conf" && c) window.carnetAdmin.confirmer(c.id).then(() => { toast("Adresse confirmée : la personne peut se connecter"); cptRecharger(); }).catch(err);
+  else if (a === "renvoyer" && c) window.carnetAdmin.renvoyer(c.email).then(() => toast("Mail d'activation renvoyé à " + c.email)).catch(err);
+  else if (a === "code-creer") window.carnetAdmin.codeCreer(t.dataset.owner, t.dataset.archer).then((code) => { copier(cptMsgCode(t.dataset.nom, code), `Code ${code} créé · message copié`); cptRecharger(); }).catch(err);
+  else if (a === "code-copier") copier(cptMsgCode(t.dataset.nom, t.dataset.code), "Message copié");
+  else if (a === "code-suppr") { if (!t.dataset.ok) { t.dataset.ok = 1; t.textContent = "Confirmer la suppression"; return; } window.carnetAdmin.codeSupprimer(t.dataset.code).then(() => { toast("Code supprimé"); cptRecharger(); }).catch(err); }
+});
+document.addEventListener("input", (e) => { if (e.target.id !== "cpt-q") return; cptQ = e.target.value; const pos = e.target.selectionStart; render(); const i = $("#cpt-q"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } });
+function viewDocsAdmin() {
+  const dos = (id) => S.dossiers.find((x) => x.id === id), cheminDe = (d) => { const n = []; let f = dos(d.dossierId), g = 0; while (f && g++ < 20) { n.unshift(f.nom); f = dos(f.parentId); } return n.join(" › "); };
+  const estAppli = (d) => /appli/i.test(cheminDe(d)), L = [...S.documents].sort((a, b) => (a.titre || a.nomFichier || "").localeCompare(b.titre || b.nomFichier || "", "fr"));
+  const ligne = (d) => `<div class="row"><span class="main"><span class="t">${esc(d.titre || d.nomFichier || "Document")}</span><span class="m">${esc(cheminDe(d) || "Sans dossier")}${["tous", "certains"].includes(d.partageEnt?.mode) ? " · 👥 " + esc(partEntTxt(d)) + (d.partageEnt.redistribuer ? ", ils peuvent le donner à leurs archers" : ", consultation seulement") : ""}</span></span><button class="btn" data-adm-docent="${esc(d.id)}">👥 Entraîneurs</button></div>`;
+  const appli = L.filter(estAppli), autres = L.filter((d) => !estAppli(d));
+  return `<div class="head"><h2>📄 Documents de présentation</h2><span class="m">Les documents de l'appli (fiches « Ton espace archer », vidéo de présentation…) à mettre à disposition des autres entraîneurs. Ils les trouvent dans Documents › 👥 Reçus des entraîneurs.</span></div>
+    <h2 class="sec">Dossier « Application » (${appli.length})</h2>${appli.length ? `<div class="list">${appli.map(ligne).join("")}</div>` : `<p class="notice">Aucun document dans un dossier dont le nom contient « Application ».</p>`}
+    <details class="pick"><summary>Tous les autres documents (${autres.length})</summary><div class="list" style="padding:8px">${autres.map(ligne).join("")}</div></details>
+    <span class="tirline">Les documents se déposent et se rangent dans ton carnet (onglet Documents) ; ici, tu choisis seulement ce que voient les autres entraîneurs.</span>`;
+}
+function viewCanvaAdmin() {
+  if (!CANVA()) return `<p class="notice">Canva n'est pas disponible ici.</p>`;
+  const docs = S.documents.filter((d) => d.canva?.designId), ft = feteCfg(prm().fetes);
+  const themes = Object.keys(ft).filter((k) => ft[k]);
+  return `<div class="head"><h2>🎨 Canva</h2><span class="m">Tes fiches Canva et les bannières de tes thèmes. Réservé à l'administrateur.</span></div>
+    <div class="card"><span class="tirline" style="margin:0">${docs.length} document${docs.length > 1 ? "s" : ""} de ton carnet relié${docs.length > 1 ? "s" : ""} à Canva. Ils se mettent à jour tout seuls à chaque ouverture de cette appli (seulement les fiches modifiées dans Canva).</span>
+      <div class="bar"><button class="btn primary" data-act="canva">🎨 Fiches Canva : relier, ajouter, mettre à jour</button></div></div>
+    <h2 class="sec">Bannières des thèmes</h2>
+    <div class="card">${themes.length ? themes.map((k) => `<div class="bar"><span class="grow">${esc(feteNom(k, prm().fetes))}${ft[k].image?.canva ? ` · <span class="tirline" style="margin:0">reliée à « ${esc(ft[k].image.canva.titre)} »</span>` : ""}</span><button class="btn ghost" data-fete-canva="${esc(k)}">${ft[k].image?.canva ? "Changer de design Canva" : "Bannière depuis Canva"}</button></div>`).join("") : `<span class="tirline">Aucun thème.</span>`}</div>`;
+}
+function viewAppAdmin(tab) {
+  if (tab === "retours") return viewRetours();
+  if (tab === "noisettes") return viewNzAdmin();
+  if (tab === "comptes") return viewComptesAdmin();
+  if (tab === "docsadm") return viewDocsAdmin();
+  if (tab === "canva") return viewCanvaAdmin();
+  if (tab === "themes") return viewThemesAdmin();
+  if (tab === "prevenir") return `<div class="head"><h2>📣 Prévenir</h2><span class="m">En cas de souci sur l'appli : un SMS ou un message WhatsApp prêt à envoyer à tes archers, et le bandeau d'alerte affiché chez tout le monde.</span></div>` + prevenirCard();
+  if (tab === "donnees") return `<div class="head"><h2>💾 Données</h2><span class="m">Sauvegarde et export de ton carnet.</span></div>` + viewData("donnees");
+  return (ENC() ? "" : retoursCard()) + viewAdmin();
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-adm-docent],[data-act='adm-comptes-maj']"); if (!t) return;
+  if (t.dataset.admDocent) { const d = S.documents.find((x) => x.id === t.dataset.admDocent); if (d) formPartageEnt(d); }
+  else { comptesL = null; render(); }
+});
 // V.1.10 : encadrant / animateur connecté au carnet de l'entraîneur (droits choisis dans Paramètres › Accès)
 const ENC = () => window.CARNET_ENCADRANT || null;
 const encDroits = () => ENC()?.droits || {};
@@ -1281,8 +1493,8 @@ function encEcrit() {
   return false;
 }
 { let cw = S.canWrite; Object.defineProperty(S, "canWrite", { get() { const e = encEcrit(); return e === null ? cw : cw && e; }, set(v) { cw = v; }, enumerable: true }); }
-function go(tab) { if (!tabOk(tab)) tab = "accueil"; S.tab = tab; S.moveSel = null; S.anim = null; S.quick = false; S.concoursId = null; S.seance = null; S.archer = null; S.suivi = null; S.tirOpen = null; S.evaluation = null; if (S.carnet) { S.carnet = null; carnetSubscribe(); } render(); window.scrollTo(0, 0); }
-try { const h = location.hash.slice(1); if (TABS.some((t) => t[0] === h)) S.tab = h; } catch (e) {}
+function go(tab) { if (!tabOk(tab)) tab = "accueil"; S.tab = tab; S.coBilan = false; S.moveSel = null; S.anim = null; S.quick = false; S.concoursId = null; S.seance = null; S.archer = null; S.suivi = null; S.tirOpen = null; S.evaluation = null; if (S.carnet) { S.carnet = null; carnetSubscribe(); } render(); window.scrollTo(0, 0); }
+try { const h = location.hash.slice(1); if ((APP_ADMIN ? ADMIN_TABS : TABS).some((t) => t[0] === h)) S.tab = h; else if (APP_ADMIN) S.tab = "admin"; } catch (e) {}
 try { const c = localStorage.getItem("club"); if (c) S.club = c; } catch (e) {}
 
 // V.1.9 : séances notées par les archers que l'entraîneur n'a pas encore regardées (bulle rouge sur l'onglet et la liste des archers).
@@ -1326,8 +1538,10 @@ function marquerVu(aid) {
 function renderTabs() {
   chargerNouv();
   const counts = { seances: S.seances.length, archers: S.archers.length, clubs: S.clubs.length, exos: S.documents.length, concours: S.concours.filter((c) => (c.dateFin || c.date) >= todayISO() && coDuClub(c)).length };
-  if (!tabOk(S.tab)) S.tab = "accueil";
-  $("#tabs").innerHTML = TABS.filter(([k]) => tabOk(k) && (k !== "retours" || retoursVisibles())).map(([k, l]) => `<button class="tab" role="tab" aria-selected="${S.tab === k && !S.seance && !S.archer}" data-tab="${k}">${l}${counts[k] ? `<span class="n">${counts[k]}</span>` : ""}${k === "archers" && nouvTotal() ? `<span class="bulle" title="Séances notées par tes archers, pas encore regardées">${nouvTotal()}</span>` : ""}${k === "retours" && rtNouveaux().length + filNonLus().length + badgesProposes().length ? `<span class="bulle" title="Nouveaux retours, messages des partenaires et badges à valider">${rtNouveaux().length + badgesProposes().length + filNonLus().length}</span>` : ""}</button>`).join("");
+  marqueAdmin();
+  if (APP_ADMIN) { if (!ADMIN_TABS.some(([k]) => k === S.tab)) S.tab = "admin"; }
+  else if (!tabOk(S.tab) || ["admin", "retours"].includes(S.tab)) S.tab = "accueil";
+  $("#tabs").innerHTML = (APP_ADMIN ? (admBlocage() === null ? ADMIN_TABS : []) : TABS.filter(([k]) => tabOk(k) && k !== "retours" && k !== "admin")).map(([k, l]) => `<button class="tab" role="tab" aria-selected="${S.tab === k && !S.seance && !S.archer}" data-tab="${k}">${l}${counts[k] ? `<span class="n">${counts[k]}</span>` : ""}${k === "archers" && nouvTotal() ? `<span class="bulle" title="Séances notées par tes archers, pas encore regardées">${nouvTotal()}</span>` : ""}${k === "retours" && rtNouveaux().length + filNonLus().length + badgesProposes().length ? `<span class="bulle" title="Nouveaux retours, messages des partenaires et badges à valider">${rtNouveaux().length + badgesProposes().length + filNonLus().length}</span>` : ""}</button>`).join("");
 }
 
 function clubChips() {
@@ -1341,9 +1555,9 @@ const inClub = (clubId) => S.club === "all" || S.club === clubId;
 
 function render() {
   document.documentElement.dataset.vue = S.tab || "";
-  if (!AP.open && typeof S !== "undefined" && S.parametres) appliquerApparence(apSaved());
+  if (APP_ADMIN) { document.documentElement.setAttribute("data-ap-off", ""); admTheme(); } else if (!AP.open && typeof S !== "undefined" && S.parametres) appliquerApparence(apSaved());
   if (S.club !== "all" && !club(S.club) && S.loaded.clubs) S.club = "all";
-  appliquerFete(feteActive()); appliquerAnim(feteActive() && prm().fetesAnim !== false);
+  if (APP_ADMIN) { appliquerFete(null); appliquerAnim(false); } else { appliquerFete(feteActive()); appliquerAnim(feteActive() && prm().fetesAnim !== false); }
   renderTabs();
   const v = $("#view"), fab = $("#fab");
   fab.hidden = true;
@@ -1357,6 +1571,8 @@ function render() {
   if (S.seance && S.quick) { v.innerHTML = viewQuick(); return; }
   if (S.seance && S.suivi) { v.innerHTML = viewSuivi(); return; }
   if (S.seance) { v.innerHTML = viewSeance(); return; }
+  if (!APP_ADMIN) lienAdmin();
+  if (APP_ADMIN && !S.archer) { const bl = admBlocage(); v.innerHTML = bl === null ? viewAppAdmin(S.tab) : bl ? `<div class="empty"><h3>🛡 Carnet Dumoulin Archery ADMIN</h3><p>${esc(bl)}</p></div>` : `<p class="notice">Chargement…</p>`; return; }
   if (S.archer) { v.innerHTML = viewArcher(); if ($("#acc-box")) fillAcces(S.archer); return; }
   if (S.tab === "seances") { v.innerHTML = viewSeances(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouvelle séance"; fab.onclick = () => formSeance(); } }
   if (S.tab === "archers") { v.innerHTML = viewArchers(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouvel archer"; fab.onclick = () => formArcher(); } }
@@ -1366,7 +1582,7 @@ function render() {
   if (S.tab === "retours") v.innerHTML = viewRetours();
   if (S.tab === "materiel") { v.innerHTML = viewMateriel(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouveau matériel"; fab.onclick = () => formMat(); } }
   if (S.tab === "animations") { v.innerHTML = viewAnimations(); if (S.canWrite && !S.anim) { fab.hidden = false; fab.textContent = "+ Nouvelle animation"; fab.onclick = () => formAnimation(); } }
-  if (S.tab === "concours") { v.innerHTML = S.concoursId ? viewConcours() : viewConcoursList(); if (S.canWrite && !S.concoursId) { fab.hidden = false; fab.textContent = "+ Nouveau concours"; fab.onclick = () => formConcours(); } }
+  if (S.tab === "concours") { v.innerHTML = S.concoursId ? viewConcours() : S.coBilan ? viewBilanSaison() : viewConcoursList(); if (S.canWrite && !S.concoursId) { fab.hidden = false; fab.textContent = "+ Nouveau concours"; fab.onclick = () => formConcours(); } }
   if (S.tab === "exos") { v.innerHTML = viewExos(); if (S.exMode === "fiches" && S.canWrite) { fab.hidden = false; fab.textContent = "+ Nouvelle fiche"; fab.onclick = () => formFiche(); } else if (S.assets && S.canWrite) { fab.hidden = false; fab.textContent = "+ Déposer des fichiers"; fab.onclick = () => $("#file-in").click(); } }
   if (S.tab === "parametres") { if (ENC()) { v.innerHTML = viewParamEnc(); return; } v.innerHTML = viewData(); showStorage(); nzBind(); }
   if (!S.canWrite) fab.hidden = true;
@@ -2595,7 +2811,7 @@ function viewConcoursList() {
   const fedOk = (c) => !fed || !c.federation || c.federation === fed;
   const list = tous.filter(fedOk).sort((a, b) => a.date.localeCompare(b.date));
   const today = todayISO();
-  let h = `<div class="bar"><button class="btn" data-cosaison="-1" aria-label="Saison précédente">‹</button><b style="font-family:var(--font-display);font-size:1.3rem;font-weight:800">Saison ${end - 1}-${end}</b><button class="btn" data-cosaison="1" aria-label="Saison suivante">›</button><span class="grow"></span></div>`;
+  let h = `<div class="bar"><button class="btn" data-cosaison="-1" aria-label="Saison précédente">‹</button><b style="font-family:var(--font-display);font-size:1.3rem;font-weight:800">Saison ${end - 1}-${end}</b><button class="btn" data-cosaison="1" aria-label="Saison suivante">›</button><span class="grow"></span><button class="btn" data-act="co-bilan">📊 Bilan de la saison</button></div>`;
   const feds = FEDS.filter((f) => (tous.some((c) => c.federation === f) || S.archers.some((a) => (a.federations || []).includes(f))));
   if (feds.length > 1) h += `<div class="seg-mode" role="group" aria-label="Fédération">${[["", "Toutes"], ...feds.map((f) => [f, f])].map(([k, l]) => `<button type="button" data-cofed="${k}" aria-pressed="${fed === k}">${l} <span class="n">${tous.filter((c) => !k || !c.federation || c.federation === k).length}</span></button>`).join("")}</div>`;
   h += coMoyennesCard(end, fedOk);
@@ -2623,6 +2839,31 @@ function viewConcoursList() {
   });
   if (pastMonths.length && pastMonths.length === months.length) h += `</details>`;
   return h;
+}
+// V.1.10.80.2 : bilan de la saison (club choisi en haut, ou tous les clubs) — pour une AG, un dossier de subvention…
+function viewBilanSaison() {
+  const end = S.coSaison || saisonYear(), fed = coFed(), fedOk = (c) => !fed || !c.federation || c.federation === fed;
+  const ars = S.archers.filter((a) => roleOf(a) !== "encadrant" && (S.club === "all" ? !a.demo : (a.clubIds || []).includes(S.club)));
+  const ids = new Set(ars.map((a) => a.id)), nomClub = S.club === "all" ? "Tous les clubs" : clubName(S.club);
+  const res = S.concours.filter((c) => saisonOfDate(c.date) === end && fedOk(c)).sort((p, q) => p.date.localeCompare(q.date))
+    .flatMap((c) => resOf(c).filter(([aid, r]) => ids.has(aid) && num(seriesTotal(seriesOf(r)).score ?? r.score) != null).map(([aid, r]) => ({ c, aid, r, v: Number(seriesTotal(seriesOf(r)).score ?? r.score), place: parseInt(String(r.place || ""), 10) || null })));
+  const back = `<div class="bar"><button class="btn ghost" data-act="co-bilan-x">← Concours</button><span class="grow"></span><button class="btn" data-cosaison="-1" aria-label="Saison précédente">‹</button><b>Saison ${end - 1}-${end}</b><button class="btn" data-cosaison="1" aria-label="Saison suivante">›</button><button class="btn" data-act="print-page">Imprimer</button></div>`;
+  const head = `<div class="head"><span class="pill">Bilan de la saison</span><h2>${esc(nomClub)}</h2><span class="m">Saison ${end - 1}-${end}${fed ? " · " + esc(fed) : ""}${S.club === "all" ? " · sans les profils de démonstration" : ""}</span></div>`;
+  if (!res.length) return back + head + `<p class="notice">Aucun score de concours enregistré pour cette saison.</p>`;
+  const concours = new Set(res.map((x) => x.c.id)).size, archersN = new Set(res.map((x) => x.aid)).size, pod = res.filter((x) => x.place && x.place <= 3);
+  const recs = res.filter((x) => estRecord(x.aid, x.c, x.r));
+  // progression : pour chaque archer et chaque distance / blason, du premier au dernier score de la saison
+  const g = {}; res.forEach((x) => { const k = x.aid + "§" + recKey(x.c, x.r); (g[k] = g[k] || []).push(x); });
+  const prog = Object.values(g).filter((l) => l.length >= 2).map((l) => ({ aid: l[0].aid, k: recKey(l[0].c, l[0].r), de: l[0].v, a: l[l.length - 1].v, n: l.length, d: l[l.length - 1].v - l[0].v, pc: ((l[l.length - 1].v - l[0].v) / l[0].v) * 100 }));
+  const moyPc = prog.length ? prog.reduce((s, x) => s + x.pc, 0) / prog.length : null, f1 = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
+  const st = (l, v, s2) => `<div class="hub-stat"><div class="hub-stat-top"><span>${l}</span></div><b>${v}</b><small>${s2}</small></div>`;
+  const medal = (p) => (p === 1 ? "🥇" : p === 2 ? "🥈" : "🥉");
+  return back + head + `<div class="hub-stats">${st("Concours", concours, `${res.length} participation${res.length > 1 ? "s" : ""}`)}${st("Archers en concours", archersN, `sur ${ars.length} au club`)}</div>
+    <div class="hub-stats">${st("Podiums", pod.length, `${pod.filter((x) => x.place === 1).length} victoire${pod.filter((x) => x.place === 1).length > 1 ? "s" : ""}`)}${st("Records personnels", recs.length, "battus cette saison")}</div>
+    ${moyPc != null ? `<div class="card"><b>Progression moyenne : ${moyPc >= 0 ? "+" : ""}${f1(moyPc)} %</b><span class="tirline" style="margin:0">Du premier au dernier score de la saison, pour chaque archer et chaque distance (${prog.length} série${prog.length > 1 ? "s" : ""} d'au moins 2 concours).</span></div>` : ""}
+    ${prog.length ? `<h2 class="sec">Les plus belles progressions</h2><div class="list">${prog.sort((p, q) => q.pc - p.pc).slice(0, 8).map((x) => `<button class="row" data-archer="${x.aid}" data-ftabgo="concours"><span class="main"><span class="t">${esc(nzNom(x.aid))}</span><span class="m">${esc(x.k)} · ${x.de} → ${x.a} pts sur ${x.n} concours</span></span><span class="evo ${x.d >= 0 ? "up" : "down"}">${x.d >= 0 ? "▲ +" : "▼ "}${x.d} pts <small>(${x.d >= 0 ? "+" : ""}${f1(x.pc)} %)</small></span></button>`).join("")}</div>` : ""}
+    ${pod.length ? `<h2 class="sec">Podiums</h2><div class="list">${pod.map((x) => `<button class="row" data-concours="${x.c.id}"><span class="main"><span class="t">${medal(x.place)} ${esc(nzNom(x.aid))}</span><span class="m">${esc(cTitle(x.c))} · ${esc(fmtLong(x.c.date))}${x.r.categorie ? " · " + esc(x.r.categorie) : ""}${x.r.place ? " · " + esc(x.r.place) : ""}</span></span><span class="count">${x.v}<small> pts</small></span></button>`).join("")}</div>` : ""}
+    ${recs.length ? `<h2 class="sec">🏆 Records personnels battus</h2><div class="list">${recs.map((x) => `<button class="row" data-concours="${x.c.id}"><span class="main"><span class="t">${esc(nzNom(x.aid))}</span><span class="m">${esc(recKey(x.c, x.r))} · ${esc(cTitle(x.c))} · ${esc(fmtLong(x.c.date))}</span></span><span class="count">${x.v}<small> pts</small></span></button>`).join("")}</div>` : ""}`;
 }
 function viewConcours() {
   const c = S.concours.find((x) => x.id === S.concoursId); if (!c) { S.concoursId = null; return viewConcoursList(); }
@@ -2830,6 +3071,25 @@ function setResult(aid, field, value) {
   patch("concours", c.id, { resultats: { [aid]: { [field]: value } } });
   if (["score", "nbFleches"].includes(field)) { clearTimeout(coT[aid]); coT[aid] = setTimeout(() => syncConcoursCarnet(c, aid), 400); }
 }
+// V.1.10.79.6 : records personnels — même distance et même blason (à défaut : même type de concours)
+const recKey = (c, r) => { const l = [r.distance ? `${r.distance} m` : "", r.blason].filter(Boolean).join(" · "); return l || ["Sans distance", ...(c.types || []).map(typeLab)].join(" · "); };
+const scoreR = (r) => (r && typeof r === "object" ? seriesTotal(seriesOf(r)).score : null); // total des distances, ou le score saisi
+function recordsDe(aid) {
+  const m = {}; S.concours.filter((c) => scoreR((c.resultats || {})[aid]) != null).sort((p, q) => p.date.localeCompare(q.date)).forEach((c) => {
+    const r = c.resultats[aid], k = recKey(c, r), v = scoreR(r), o = m[k] || (m[k] = { k, best: null, c: null, n: 0, ancien: null });
+    o.n++; if (o.best == null || v > o.best) { o.ancien = o.best; o.best = v; o.c = c; } });
+  return Object.values(m).sort((p, q) => q.n - p.n);
+}
+// ce résultat bat-il tous ses scores précédents (même distance et blason) ? il faut au moins un score avant
+function estRecord(aid, c, r) {
+  const v = scoreR(r); if (v == null) return false; const k = recKey(c, r);
+  const av = S.concours.filter((x) => x.id !== c.id && x.date < c.date).map((x) => [x, (x.resultats || {})[aid]]).filter(([x, y]) => scoreR(y) != null && recKey(x, y) === k).map(([, y]) => scoreR(y));
+  return av.length > 0 && v > Math.max(...av);
+}
+function recordsCard(a) {
+  const l = recordsDe(a.id).filter((o) => o.n >= 1); if (!l.length) return "";
+  return `<h2 class="sec">🏆 Records personnels</h2><div class="list">${l.map((o) => `<button class="row" data-concours="${o.c.id}"><span class="main"><span class="t">${esc(o.k)}</span><span class="m">${esc(cTitle(o.c))} · ${esc(fmtLong(o.c.date))}${o.ancien != null ? ` · ancien record ${o.ancien}` : ""} · ${o.n} concours</span></span><span class="count">${o.best}<small> pts</small></span></button>`).join("")}</div>`;
+}
 function archerConcours(a) {
   const today = todayISO();
   const mine = S.concours.map((c) => [c, (c.resultats || {})[a.id]]).filter(([, r]) => r && typeof r === "object").sort((p, q) => p[0].date.localeCompare(q[0].date));
@@ -2847,6 +3107,7 @@ function archerConcours(a) {
       ${sel.length >= 2 ? lineChart(sel.map(([c, r]) => ({ date: c.date, label: dObj(c.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), y: Number(r.score), tip: `${cTitle(c)}, ${fmtLong(c.date)} : ${r.score} pts${r.place ? " · " + r.place : ""}` }))) : ""}
     </div>`;
   }
+  h += recordsCard(a);
   const items = [...avenir.filter(([, r]) => num(r.score) == null), ...faits.slice().reverse()];
   const seasons = [...new Set(items.map(([c]) => saisonOfDate(c.date)))].sort((x, y) => y - x);
   h += seasons.map((z) => { const its = items.filter(([c]) => saisonOfDate(c.date) === z), done = its.filter(([, r]) => num(r.score) != null).length, todo = its.length - done;
@@ -2854,7 +3115,7 @@ function archerConcours(a) {
   return h;
   function rowsOf(list) { return `<div class="list">${list.map(([c, r]) => `<button class="row" data-concours="${c.id}"><span class="date"><span class="d">${dObj(c.date).getDate()}</span><span class="mo">${dObj(c.date).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
     <span class="main"><span class="t">${esc(cTitle(c))}</span><span class="m">${[label(r) === "Sans distance" ? "" : label(r), r.arc, r.place ? "place " + r.place : ""].filter(Boolean).map(esc).join(" · ") || (num(r.score) == null ? "Inscrit" : "")}</span></span>
-    <span class="count">${num(r.score) != null ? `${r.score}<small> pts</small>` : `<small>à venir</small>`}</span></button>`).join("")}</div>`; }
+    <span class="count">${num(r.score) != null ? `${estRecord(a.id, c, r) ? `<span title="Record personnel">🏆 </span>` : ""}${r.score}<small> pts</small>` : `<small>à venir</small>`}</span></button>`).join("")}</div>`; }
 }
 
 // ---------- Import d'un classement PDF dans un concours ----------
@@ -2887,7 +3148,8 @@ async function pdfToImages(pdf, max) {
 // sans passer par Claude. Renvoie null si le PDF n'a pas ce format (on passe alors par Claude).
 function lireClassementDirect(text, archers) {
   if (!/\bClas\b/.test(text) || !/Cat[ée]gorie/i.test(text) || !/\bTotal\b/.test(text)) return null;
-  const re = /^(\d+)\s*(?:e|er|ère|ème|ex|eme)?\s+(\d{2,3}|2A|2B)\s+(.+?)\s+((?:19|20)\d{2})\s+([A-Z]{2,9})\s+(\d{1,4})(?:\s+(\d{1,4}))?(?:\s+(\d{1,4}))?(?:\s+\d{1,4})*\s*$/;
+  // V.1.10.79.5 : accepte aussi les palmarès UFOLEP (« 1_er sur 3 », « 3_eme sur 4 ») : le « sur N » donne le nombre d'archers de la catégorie
+  const re = /^(\d+)\s*(?:_?(?:e|er|ère|ème|ex|eme))?(?:\s+sur\s+(\d+))?\s+(\d{2,3}|2A|2B)\s+(.+?)\s+((?:19|20)\d{2})\s+([A-Z]{2,9})\s+(\d{1,4})(?:\s+(\d{1,4}))?(?:\s+(\d{1,4}))?(?:\s+\d{1,4})*\s*$/;
   const L = text.split("\n").map((l) => l.trim()), rows = []; let cat = "";
   L.forEach((l, i) => {
     if (/^Clas\b/.test(l)) { // l'intitulé de la catégorie est juste au-dessus de l'en-tête (en sautant la fin de page, les lignes vides et les n° de licence)
@@ -2895,8 +3157,8 @@ function lireClassementDirect(text, archers) {
       if (j >= 0 && !re.test(L[j])) cat = L[j].replace(/page\s*:\s*\d+/i, "").replace(/^-\s*/, "- ").replace(/^- (de \d)/, "Moins $1").trim();
     }
     const m = re.exec(l); if (!m) return;
-    const nums = [m[6], m[7], m[8]].filter(Boolean).map(Number), total = nums.length >= 3 ? nums[2] : nums[nums.length - 1];
-    rows.push({ place: m[1], cat, ident: m[3], catCode: m[5], total, series: nums.length >= 3 ? nums.slice(0, 2) : [] });
+    const nums = [m[7], m[8], m[9]].filter(Boolean).map(Number), total = nums.length >= 3 ? nums[2] : nums[nums.length - 1];
+    rows.push({ place: m[1], sur: m[2] || null, cat, ident: m[4], catCode: m[6], total, series: nums.length >= 3 ? nums.slice(0, 2) : [] });
   });
   if (rows.length < 2) return null;
   const nb = {}; rows.forEach((r) => { nb[r.cat] = (nb[r.cat] || 0) + 1; });
@@ -2908,7 +3170,7 @@ function lireClassementDirect(text, archers) {
   rows.forEach((r) => {
     const hit = archers.filter((a) => has(r, a.nom) && (has(r, a.prenom) || has(r, prenom1(a))));
     const arc = (r.cat.match(/(classique|compound|poulies|barebow|arc nu|longbow|chasse|droit|traditionnel)(\s+(sans|avec)\s+viseur)?/i) || [""])[0];
-    const base = { nomLu: r.ident, categorie: [r.cat.replace(arc, "").replace(/\s+/g, " ").trim(), r.catCode].filter(Boolean).join(" · "), arc: arc || r.cat, distances: r.series.map((x) => ({ distance: null, score: x })), total: r.total, place: r.place, participants: nb[r.cat] || null };
+    const base = { nomLu: r.ident, categorie: [r.cat.replace(arc, "").replace(/\s+/g, " ").trim(), r.catCode].filter(Boolean).join(" · "), arc: arc || r.cat, distances: r.series.map((x) => ({ distance: null, score: x })), total: r.total, place: r.place, participants: r.sur || nb[r.cat] || null };
     if (hit.length === 1) { out.push({ archerId: hit[0].id, ...base }); return; }
     const k = toks.find(([, t]) => t.some((w) => pad(r.ident).includes(" " + w + " ")));
     if (!k) return;
@@ -3590,9 +3852,9 @@ const DISCIPLINES = [["campagne", "⛰ Parcours campagne", "Noter ses parcours c
 const demandesDe = (a) => DISCIPLINES.filter(([k]) => a.espace?.demandes?.[k]?.statut === "attente" && a.espace?.[k] !== true);
 function disciplinesHtml(a, dis) {
   const e = a.espace || {};
-  return `<div class="f">Disciplines<div class="esp-mods">${DISCIPLINES.filter(([k]) => k !== "flechettes" || FL.badge(a) || e[k] === true).map(([k, l, d]) => `<label class="esp-m${e[k] === true ? " on" : ""}"><input type="checkbox" data-espdisc="${k}" ${e[k] === true ? "checked" : ""} ${dis}><span><b>${l}</b><small>${d}</small></span></label>`).join("")}</div></div>
+  return `<div class="f">Disciplines<div class="esp-mods">${DISCIPLINES.filter(([k]) => k !== "flechettes" || (APP_ADMIN && (FL.badge(a) || e[k] === true))).map(([k, l, d]) => `<label class="esp-m${e[k] === true ? " on" : ""}"><input type="checkbox" data-espdisc="${k}" ${e[k] === true ? "checked" : ""} ${dis}><span><b>${l}</b><small>${d}</small></span></label>`).join("")}</div></div>
     ${demandesDe(a).map(([k, l]) => `<div class="notice bar" style="align-items:center"><span>${esc(a.prenom || fullName(a))} demande l'accès à <b>${l}</b> (le ${esc(fmtDateL(a.espace.demandes[k].date))}).</span><span class="grow"></span>${S.canWrite ? `<button class="btn primary" data-disc-ok="${k}" data-aid="${a.id}">Accepter</button><button class="btn" data-disc-non="${k}" data-aid="${a.id}">Refuser</button>` : ""}</div>`).join("")}
-    <span class="tirline">Ces disciplines ne s'ouvrent qu'aux archers qui les pratiquent (avec le tir compté). L'archer peut en demander l'accès depuis ses paramètres.${FL.badge(a) ? " Fléchettes : seulement pour les testeurs et partenaires." : ""}</span>`;
+    <span class="tirline">Ces disciplines ne s'ouvrent qu'aux archers qui les pratiquent (avec le tir compté). L'archer peut en demander l'accès depuis ses paramètres.${APP_ADMIN && FL.badge(a) ? " Fléchettes : seulement pour les testeurs et partenaires." : ""}</span>`;
 }
 function majDiscipline(aid, k, ouvrir) {
   const a = S.archers.find((x) => x.id === aid); if (!a || !S.canWrite) return;
@@ -3624,6 +3886,7 @@ const nzNom = (aid) => { const a = S.archers.find((x) => x.id === aid); return a
 const NZ_TYPES = { credit: "Reçu", debit: "Retiré", dotation: "Dotation initiale", achat: "Achat", remboursement: "Remboursement" };
 const NZ_STATUTS = [["brouillon", "Brouillon"], ["publie", "Publié"], ["desactive", "Désactivé"], ["archive", "Archivé"]];
 function nzPill(aid) {
+  if (!APP_ADMIN) return ""; // V.1.10.92 : la Noisette de Platine ne se voit que dans l'appli ADMIN (côté entraîneur)
   if (!NZ && !NZerr && NZ_API()) nzCharger();
   const d = nzDet(aid); if (!d?.actif) return "";
   return `<span class="badges"><span class="badge b-noisette" title="${d.visible ? "Noisette de Platine" : "Masquée par l'archer sur son profil (il garde l'accès à la boutique)"}">${nzIcone(NZ?.reglages?.badge_img)} Noisette de Platine${d.visible ? "" : " · masquée"}</span></span>`;
@@ -3643,7 +3906,7 @@ const nzImage = (file, n = 480) => new Promise((ok, ko) => {
 });
 // Fiche de l'archer : état de la Noisette et raccourcis
 function nzFicheCard(a) {
-  if (!NZ_API() || roleOf(a) === "encadrant") return "";
+  if (!NZ_API() || !APP_ADMIN || roleOf(a) === "encadrant") return "";
   if (!NZ) { if (!NZerr) nzCharger(); return NZerr ? "" : `<h2 class="sec">🌰 Noisette de Platine</h2><div class="card"><span class="tirline">Chargement…</span></div>`; }
   const d = nzDet(a.id), on = !!d?.actif;
   return `<h2 class="sec">🌰 Noisette de Platine</h2><div class="card"><div class="bar" style="flex-wrap:wrap;gap:8px;align-items:center">
@@ -3852,8 +4115,8 @@ function espaceCard(a) {
     ${modsGrid(m, (k) => `data-espm="${k}"`, p === "perso" && S.canWrite)}
     ${p === "perso" ? "" : `<span class="tirline">Choisissez « Personnalisé » pour cocher vous-même chaque partie.</span>`}
     ${disciplinesHtml(a, dis)}
-    <label class="f" for="esp-niv">Badge<select id="esp-niv" data-espniveau="1" ${dis}><option value="0">Aucun badge</option>${BADGES.map(([k, l, t], i) => `<option value="${i + 1}" ${niveauBadge(a) === i + 1 ? "selected" : ""}>${esc(l)} — ${esc(t.split(" : ")[0])}</option>`).join("")}</select></label>
-    <span class="tirline">Le badge s'affiche sous son nom, et chaque niveau garde les avantages du niveau d'en dessous. 🥉 Testeur : signaler un problème, proposer une idée, lien de l'appli Tir Parcours, options de test que tu lui ouvres. 🥈 Contributeur : en plus, thèmes et avatars exclusifs, bilan de saison. 🥇 Partenaire : en plus, fil des partenaires, carte de partenaire, stage personnalisé, contenus réservés et avant-première.</span></div>`;
+    ${APP_ADMIN ? `<label class="f" for="esp-niv">Badge<select id="esp-niv" data-espniveau="1" ${dis}><option value="0">Aucun badge</option>${BADGES.map(([k, l, t], i) => `<option value="${i + 1}" ${niveauBadge(a) === i + 1 ? "selected" : ""}>${esc(l)} — ${esc(t.split(" : ")[0])}</option>`).join("")}</select></label>
+    <span class="tirline">Le badge s'affiche sous son nom, et chaque niveau garde les avantages du niveau d'en dessous. 🥉 Testeur : signaler un problème, proposer une idée, lien de l'appli Tir Parcours, options de test que tu lui ouvres. 🥈 Contributeur : en plus, thèmes et avatars exclusifs, bilan de saison. 🥇 Partenaire : en plus, fil des partenaires, carte de partenaire, stage personnalisé, contenus réservés et avant-première.</span>` : ""}</div>`;
 }
 // Paramètres › Espace archers : trois rubriques
 let accTous = null;
@@ -4171,7 +4434,7 @@ function tendanceSvg(v) {
 function dashResRow(x) {
   const d = x.moy == null ? null : Math.round((x.score - x.moy) * 10) / 10, f = (v) => String(Math.round(v * 10) / 10).replace(".", ","), pc = (v) => (x.moy ? String(Math.round((v / x.moy) * 1000) / 10).replace(".", ",") : "0");
   const evo = d == null ? `<span class="evo">1er concours</span>` : d > 0 ? `<span class="evo up" title="Points de plus que sa moyenne précédente">▲ +${f(d)} pts <small>(+${pc(d)} %)</small></span>` : d < 0 ? `<span class="evo down" title="Points de moins que sa moyenne précédente">▼ ${f(d)} pts <small>(${pc(d)} %)</small></span>` : `<span class="evo">= stable</span>`;
-  return `<button class="row dash-res" data-archer="${x.a.id}" data-ftabgo="concours" title="Voir la progression de ${esc(fullName(x.a))} en concours"><span class="row-av">${avatarSvg(x.a, 36)}</span><span class="main"><span class="t">${esc(fullName(x.a))}</span><span class="m">${x.moy == null ? "pas de concours précédent" : `moyenne précédente ${f(x.moy)} pts sur ${x.n} concours`}${x.r.categorie ? " · " + esc(x.r.categorie) : ""}</span></span>${tendanceSvg(x.hist)}<span class="count">${esc(x.r.score)}<small> pts</small></span>${evo}<span class="hub-chev" aria-hidden="true">›</span></button>`;
+  return `<button class="row dash-res" data-archer="${x.a.id}" data-ftabgo="concours" title="Voir la progression de ${esc(fullName(x.a))} en concours"><span class="row-av">${avatarSvg(x.a, 36)}</span><span class="main"><span class="t">${esc(fullName(x.a))}${x.record ? ` <span class="tag rec">🏆 Record personnel !</span>` : ""}</span><span class="m">${x.moy == null ? "pas de concours précédent" : `moyenne précédente ${f(x.moy)} pts sur ${x.n} concours`}${x.r.categorie ? " · " + esc(x.r.categorie) : ""}</span></span>${tendanceSvg(x.hist)}<span class="count">${esc(x.r.score)}<small> pts</small></span>${evo}<span class="hub-chev" aria-hidden="true">›</span></button>`;
 }
 // V.1.10 : retours (problèmes, idées) des archers testeurs / partenaires — onglet « Retours » et rappel sur l'accueil
 const rtTous = () => (S.retours || []).filter((r) => S.archers.some((a) => a.id === r.archerId));
@@ -4191,7 +4454,7 @@ function retourRow(r) {
 let comptesL = null;
 async function loadComptes() {
   if (!window.carnetComptes || comptesL) return; comptesL = [];
-  try { comptesL = (await window.carnetComptes()) || []; if (S.tab === "accueil" && !S.seance && !S.archer) render(); } catch (e) { comptesL = []; }
+  try { comptesL = (await window.carnetComptes()) || []; } catch (e) { comptesL = []; } if ((S.tab === "accueil" || S.tab === "comptes") && !S.seance && !S.archer) render();
 }
 const comptesVu = () => Number(LS.get("carnet-comptes-vu", 0)) || Date.now() - 30 * 864e5;
 function compteEtat(c) {
@@ -4325,7 +4588,36 @@ function formRetour(id) {
   });
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-retour]"); if (b) formRetour(b.dataset.retour); });
-// V.1.10.78 : après un concours, l'accueil réclame les résultats (concours passé depuis moins de 45 jours, sans classement importé et avec des scores manquants)
+// V.1.10.78.11 : après un concours, l'accueil réclame les résultats (concours passé depuis moins de 45 jours, sans classement importé et avec des scores manquants)
+// V.1.10.80 : scores de concours envoyés par les archers depuis leur espace (script 35), à valider
+let SCP = null, SCPload = false;
+async function scpCharger(force = false) {
+  if (!window.carnetScores || ENC() || SCPload || (SCP && !force)) return; SCPload = true;
+  try { SCP = await window.carnetScores.attente(); } catch (e) { SCP = []; } SCPload = false; if (S.tab === "accueil") render();
+}
+function scoresArchersCard() {
+  if (!window.carnetScores || ENC() || !S.canWrite) return ""; if (!SCP) { scpCharger(); return ""; }
+  const l = SCP.map((p) => ({ p, c: S.concours.find((x) => x.id === p.concours_id), a: S.archers.find((x) => x.id === p.archer_id) })).filter((x) => x.c && x.a && coDuClub(x.c));
+  if (!l.length) return "";
+  return `<div class="card" data-carte="scoresArchers"><div class="hub-bar"><h3 class="hub-h">✍ Scores envoyés par tes archers</h3></div>
+    <span class="tirline">À vérifier avant de les enregistrer dans le concours (et dans leur carnet).</span>
+    <div class="list">${l.map(({ p, c, a }) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(fullName(a))} · ${esc(cTitle(c))}</span>
+      <span class="m">${esc(fmtLong(c.date))}${(p.series || []).length ? ` · ${p.series.join(" + ")}` : ""}${p.place ? ` · place ${p.place}${p.participants ? "/" + p.participants : ""}` : ""}${p.remarque ? ` · « ${esc(p.remarque)} »` : ""}</span></span>
+      <span class="count">${p.score}<small> pts</small></span><button class="btn primary" data-scp="${esc(p.concours_id)}|${esc(p.archer_id)}|valide">Valider</button><button class="btn ghost" data-scp="${esc(p.concours_id)}|${esc(p.archer_id)}|refuse">Refuser</button></div>`).join("")}</div></div>`;
+}
+async function scpTraiter(cid, aid, statut) {
+  const p = (SCP || []).find((x) => x.concours_id === cid && x.archer_id === aid), c = S.concours.find((x) => x.id === cid); if (!p || !c) return;
+  try {
+    if (statut === "valide") {
+      const r0 = (c.resultats || {})[aid] || {}, se0 = seriesOf(r0);
+      const series = (p.series || []).length ? p.series.map((v, i) => ({ distance: se0[i]?.distance ?? "", blason: se0[i]?.blason ?? "", nbFleches: se0[i]?.nbFleches ?? "", score: v })) : [{ ...(se0[0] || {}), score: p.score }];
+      const upd = { score: p.score, series, ...(p.place ? { place: p.participants ? `${p.place}/${p.participants}` : String(p.place) } : {}), ...(p.remarque && !r0.remarque ? { remarque: p.remarque } : {}) };
+      c.resultats = { ...(c.resultats || {}), [aid]: { ...r0, ...upd } }; patch("concours", c.id, { resultats: { [aid]: upd } }); syncConcoursCarnet(c, aid);
+    }
+    await window.carnetScores.traiter(cid, aid, statut); toast(statut === "valide" ? "Score enregistré dans le concours" : "Score refusé : l'archer pourra le corriger");
+  } catch (e) { toast("Impossible pour l'instant, réessaie"); }
+  await scpCharger(true); render();
+}
 function resultatsAttenteCard() {
   const today = todayISO(), depuis = addDaysISO(today, -45), ign = (prm().co || {}).resIgnores || [];
   const l = S.concours.filter((c) => coDuClub(c) && (c.dateFin || c.date) < today && (c.dateFin || c.date) >= depuis && !ign.includes(c.id) && !(c.classements || []).length)
@@ -4362,7 +4654,7 @@ function viewAccueil() {
     // V.1.10.79.4 : tendance = ses derniers scores sur le même type de concours
     const hist = S.concours.filter((c) => c.date <= lastCo.date && (!lastTypes.length || (c.types || []).some((t) => lastTypes.includes(t)))).sort((p, q) => p.date.localeCompare(q.date))
       .map((c) => num((c.resultats || {})[aid]?.score)).filter((v) => v != null).slice(-8);
-    return { a: S.archers.find((x) => x.id === aid), r, score: num(r.score), moy, n: prev.length, hist };
+    return { a: S.archers.find((x) => x.id === aid), r, score: num(r.score), moy, n: prev.length, hist, record: estRecord(aid, lastCo, r) };
   }).sort((p, q) => fullName(p.a).localeCompare(fullName(q.a), "fr")) : [];
   const card = (icon, cls, label, val, sub) => `<div class="hub-stat" data-carte="${icon === "cal" ? "statSeances" : "statMateriel"}"><div class="hub-stat-top"><span>${label}</span><i class="hub-ico ${cls}">${ICON[icon]}</i></div><b class="${cls}">${val}</b><small>${sub}</small></div>`;
   let h = clubChips() + `<button class="btn primary dash-chrono" data-act="chrono">⏱ Lancer le chrono d'entraînement</button><div class="head"><span class="pill">Tableau de bord</span><h2>${(ENC() ? ENC().nom : prm().nom) ? "Bonjour " + esc(ENC() ? ENC().nom : prm().nom) : "Bonjour"}</h2><span class="m">${esc(fmtLong(today))}</span></div>${(() => { const k = feteActive(); return k ? banniereFete(k, prm().fetes, BLOB_BASE, prm().fetesMessage !== false) : ""; })()}
@@ -4370,6 +4662,7 @@ function viewAccueil() {
       ${card("cal", "c-cyan", "Séances du mois", sessM.length, `${upcoming.length ? "prochaine : " + dObj(upcoming[0].date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "aucune prévue"}`)}
       ${ENC() ? "" : card("wrench", aRep ? "c-red" : "c-green", "Matériel à réparer", aRep, `${mat.filter(estPrete).length} prêté${mat.filter(estPrete).length > 1 ? "s" : ""} sur ${mat.length}`)}
     </div>
+    ${ENC() || !S.canWrite ? "" : scoresArchersCard()}
     ${ENC() || !S.canWrite ? "" : resultatsAttenteCard()}
     <div class="hub-grid">
       <div class="card" data-carte="seances"><div class="hub-bar"><h3 class="hub-h">Séances à venir</h3><button class="btn ghost" data-tab="seances">Tout voir</button></div>
@@ -4382,10 +4675,11 @@ function viewAccueil() {
     </div>
     ${ENC() ? "" : (() => { const l = S.archers.filter((x) => !x.archive).flatMap((x) => demandesDe(x).map((d) => [x, d])).sort((p, q) => byName(p[0], q[0]));
       return l.length ? `<div class="card" data-carte="demandes"><div class="hub-bar"><h3 class="hub-h">🙋 Demandes d'accès des archers</h3></div><div class="list">${l.map(([x, [k, lib]]) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(fullName(x))}</span><span class="m">demande ${lib}</span></span>${S.canWrite ? `<button class="btn primary" data-disc-ok="${k}" data-aid="${x.id}">Accepter</button><button class="btn" data-disc-non="${k}" data-aid="${x.id}">Refuser</button>` : ""}</div>`).join("")}</div></div>` : ""; })()}
-    ${ENC() || !S.canWrite ? "" : comptesCard()}
+    ${ENC() || !S.canWrite ? "" : supportCoachCard(true)}
+    ${ENC() || !S.canWrite || (estAdmin() && !APP_ADMIN) ? "" : comptesCard()}
     ${ENC() || !S.canWrite ? "" : inscriptionsCard()}
     ${ENC() || !S.canWrite ? "" : rgpdCard()}
-    ${ENC() ? "" : retoursCard()}
+    ${ENC() || !APP_ADMIN ? "" : retoursCard()}
     ${ENC() ? "" : espaceArchersCard(inC)}
     ${todoL.length ? `<details class="card hub-todo"><summary><i class="hub-ico c-cyan">${ICON.list}</i><b>${todoL.length} exercice${todoL.length > 1 ? "s" : ""} attribué${todoL.length > 1 ? "s" : ""} pas encore fait${todoL.length > 1 ? "s" : ""}</b><span class="grow"></span><span class="hub-chev" aria-hidden="true">›</span></summary>
       <div class="list">${todoL.map((x) => { const d = docOf(x.documentId), se = S.seances.find((y) => y.id === x.seanceId), a = S.archers.find((y) => y.id === x.archerId);
@@ -4664,11 +4958,13 @@ function espaceArchersCard(inC) {
   const ann = S.annonces.filter((n) => S.club === "all" || !(n.clubIds || []).length || n.clubIds.includes(S.club)).sort((a, b) => (annActive(b) ? 2 : annProg(b) ? 1 : 0) - (annActive(a) ? 2 : annProg(a) ? 1 : 0) || (b.important ? 1 : 0) - (a.important ? 1 : 0) || (b.date || "").localeCompare(a.date || ""));
   const docs = S.documents.filter((d) => ((d.partageClubs || []).length && (S.club === "all" || d.partageClubs.includes("*") || d.partageClubs.includes(S.club))) || (S.club === "all" && (d.partageBadges || []).length)).sort((a, b) => (b.partageLe || 0) - (a.partageLe || 0));
   const prop = S.seances.filter((s) => s.public && s.date >= today && inC(s.clubId)).sort((a, b) => (a.date + (a.heure || "")).localeCompare(b.date + (b.heure || ""))).slice(0, 6);
-  return `<div class="bar" style="align-items:center"><h2 class="sec" style="margin:0">Espace des archers</h2><span class="grow"></span>${NZ_API() ? `<button class="btn" data-act="nz-open">🌰 Noisette de Platine</button>` : ""}</div><div class="hub-grid">
+  return `<div class="bar" style="align-items:center"><h2 class="sec" style="margin:0">Espace des archers</h2><span class="grow"></span>${NZ_API() && APP_ADMIN ? `<button class="btn" data-act="nz-open">🌰 Noisette de Platine</button>` : ""}</div><div class="hub-grid">
     <div class="card"><div class="hub-bar"><h3 class="hub-h">Infos importantes</h3>${S.canWrite ? `<button class="btn" data-act="new-annonce">+ Nouvelle info</button>` : ""}</div>
-      ${ann.length ? `<div class="list">${ann.map((n) => `<button class="row ann-row${annActive(n) ? "" : " past"}" data-annonce="${n.id}"><span class="main"><span class="t">${annProg(n) ? `<span class="tag today">⏰ Programmée le ${esc(dObj(n.publieLe).toLocaleDateString("fr-FR"))}</span> ` : ""}${n.important ? '<span class="tag imp">Important</span> ' : ""}${esc(n.titre || "Info")}</span>
-        ${n.texte ? `<span class="m">${esc(n.texte.slice(0, 120))}${n.texte.length > 120 ? "…" : ""}</span>` : ""}<span class="m">${esc(clubsLab(n.clubIds))}${n.jusquau ? ` · ${annActive(n) ? "jusqu'au" : "terminée le"} ${esc(dObj(n.jusquau).toLocaleDateString("fr-FR"))}` : ""}</span></span><span class="count" aria-hidden="true">›</span></button>`).join("")}</div>`
-        : `<p class="notice">Les infos que tu écris ici s'affichent en haut de l'accueil des archers de chaque club concerné (date du concours du club, fermeture du gymnase, licences à renouveler…).</p>`}
+      ${(() => { const ligne = (n) => `<button class="row ann-row${annActive(n) ? "" : " past"}" data-annonce="${n.id}"><span class="main"><span class="t">${annProg(n) ? `<span class="tag today">⏰ Programmée le ${esc(dObj(n.publieLe).toLocaleDateString("fr-FR"))}</span> ` : ""}${n.important ? '<span class="tag imp">Important</span> ' : ""}${esc(n.titre || "Info")}</span>
+        ${n.texte ? `<span class="m">${esc(n.texte.slice(0, 120))}${n.texte.length > 120 ? "…" : ""}</span>` : ""}<span class="m">${esc(clubsLab(n.clubIds))}${n.jusquau ? ` · ${annActive(n) ? "jusqu'au" : "terminée le"} ${esc(dObj(n.jusquau).toLocaleDateString("fr-FR"))}` : ""}</span></span><span class="count" aria-hidden="true">›</span></button>`, enCours = ann.filter((n) => annActive(n) || annProg(n)), arch = ann.filter((n) => !annActive(n) && !annProg(n)).sort((a, b) => (b.jusquau || "").localeCompare(a.jusquau || ""));
+        // V.1.10.95 : les infos terminées passent dans les archives (repliées) ; les archers ne les voient plus
+        return ann.length ? `${enCours.length ? `<div class="list">${enCours.map(ligne).join("")}</div>` : `<p class="tirline">Aucune info en cours.</p>`}${arch.length ? `<details class="pick" style="margin-top:6px"><summary>🗄 Archives (${arch.length}) · infos terminées, que les archers ne voient plus</summary><div class="list" style="padding:8px">${arch.map(ligne).join("")}</div></details>` : ""}`
+        : `<p class="notice">Les infos que tu écris ici s'affichent en haut de l'accueil des archers de chaque club concerné (date du concours du club, fermeture du gymnase, licences à renouveler…).</p>`; })()}
       <div class="hub-bar" style="margin-top:6px"><h3 class="hub-h">Documents partagés</h3>${S.canWrite ? `<button class="btn" data-act="new-partage">+ Partager un document</button>` : ""}</div>
       ${docs.length ? `<div class="list">${docs.map((d) => `<div class="row"><span class="thumb">${KIND_LAB[kind(d.contentType)] || "DOC"}</span><span class="main"><button class="lnk" data-doc="${d.id}">${esc(d.titre || d.nomFichier)}</button><span class="m">${esc([(d.partageClubs || []).length ? clubsLab(d.partageClubs) : "", d.clubsLe && d.clubsLe > todayISO() ? "★ Avant-première, clubs le " + fmtDateL(d.clubsLe) : (d.partageBadges || []).length ? "★ Réservé aux " + d.partageBadges.map((b) => BADGE_GROUPES[b] || b).join(" et ") : ""].filter(Boolean).join(" · "))}</span></span>
         ${S.canWrite ? `<button class="btn ghost" data-partage="${d.id}">Modifier</button>` : ""}</div>`).join("")}</div>`
@@ -4953,7 +5249,7 @@ function viewArcher() {
     ${(() => { const ms = pretsOf(a.id); return ms.length ? `<div class="notice" style="font-family:var(--font-body)">Matériel prêté : ${ms.map((m) => `${esc(matShort(m))} (${[tailleTxt(m), m.puissance ? m.puissance + " lbs" : "", m.modele, clubName(m.clubId)].filter(Boolean).map(esc).join(", ")})`).join(" · ")}</div>` : ""; })()}
     <div class="card"><label class="f" for="archer-notes">Notes techniques et objectifs</label>
       <textarea id="archer-notes" placeholder="Points à travailler, réglages, objectifs de la saison…" ${S.canWrite ? "" : "readonly"}>${esc(a.notes || "")}</textarea></div>`,
-    seances: () => programmeCard(a) + (aAvantage(a, "points") ? pointsTirCard(a) : "") + seancesArcherCard(a),
+    seances: () => programmeCard(a) + (APP_ADMIN && aAvantage(a, "points") ? pointsTirCard(a) : "") + seancesArcherCard(a),
     concours: () => `    ${archerConcours(a)}
     ${progressScores(a)}`,
     technique: () => `    ${evs.length >= 2 ? (() => {
@@ -5094,6 +5390,8 @@ function docRow(d, withFolder = false) {
   const k = kind(d.contentType);
   let meta = withFolder ? [folderName(d.dossierId), d.description ? d.description.slice(0, 90) : ""].filter(Boolean).join(" · ") : (d.description ? d.description.slice(0, 120) : d.nomFichier);
   if (d.canva?.designId) meta = ["Canva" + (d.canva.majLe ? ", à jour le " + fmtDT(d.canva.majLe) : ""), meta !== d.nomFichier ? meta : ""].filter(Boolean).join(" · ");
+  if (d.origine?.de) meta = ["Reçu de " + d.origine.de, meta].filter(Boolean).join(" · ");
+  if (["tous", "certains"].includes(d.partageEnt?.mode)) meta = "👥 " + meta;
   return `<button class="row" data-doc="${d.id}">${k === "img" ? `<img class="thumb" src="${esc(blobUrl(d))}" alt="" loading="lazy">` : `<span class="thumb">${KIND_LAB[k]}</span>`}
     <span class="main"><span class="t">${esc(d.titre || d.nomFichier)}</span><span class="m">${esc(meta || d.nomFichier)}</span></span>
     <span class="tirline">${k === "yt" ? "YouTube" : fmtSize(d.taille || 0)}</span></button>`;
@@ -5326,7 +5624,7 @@ function demanderCode(suite) {
 }
 // V.1.9 : l'entraîneur est aussi archer → il relie sa fiche à son compte et passe d'un mode à l'autre sur le même appareil
 let monAcces = null;
-async function chargerMonAcces() { try { monAcces = (await window.carnetAcces.moi()) || []; } catch (e) { monAcces = []; } if (S.tab === "parametres") render(); }
+async function chargerMonAcces() { try { monAcces = (await window.carnetAcces.moi()) || []; } catch (e) { monAcces = []; } if (S.tab === "parametres" || (APP_ADMIN && ["themes", "admin"].includes(S.tab))) render(); }
 // V.1.7.7 : mode maintenance, seulement sur ordinateur (souris et grand écran) : les archers passent hors ligne pendant une mise à jour
 const estOrdi = () => matchMedia("(pointer: fine)").matches && innerWidth >= 1000;
 let maintEtat = null;
@@ -5352,7 +5650,7 @@ function prevenirCard() {
   const ars = S.archers.filter((a) => a.actif !== false && (cl === "all" || (a.clubIds || []).includes(cl))).sort(byName);
   const nums = [...new Set(ars.flatMap((a) => [par !== "parents" ? telNorm(a.tel) : "", par !== "archers" ? telNorm(a.tel2) : ""]).filter((x) => x.length >= 8))];
   const sans = ars.filter((a) => !telNorm(a.tel) && !telNorm(a.tel2));
-  const txt = S.prevTexte ?? PREV_MODELES.find(([k]) => k === m)[2].replace(/Cédric$/, prm().nom || "Cédric");
+  const txt = S.prevTexte ?? PREV_MODELES.find(([k]) => k === m)[2].replace(/Cédric$/, prm().nom || "");
   return `<h2 class="sec">Prévenir mes archers</h2><div class="card">
     <span class="tirline" style="margin:0">En cas de problème sur l'appli, un SMS ou un message WhatsApp prêt à envoyer. Ça marche même si l'appli ou Supabase sont en panne.</span>
     <div class="chips" role="group" aria-label="Club">${[["all", "Tous les clubs"], ...S.clubs.map((c) => [c.id, c.nom])].map(([k, l]) => `<button class="chip" data-prevclub="${k}" aria-pressed="${cl === k}">${esc(l)}</button>`).join("")}</div>
@@ -5362,11 +5660,12 @@ function prevenirCard() {
     <span class="tirline" style="margin:0"><b>${nums.length} numéro${nums.length > 1 ? "s" : ""}</b>${sans.length ? ` · ${sans.length} archer${sans.length > 1 ? "s" : ""} sans numéro : ${sans.slice(0, 8).map((a) => esc(a.prenom || fullName(a))).join(", ")}${sans.length > 8 ? "…" : ""} (à compléter sur leur fiche)` : ""}</span>
     <div class="bar"><button class="btn primary" data-act="prev-sms" ${nums.length ? "" : "disabled"}>📱 Ouvrir les SMS</button><button class="btn" data-act="prev-wa">WhatsApp</button><button class="btn ghost" data-act="prev-copie-num" ${nums.length ? "" : "disabled"}>Copier les numéros</button><button class="btn ghost" data-act="prev-copie-txt">Copier le message</button></div>
     <span class="tirline" style="margin:0">Le SMS s'ouvre sur ton téléphone avec tous les numéros : tu n'as plus qu'à envoyer. Avec beaucoup de numéros, certains téléphones envoient un message de groupe : tu peux aussi copier les numéros.</span>
-    <h3 class="hub-h" style="margin-top:8px">Bandeau d'alerte</h3>
-    <span class="tirline" style="margin:0">Un message en haut de l'appli, chez tous les archers, <b>même si Supabase est en panne</b> (il est rangé avec l'appli sur GitHub). <span id="alerte-etat"></span></span>
-    <div class="bar"><button class="btn" data-act="alerte-mettre">Préparer le bandeau avec ce message</button><button class="btn ghost" data-act="alerte-retirer">Préparer le retrait du bandeau</button></div>
+    ${APP_ADMIN ? alerteBloc() : ""}
     <div id="alerte-prep"></div></div>`;
 }
+const alerteBloc = () => `<h3 class="hub-h" style="margin-top:8px">Bandeau d'alerte</h3>
+    <span class="tirline" style="margin:0">Un message en haut de l'appli, chez tous les archers, <b>même si Supabase est en panne</b> (il est rangé avec l'appli sur GitHub). <span id="alerte-etat"></span></span>
+    <div class="bar"><button class="btn" data-act="alerte-mettre">Préparer le bandeau avec ce message</button><button class="btn ghost" data-act="alerte-retirer">Préparer le retrait du bandeau</button></div>`;
 function alertePrep(actif) {
   const msg = ($("#prev-txt")?.value || "").trim(), json = JSON.stringify(actif ? { actif: true, message: msg, date: todayISO() } : { actif: false, message: "", date: todayISO() }, null, 2);
   const url = `https://github.com/cedr-cmyk/${siteRepo()}/edit/main/alerte.json`;
@@ -5413,15 +5712,177 @@ lireAlerte().then((x) => {
   b.querySelector("button").onclick = () => { b.remove(); try { sessionStorage.setItem("alerte-fermee", x.date + x.message); } catch (e) {} };
   document.body.prepend(b);
 });
+// ---------- V.1.10.81 : espaces entraîneurs (script 36) ----------
+// Chaque entraîneur a son propre carnet, isolé des autres. L'administrateur (Dumoulin Consulting) crée les espaces
+// par code d'invitation et voit un résumé de chacun, jamais les données des archers.
+let ADM = null, admListe = null, admErr = "", admCode = null;
+async function chargerRole() { ADM = { charge: true }; try { ADM = (await window.carnetAdmin.role()) || { admin: false }; } catch (e) { ADM = { admin: false, script: /mon_role|function/i.test(e.message) }; } if (typeof S !== "undefined" && S.db) render(); }
+// tant que le script 36 n'est pas lancé, on garde l'ancien fonctionnement (un seul entraîneur = administrateur)
+const estAdmin = () => { if (ENC() || !window.carnetAdmin) return false; if (ADM === null) chargerRole(); return !!(ADM?.admin || ADM?.script); };
+let supListe = {};
+async function chargerAdm() { admErr = ""; try { admListe = await window.carnetAdmin.liste(); } catch (e) { admListe = null; admErr = e.message; }
+  try { supListe = window.carnetSupport ? (await window.carnetSupport.liste()) || {} : {}; } catch (e) { supListe = {}; } // script 37 pas encore lancé
+  if (S.tab === "parametres" || S.tab === "admin") render(); }
+const admHeure = (ms) => new Date(ms).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+function supBoutons(c) {
+  if (c.moi || !window.carnetSupport) return "";
+  const x = supListe[c.uid];
+  if (x?.statut === "accorde" && x.expireLe > Date.now()) return `<span class="tirline" style="margin:0">🛟 Accès support ouvert jusqu'au ${admHeure(x.expireLe)}</span><button class="btn primary" data-act="adm-sup-ouvrir" data-uid="${esc(c.uid)}">👁 Ouvrir son carnet</button>`;
+  if (x?.statut === "demande") return `<span class="tirline" style="margin:0">🛟 Demande envoyée le ${admHeure(x.demandeLe)}, en attente de sa réponse</span><button class="btn ghost" data-act="adm-sup-copier" data-uid="${esc(c.uid)}">Copier le message</button>`;
+  return `${x?.statut === "refuse" ? `<span class="tirline" style="margin:0">Dernière demande refusée</span>` : ""}<button class="btn ghost" data-act="adm-sup-demander" data-uid="${esc(c.uid)}">🛟 Demander l'accès</button>`;
+}
+function supMessage(c) {
+  return `Bonjour,\n\nPour régler le problème sur ton Carnet d'entraînement, j'ai besoin de voir ton carnet.\n1. Ouvre ${location.origin + location.pathname}\n2. Sur ton accueil, la carte « Demande d'assistance » te propose d'autoriser l'accès.\n\nL'accès est en lecture seule : je ne peux rien modifier. Il se coupe tout seul à la fin de la durée que tu choisis, et tu peux le couper avant. Tu vois aussi chaque fois que j'ouvre ton carnet.\n\n${prm().nom || "Dumoulin Consulting"}\nDumoulin Consulting · dumoulin-consulting@caramail.fr`;
+}
+function formSupDemander(c) {
+  sheet("Demander l'accès à son carnet", `<span class="tirline">Pour <b>${esc(c.carnet || c.nom || c.email)}</b>. L'entraîneur voit ta demande sur son accueil et choisit d'autoriser (1, 3 ou 7 jours, en lecture seule) ou de refuser.</span>
+    <label class="f" for="sup-msg">Pourquoi ? (il le lira)<textarea id="sup-msg" name="msg" rows="3" maxlength="500" placeholder="Ex. Pour comprendre pourquoi les séances de décembre ne s'affichent pas"></textarea></label>`, {
+    saveLabel: "Envoyer la demande",
+    onSave(fd) {
+      window.carnetSupport.demander(c.uid, String(fd.get("msg") || "").trim()).then((l) => { supListe = l || supListe; copier(supMessage(c), "Demande enregistrée · message copié : envoie-le à l'entraîneur"); render(); }).catch((e) => toast("Impossible : " + e.message));
+    },
+  });
+}
+const admDate = (ms) => (ms ? new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "jamais");
+function entraineursView() {
+  if (ADM?.script) return `<p class="notice">Lance d'abord le script Supabase <b>36-espaces-entraineurs.sql</b> pour gérer les espaces entraîneurs.</p>`;
+  if (admListe === null && !admErr) { admListe = undefined; chargerAdm(); }
+  if (admErr) return `<p class="notice">Impossible de charger : ${esc(admErr)}</p><button class="btn" data-act="adm-refresh">Réessayer</button>`;
+  if (!admListe) return `<p class="notice">Chargement…</p>`;
+  const L = admListe.entraineurs || [], I = admListe.invitations || [];
+  return `<p class="tirline" style="margin:0">Chaque entraîneur a son propre carnet : ses clubs, ses archers, ses séances. Les espaces sont séparés : personne ne voit les données d'un autre. Toi, en administrateur, tu vois ici un résumé de chaque espace, sans les données des archers.</p>
+    <h2 class="sec">Ouvrir un espace entraîneur</h2>
+    <div class="card"><span class="tirline" style="margin:0">Crée un code, puis donne-le à l'entraîneur. Il se crée un compte sur le carnet avec son adresse mail, puis tape le code : son carnet s'ouvre, vide, prêt à recevoir ses clubs et ses archers.</span>
+      <div class="bar"><button class="btn primary" data-act="adm-inviter">+ Créer un code entraîneur</button></div>
+      ${admCode ? `<div class="notice" style="display:grid;gap:6px"><span>Code pour <b>${esc(admCode.nom)}</b> :</span><b style="font-size:1.6rem;letter-spacing:.15em">${esc(admCode.code)}</b><div class="bar"><button class="btn" data-act="adm-copier">Copier le message pour l'entraîneur</button></div></div>` : ""}
+      ${I.length ? `<h3 class="hub-h" style="margin-top:8px">Codes pas encore utilisés</h3>${I.map((i) => `<div class="bar"><span class="tirline" style="margin:0"><b style="letter-spacing:.1em">${esc(i.code)}</b> · ${esc(i.nom)}${i.email ? " · " + esc(i.email) : ""} · créé le ${admDate(i.creeLe)}</span><span class="grow"></span><button class="btn ghost" data-act="adm-annuler" data-code="${esc(i.code)}">Annuler</button></div>`).join("")}` : ""}</div>
+    <h2 class="sec">Espaces entraîneurs (${L.length})</h2>
+    ${L.map((c) => `<div class="card"${c.actif ? "" : ` style="opacity:.6"`}><div class="bar"><b>${esc(c.carnet || c.nom || c.email || "Entraîneur")}</b>${c.admin ? `<span class="pill">Administrateur</span>` : ""}${c.actif ? "" : `<span class="pill">Suspendu</span>`}<span class="grow"></span>
+        ${c.moi || c.admin ? "" : `<button class="btn ${c.actif ? "ghost" : ""}" data-act="adm-actif" data-uid="${esc(c.uid)}" data-on="${c.actif ? 0 : 1}">${c.actif ? "Suspendre" : "Réactiver"}</button>`}</div>
+      <span class="tirline" style="margin:0">${esc(c.email || "")}${c.nom && c.nom !== c.carnet ? " · invité sous le nom « " + esc(c.nom) + " »" : ""}</span>
+      <span class="tirline" style="margin:0">${c.clubs.length ? "Clubs : " + c.clubs.map(esc).join(", ") : "Aucun club pour l'instant"} · ${c.archers} archer${c.archers > 1 ? "s" : ""} · ${c.comptesArchers} compte${c.comptesArchers > 1 ? "s" : ""} archer${c.encadrants ? ` · ${c.encadrants} encadrant${c.encadrants > 1 ? "s" : ""}` : ""}</span>
+      <span class="tirline" style="margin:0">Dernière connexion : ${admDate(c.derniere)} · dernière modification : ${admDate(c.activite)}${ADMSTO?.fichiers ? ` · fichiers : ${ADMSTO.fichiers[c.uid]?.n || 0} (${mo(+ADMSTO.fichiers[c.uid]?.octets || 0)})` : ""}</span>
+      ${c.moi ? "" : `<div class="bar" style="flex-wrap:wrap">${supBoutons(c)}</div>`}</div>`).join("")}
+    <p class="tirline">« Suspendre » coupe l'accès de l'entraîneur à son carnet ; ses données sont gardées, et « Réactiver » lui rend tout.</p>
+    <p class="tirline">🛟 Pour l'aider sur un problème : « Demander l'accès », puis envoie-lui le message copié. Quand il accepte, « Ouvrir son carnet » l'ouvre dans un nouvel onglet, en lecture seule, le temps qu'il a choisi.</p>`;
+}
+function formAdmInviter() {
+  sheet("Code entraîneur", `<label class="f" for="adm-nom">Nom de l'entraîneur ou du club<input type="text" id="adm-nom" name="nom" required maxlength="80" placeholder="Ex. Marie Dupont – Club de Niort"></label>
+    <label class="f" for="adm-mail">Son adresse mail (facultatif, pour t'en souvenir)<input type="email" id="adm-mail" name="email" maxlength="120"></label>
+    <span class="tirline">Le code ne sert qu'une fois. Tu peux l'annuler tant qu'il n'est pas utilisé.</span>`, {
+    saveLabel: "Créer le code",
+    onSave(fd) {
+      const nom = String(fd.get("nom") || "").trim(); if (!nom) { toast("Indique le nom de l'entraîneur"); return false; }
+      window.carnetAdmin.inviter(nom, String(fd.get("email") || "").trim()).then((code) => { admCode = { code, nom }; chargerAdm(); }).catch((e) => toast("Impossible : " + e.message));
+    },
+  });
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-act^='adm-']"); if (!t || !window.carnetAdmin) return;
+  const a = t.dataset.act;
+  if (a === "adm-refresh") { admListe = null; admErr = ""; render(); }
+  else if (a === "adm-inviter") formAdmInviter();
+  else if (a === "adm-copier" && admCode) copier(`Bonjour ${admCode.nom},\n\nVoici ton accès au Carnet d'entraînement :\n1. Ouvre ${location.origin + location.pathname}\n2. Crée ton compte avec ton adresse mail et confirme-la.\n3. Tape ce code entraîneur : ${admCode.code}\n\nTon carnet s'ouvre alors, prêt pour tes clubs et tes archers.\n\n${prm().nom || "Dumoulin Consulting"}\nDumoulin Consulting · dumoulin-consulting@caramail.fr`, "Message copié");
+  else if (a === "adm-annuler") window.carnetAdmin.annuler(t.dataset.code).then(() => { if (admCode?.code === t.dataset.code) admCode = null; toast("Code annulé"); chargerAdm(); }).catch((err) => toast("Impossible : " + err.message));
+  else if (a === "adm-sup-demander" || a === "adm-sup-copier" || a === "adm-sup-ouvrir") {
+    const c = (admListe?.entraineurs || []).find((x) => x.uid === t.dataset.uid); if (!c) return;
+    if (a === "adm-sup-demander") formSupDemander(c);
+    else if (a === "adm-sup-copier") copier(supMessage(c), "Message copié");
+    else window.carnetSupport.ouvrir(c.uid);
+  }
+  else if (a === "adm-actif") { const on = t.dataset.on === "1"; window.carnetAdmin.actif(t.dataset.uid, on).then(() => { toast(on ? "Espace réactivé" : "Espace suspendu"); chargerAdm(); }).catch((err) => toast("Impossible : " + err.message)); }
+});
+// ---------- V.1.10.82 : accès support (script 37), côté entraîneur ----------
+let supMoi = null;
+async function chargerSupMoi() { supMoi = { charge: true }; try { supMoi = (await window.carnetSupport.maDemande()) || {}; } catch (e) { supMoi = {}; } render(); }
+function supportCoachCard(accueil) {
+  if (ENC() || !window.carnetSupport || estAdmin()) return "";
+  if (supMoi === null) { chargerSupMoi(); return ""; }
+  const d = supMoi.demande, vus = supMoi.consultations || [];
+  if (!d && (accueil || !vus.length)) return "";
+  const vusTxt = vus.length ? `<span class="tirline" style="margin:0">Consultations de Dumoulin Consulting : ${vus.slice(0, 5).map(admHeure).join(", ")}${vus.length > 5 ? "…" : ""}</span>` : "";
+  const corps = !d ? `<span class="tirline" style="margin:0">Aucun accès ouvert.</span>${vusTxt}`
+    : d.statut === "demande" ? `<span class="tirline" style="margin:0">Dumoulin Consulting demande à voir ton carnet pour t'aider${d.message ? ` : « ${esc(d.message)} »` : "."}</span>
+      <span class="tirline" style="margin:0">L'accès est <b>en lecture seule</b> (rien ne peut être modifié), il se coupe tout seul à la fin de la durée choisie, et tu vois chaque consultation.</span>
+      <div class="bar" style="flex-wrap:wrap"><button class="btn primary" data-act="sup-oui" data-id="${d.id}" data-j="1">Autoriser 1 jour</button><button class="btn" data-act="sup-oui" data-id="${d.id}" data-j="3">3 jours</button><button class="btn" data-act="sup-oui" data-id="${d.id}" data-j="7">7 jours</button><span class="grow"></span><button class="btn ghost" data-act="sup-non" data-id="${d.id}">Refuser</button></div>`
+    : `<span class="tirline" style="margin:0">🛟 Dumoulin Consulting peut voir ton carnet, en lecture seule, jusqu'au <b>${admHeure(d.expireLe)}</b>.</span>${vusTxt}
+      <div class="bar"><button class="btn" data-act="sup-couper">Couper l'accès maintenant</button></div>`;
+  return accueil ? `<div class="card" data-carte="assistance"><div class="hub-bar"><h3 class="hub-h">🛟 Demande d'assistance</h3></div>${corps}</div>`
+    : `<h2 class="sec">Assistance Dumoulin Consulting</h2><div class="card">${corps}</div>`;
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-act^='sup-']"); if (!t || !window.carnetSupport) return;
+  const a = t.dataset.act, fin = (r, msg) => { supMoi = r || {}; toast(msg); render(); };
+  const err = (x) => toast("Impossible : " + x.message);
+  if (a === "sup-oui") window.carnetSupport.repondre(Number(t.dataset.id), true, Number(t.dataset.j)).then((r) => fin(r, `Accès ouvert pour ${t.dataset.j} jour${t.dataset.j > 1 ? "s" : ""}, en lecture seule`)).catch(err);
+  else if (a === "sup-non") window.carnetSupport.repondre(Number(t.dataset.id), false).then((r) => fin(r, "Demande refusée")).catch(err);
+  else if (a === "sup-couper") window.carnetSupport.couper().then((r) => fin(r, "Accès coupé")).catch(err);
+});
+// bandeau en mode support (côté administrateur, onglet à part)
+(function supportBar() {
+  const essai = setInterval(() => { const e = ENC(); if (!e || !document.body) return; clearInterval(essai); if (!e.support) return;
+    const b = document.createElement("div"); b.id = "ape-bar";
+    b.innerHTML = `<span>🛟 Assistance : carnet de <b>${esc(e.entraineur)}</b>, en lecture seule${e.expireLe ? ` · accès jusqu'au ${admHeure(e.expireLe)}` : ""}</span><button class="btn" type="button">Fermer et revenir à mon carnet</button>`;
+    b.querySelector("button").onclick = () => window.carnetSupport.quitter();
+    document.body.prepend(b);
+  }, 400);
+  setTimeout(() => clearInterval(essai), 60000);
+})();
+// ---------- V.1.10.84 : tableau de bord administrateur (onglet « 🛡 Admin », sur ordinateur seulement) ----------
+// Tout ce qui concerne l'appli entière : les espaces entraîneurs, les codes, l'assistance, la place prise, la maintenance.
+const LIM_BASE = 500 * 1048576, LIM_FICHIERS = 1024 * 1048576; // Supabase gratuit : 500 Mo de base, 1 Go de fichiers
+let ADMSTO = null;
+async function chargerSto() { try { ADMSTO = (await window.carnetAdmin.stockage()) || {}; } catch (e) { ADMSTO = { erreur: /admin_stockage|function/i.test(e.message) ? "script" : e.message }; } if (S.tab === "admin") render(); }
+const adminOrdi = () => estAdmin() && !ADM?.script && estOrdi();
+const mo = (o) => (o >= 1073741824 ? (o / 1073741824).toFixed(2).replace(".", ",") + " Go" : (o / 1048576).toFixed(o < 10485760 ? 1 : 0).replace(".", ",") + " Mo");
+function jauge(lib, val, max) {
+  const p = Math.min(100, Math.round((val / max) * 100)), coul = p >= 80 ? "#DC2626" : p >= 60 ? "#D97706" : "var(--accent)";
+  return `<div style="display:grid;gap:4px"><div class="bar" style="margin:0"><span>${lib}</span><span class="grow"></span><b>${mo(val)}</b><span class="tirline" style="margin:0">sur ${mo(max)} · ${p} %</span></div>
+    <div style="height:10px;border-radius:6px;background:rgba(127,127,127,.25);overflow:hidden"><div style="height:100%;width:${p}%;background:${coul}"></div></div></div>`;
+}
+function viewAdmin() {
+  if (ADM === null || ADM?.charge) { estAdmin(); return `<p class="notice">Chargement…</p>`; }
+  if (admListe === null && !admErr) { admListe = undefined; chargerAdm(); }
+  if (ADMSTO === null) { ADMSTO = { charge: true }; chargerSto(); }
+  if (monAcces === null && window.carnetAcces?.moi) { monAcces = []; chargerMonAcces(); } // utile à la carte Maintenance
+  const L = admListe?.entraineurs || [], I = admListe?.invitations || [], st = ADMSTO || {};
+  const actifs = L.filter((c) => c.actif), somme = (k) => actifs.reduce((n, c) => n + (+c[k] || 0), 0);
+  const supEnCours = Object.values(supListe || {}).filter((x) => x.statut === "demande" || (x.statut === "accorde" && x.expireLe > Date.now())).length;
+  const octets = Object.values(st.fichiers || {}).reduce((n, x) => n + (+x.octets || 0), 0);
+  const tuile = (v, l) => `<div class="card" style="gap:2px;align-items:flex-start"><b style="font-size:1.8rem;line-height:1.1">${v}</b><span class="tirline" style="margin:0">${l}</span></div>`;
+  // points d'attention
+  const MOIS = 30 * 86400000, alertes = [];
+  actifs.filter((c) => !c.admin && (!c.activite || Date.now() - c.activite > MOIS)).forEach((c) => alertes.push(`💤 <b>${esc(c.carnet || c.nom || c.email)}</b> n'a rien modifié depuis plus d'un mois${c.activite ? "" : " (carnet encore vide)"}.`));
+  I.filter((i) => Date.now() - i.creeLe > 14 * 86400000).forEach((i) => alertes.push(`🔑 Le code <b>${esc(i.code)}</b> (${esc(i.nom)}) n'est toujours pas utilisé, 2 semaines après sa création.`));
+  Object.entries(supListe || {}).filter(([, x]) => x.statut === "demande").forEach(([uid]) => { const c = L.find((y) => y.uid === uid); alertes.push(`🛟 Demande d'assistance en attente de réponse${c ? " chez <b>" + esc(c.carnet || c.nom || c.email) + "</b>" : ""}.`); });
+  if (st.base && st.base / LIM_BASE >= 0.8) alertes.push(`⚠️ La base approche de la limite gratuite de Supabase (${mo(st.base)} sur ${mo(LIM_BASE)}).`);
+  if (octets && octets / LIM_FICHIERS >= 0.8) alertes.push(`⚠️ Les fichiers approchent de la limite gratuite de Supabase (${mo(octets)} sur ${mo(LIM_FICHIERS)}).`);
+  const sb = (window.CARNET_CONFIG?.supabaseUrl || "").match(/https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
+  return `<div class="head"><span class="pill">Administration · Dumoulin Consulting</span><h2>🛡 Tableau de bord</h2><span class="m">Toute l'appli d'un coup d'œil. Sans les données des archers : pour aider un entraîneur, passe par « Demander l'accès ».</span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+      ${tuile(actifs.length, `espace${actifs.length > 1 ? "s" : ""} entraîneur actif${actifs.length > 1 ? "s" : ""}${L.length > actifs.length ? ` · ${L.length - actifs.length} suspendu${L.length - actifs.length > 1 ? "s" : ""}` : ""}`)}
+      ${tuile(somme("archers"), "archers dans les carnets")}${tuile(somme("comptesArchers"), "comptes archers reliés")}${tuile(somme("encadrants"), "encadrants")}
+      ${tuile(actifs.reduce((n, c) => n + (c.clubs || []).length, 0), "clubs")}${tuile(I.length, `code${I.length > 1 ? "s" : ""} entraîneur en attente`)}${tuile(supEnCours, "assistance en cours")}</div>
+    <h2 class="sec">Points d'attention</h2>
+    <div class="card">${alertes.length ? alertes.map((a) => `<span class="tirline" style="margin:0">${a}</span>`).join("") : `<span class="tirline" style="margin:0">✓ Rien à signaler.</span>`}</div>
+    <h2 class="sec">Place utilisée (Supabase)</h2>
+    <div class="card">${st.charge ? `<span class="tirline">Lecture…</span>` : st.erreur === "script" ? `<span class="tirline">Lance le script Supabase <b>39-tableau-admin.sql</b> pour voir la place utilisée.</span>` : st.erreur ? `<span class="tirline">Impossible de lire : ${esc(st.erreur)}</span>`
+      : `${jauge("Base de données", st.base || 0, LIM_BASE)}${jauge("Fichiers (PDF, images, vidéos)", octets, LIM_FICHIERS)}
+        <span class="tirline" style="margin:0">Limites de la formule gratuite de Supabase. La formule Pro les augmente et évite la mise en pause du projet.</span>`}
+      ${sb ? `<div class="bar"><a class="btn ghost" href="https://supabase.com/dashboard/project/${esc(sb)}" target="_blank" rel="noopener">Ouvrir Supabase</a></div>` : ""}</div>
+    ${entraineursView()}
+    ${maintenanceCard()}
+    ${versionCard()}`;
+}
 function maintenanceCard() {
-  if (!window.carnetMaintenance) return "";
+  if (!window.carnetMaintenance || !estAdmin()) return "";
   // sur téléphone et tablette : seulement l'aperçu (l'interrupteur reste sur l'ordinateur)
-  if (!estOrdi()) return monAcces.length ? `<h2 class="sec">Maintenance</h2><div class="card"><span class="tirline">Le mode maintenance s'allume depuis l'ordinateur. Ici, tu peux voir l'écran qu'auront tes archers pendant une mise à jour.</span><div class="bar" style="margin-top:8px"><button class="btn" data-act="maint-apercu">👁 Voir comme un archer</button></div></div>` : "";
+  if (!estOrdi()) return (monAcces || []).length ? `<h2 class="sec">Maintenance</h2><div class="card"><span class="tirline">Le mode maintenance s'allume depuis l'ordinateur. Ici, tu peux voir l'écran qu'auront tes archers pendant une mise à jour.</span><div class="bar" style="margin-top:8px"><button class="btn" data-act="maint-apercu">👁 Voir comme un archer</button></div></div>` : "";
   if (!maintEtat) chargerMaint();
   const m = maintEtat || { charge: true }, h = m.depuis ? new Date(m.depuis).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
   return `<h2 class="sec">Maintenance</h2><div class="card">${m.charge ? `<span class="tirline">Lecture de l'état…</span>`
     : m.erreur ? `<span class="tirline">Pour utiliser le mode maintenance, lance d'abord une fois le script <b>maintenance.sql</b> dans Supabase.</span>`
-    : `<div class="bar"><span class="tirline">${m.actif ? `🛠 <b>Maintenance en cours${h ? " depuis " + h : ""}</b> : les archers ouvrent l'appli hors ligne avec un message. Toi, tu travailles normalement.` : "Pendant une mise à jour, mets l'appli en maintenance : les archers l'ouvrent hors ligne avec un message, et ce qu'ils notent part à la fin. Toi, tu continues normalement."}</span><span class="grow"></span>${monAcces.length ? `<button class="btn" data-act="maint-apercu" title="Ouvre ton espace archer comme le voient les archers pendant la maintenance">👁 Voir comme un archer</button>` : ""}<button class="btn ${m.actif ? "primary" : ""}" data-act="maint">${m.actif ? "Terminer la maintenance" : "Mettre en maintenance"}</button></div>
+    : `<div class="bar"><span class="tirline">${m.actif ? `🛠 <b>Maintenance en cours${h ? " depuis " + h : ""}</b> : les archers ouvrent l'appli hors ligne avec un message. Toi, tu travailles normalement.` : "Pendant une mise à jour, mets l'appli en maintenance : les archers l'ouvrent hors ligne avec un message, et ce qu'ils notent part à la fin. Toi, tu continues normalement."}</span><span class="grow"></span>${(monAcces || []).length ? `<button class="btn" data-act="maint-apercu" title="Ouvre ton espace archer comme le voient les archers pendant la maintenance">👁 Voir comme un archer</button>` : ""}<button class="btn ${m.actif ? "primary" : ""}" data-act="maint">${m.actif ? "Terminer la maintenance" : "Mettre en maintenance"}</button></div>
     <span class="tirline">Un archer qui a déjà l'appli ouverte passe en maintenance à sa prochaine ouverture. À la fin, son appli se remet en ligne toute seule dans la minute.</span>`}</div>`;
 }
 function monEspaceCard() {
@@ -6123,9 +6584,79 @@ function folderOptions(sel, exclude = []) {
   const walk = (pid, depth) => subFolders(pid).forEach((f) => { if (exclude.includes(f.id)) return; opts.push(`<option value="${f.id}" ${f.id === sel ? "selected" : ""}>${"— ".repeat(depth)}${esc(f.nom)}</option>`); walk(f.id, depth + 1); });
   walk(null, 1); return opts.join("");
 }
+// ---------- V.1.10.83 : documents partagés entre entraîneurs (script 38) ----------
+// Sur chaque document : personne (par défaut), certains entraîneurs ou tous ; et l'autorisation de le donner à leurs archers.
+// Un entraîneur autorisé ajoute le document à sa bibliothèque (copie), puis le partage à ses archers comme les siens.
+let RECUS = null, recusErr = "", ANNU = null;
+async function chargerRecus() { recusErr = ""; try { RECUS = (await window.carnetDocsEnt.recus()) || []; } catch (e) { RECUS = []; recusErr = /docs_entraineurs_recus|function/i.test(e.message) ? "script" : e.message; } if (S.tab === "exos") render(); }
+const partEntTxt = (d) => { const p = d.partageEnt || {}; return p.mode === "tous" ? "Partagé avec tous les entraîneurs" : p.mode === "certains" && (p.uids || []).length ? `Partagé avec ${p.uids.length} entraîneur${p.uids.length > 1 ? "s" : ""}` : "Partager avec des entraîneurs"; };
+async function formPartageEnt(d) {
+  if (!ANNU) { try { ANNU = (await window.carnetDocsEnt.annuaire()) || []; } catch (e) { toast(/entraineurs_annuaire|function/i.test(e.message) ? "Lance d'abord le script Supabase 38-documents-entre-entraineurs.sql" : "Impossible : " + e.message); return; } }
+  const p = d.partageEnt || {}, mode = p.mode || "aucun", uids = p.uids || [];
+  sheet("Partage avec les entraîneurs", `<b>${esc(d.titre || d.nomFichier)}</b>
+    <span class="tirline">Tes archers ne sont pas concernés ici : c'est « Partager avec les archers » qui règle ce qu'ils voient.</span>
+    <div class="f">Visible par${radioRow("pe-mode", mode, [["aucun", "Personne"], ["certains", "Certains entraîneurs"], ["tous", "Tous les entraîneurs"]], "data-pe")}</div>
+    <div class="f" id="pe-liste" ${mode === "certains" ? "" : "hidden"}>Les entraîneurs qui le voient${ANNU.length ? `<div class="checks" style="max-height:240px;overflow:auto">${ANNU.map((x) => `<label><input type="checkbox" name="uid" value="${esc(x.uid)}" ${uids.includes(x.uid) ? "checked" : ""}>${esc(x.nom)}</label>`).join("")}</div>` : `<span class="tirline">Aucun autre entraîneur pour l'instant.</span>`}</div>
+    <label class="f"><span><input type="checkbox" name="redis" ${p.redistribuer ? "checked" : ""}> Ils peuvent le donner à leurs archers</span></label>
+    <span class="tirline">Sans cette case, ils peuvent seulement le consulter. Avec, ils l'ajoutent à leur bibliothèque (une copie) et le partagent à leurs clubs ou à un archer. Une copie déjà faite ne suit pas tes modifications.</span>`, {
+    onSave(fd) {
+      const m = String(fd.get("pe-mode") || "aucun"), ids = fd.getAll("uid");
+      if (m === "certains" && !ids.length) { toast("Coche au moins un entraîneur, ou choisis « Personne »"); return false; }
+      const pe = { mode: m, uids: m === "certains" ? ids : [], redistribuer: m !== "aucun" && !!fd.get("redis") };
+      d.partageEnt = pe; patch("documents", d.id, { partageEnt: pe });
+      toast(m === "aucun" ? "Document visible par toi seul" : m === "tous" ? "Document partagé avec tous les entraîneurs" : `Document partagé avec ${ids.length} entraîneur${ids.length > 1 ? "s" : ""}`);
+    },
+  });
+  const liste = $("#pe-liste");
+  document.querySelectorAll('input[name="pe-mode"]').forEach((r) => r.addEventListener("change", () => { if (liste && r.checked) liste.hidden = r.value !== "certains"; }));
+}
+function viewRecus() {
+  if (RECUS === null) { RECUS = undefined; chargerRecus(); }
+  if (recusErr === "script") return `<p class="notice">Lance d'abord le script Supabase <b>38-documents-entre-entraineurs.sql</b>.</p>`;
+  if (recusErr) return `<p class="notice">Impossible de charger : ${esc(recusErr)}</p><button class="btn" data-recu="refresh">Réessayer</button>`;
+  if (!RECUS) return `<p class="notice">Chargement…</p>`;
+  const intro = `<p class="tirline" style="margin:0">Les documents que d'autres entraîneurs partagent avec toi. Quand l'auteur l'autorise, « Ajouter à ma bibliothèque » en fait une copie que tu peux donner à tes archers.</p>`;
+  if (!RECUS.length) return intro + `<div class="empty"><h3>Rien pour l'instant</h3><p>Quand un entraîneur partagera un document avec toi, il apparaîtra ici.</p></div><div class="bar"><button class="btn ghost" data-recu="refresh">Actualiser</button></div>`;
+  const deja = (r) => S.documents.some((x) => x.origine?.owner === r.owner && x.origine?.docId === r.id);
+  const groupes = [...new Set(RECUS.map((r) => r.de))];
+  return intro + groupes.map((g) => `<h2 class="sec">${esc(g)}</h2><div class="list">${RECUS.map((r, i) => [r, i]).filter(([r]) => r.de === g).map(([r, i]) => { const k = kind(r.contentType || "");
+    return `<div class="row"><span class="thumb">${KIND_LAB[k]}</span><span class="main"><span class="t">${esc(r.titre || r.nomFichier || "Document")}</span><span class="m">${esc([r.description ? r.description.slice(0, 100) : "", k === "yt" ? "YouTube" : r.taille ? fmtSize(+r.taille) : ""].filter(Boolean).join(" · "))}</span></span>
+      <button class="btn ghost" data-recu="ouvrir" data-i="${i}">Ouvrir</button>${r.redistribuer ? (deja(r) ? `<span class="tag">Dans ta bibliothèque</span>` : `<button class="btn" data-recu="copier" data-i="${i}">Ajouter à ma bibliothèque</button>`) : `<span class="tirline" style="margin:0">consultation seulement</span>`}</div>`; }).join("")}</div>`).join("")
+    + `<div class="bar"><button class="btn ghost" data-recu="refresh">Actualiser</button></div>`;
+}
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-recu]"); if (!t || !window.carnetDocsEnt) return;
+  const a = t.dataset.recu, r = RECUS?.[+t.dataset.i];
+  if (a === "refresh") { RECUS = null; render(); return; }
+  if (!r) return;
+  const k = kind(r.contentType || "");
+  if (a === "ouvrir") {
+    if (k === "yt") { window.open("https://youtu.be/" + r.video, "_blank", "noopener"); return; }
+    const w = window.open("", "_blank"); // ouvert tout de suite, sinon le navigateur bloque la fenêtre
+    try { const b = await window.carnetDocsEnt.fichier(r.owner, r.assetId); const u = URL.createObjectURL(b); if (w) w.location = u; else location.href = u; }
+    catch (err) { w?.close(); toast("Ouverture impossible : " + err.message); }
+  } else if (a === "copier") {
+    if (!r.redistribuer) return;
+    t.disabled = true; t.textContent = "Ajout…";
+    try {
+      const base = { titre: r.titre || r.nomFichier || "Document", description: r.description || "", dossierId: null, createdAt: Date.now(), partageClubs: [], partageArchers: [], partageBadges: [], origine: { owner: r.owner, docId: r.id, de: r.de, le: Date.now() } };
+      if (k === "yt") await save("documents", newId("documents"), { ...base, video: r.video, contentType: "video/youtube", nomFichier: "", taille: 0 });
+      else {
+        if (!S.assets) throw new Error("dépôt de fichiers indisponible ici");
+        const b = await window.carnetDocsEnt.fichier(r.owner, r.assetId), f = new File([b], r.nomFichier || "document", { type: r.contentType || b.type });
+        const up = await S.assets.upload(f, { type: r.contentType || b.type });
+        await save("documents", newId("documents"), { ...base, assetId: up.id, nomFichier: r.nomFichier || "document", contentType: up.contentType, taille: up.sizeBytes });
+      }
+      toast("Ajouté à ta bibliothèque : tu peux maintenant le partager à tes archers"); render();
+    } catch (err) { toast("Ajout impossible : " + err.message); t.disabled = false; t.textContent = "Ajouter à ma bibliothèque"; }
+  }
+});
 function viewExos() {
-  const modes = `<div class="chips" role="tablist" aria-label="Bibliothèque"><button class="chip" role="tab" data-exmode="fichiers" aria-pressed="${S.exMode !== "fiches"}" aria-selected="${S.exMode !== "fiches"}">Fichiers</button><button class="chip" role="tab" data-exmode="fiches" aria-pressed="${S.exMode === "fiches"}" aria-selected="${S.exMode === "fiches"}">Fiches d'exercices${S.fiches.length ? ` (${S.fiches.length})` : ""}</button></div>`;
+  const recusOk = !!window.carnetDocsEnt && !ENC() && S.canWrite;
+  if (S.exMode === "recus" && !recusOk) S.exMode = "fichiers";
+  const modes = `<div class="chips" role="tablist" aria-label="Bibliothèque"><button class="chip" role="tab" data-exmode="fichiers" aria-pressed="${!["fiches", "recus"].includes(S.exMode)}" aria-selected="${!["fiches", "recus"].includes(S.exMode)}">Fichiers</button>${recusOk ? `<button class="chip" role="tab" data-exmode="recus" aria-pressed="${S.exMode === "recus"}" aria-selected="${S.exMode === "recus"}">👥 Reçus des entraîneurs${RECUS?.length ? ` (${RECUS.length})` : ""}</button>` : ""}<button class="chip" role="tab" data-exmode="fiches" aria-pressed="${S.exMode === "fiches"}" aria-selected="${S.exMode === "fiches"}">Fiches d'exercices${S.fiches.length ? ` (${S.fiches.length})` : ""}</button></div>`;
   if (S.exMode === "fiches") return modes + viewFiches();
+  if (S.exMode === "recus") return modes + viewRecus();
   return modes + viewFichiers();
 }
 // V.1.10 : déplacer plusieurs documents (fichiers, vidéos, liens, fiches Canva) et dossiers d'un coup
@@ -6151,7 +6682,7 @@ function viewFichiers() {
   const acts = S.canWrite ? `<div class="bar"><button class="btn" data-act="new-folder">+ Nouveau dossier</button><button class="btn" data-act="new-video">▶ Vidéo YouTube</button>
       ${subs.length || docs.length ? `<button class="btn" data-act="move-mode">↔ Déplacer…</button>` : ""}
       ${S.folder ? `<button class="btn" data-act="edit-folder">Renommer ou déplacer</button>` : ""}<span class="grow"></span>
-      ${window.CARNET_STANDALONE ? `<button class="btn" data-act="canva">🎨 Fiches Canva</button>` : ""}
+      ${window.CARNET_STANDALONE && CANVA() ? `<button class="btn" data-act="canva">🎨 Fiches Canva</button>` : ""}
       ${S.assets ? `<button class="btn primary" data-act="upload">Déposer des fichiers</button>` : ""}</div>` : "";
   const drop = S.canWrite ? (S.assets
     ? `<div class="drop" id="drop">${S.uploading ? `Envoi en cours… ${S.uploading} fichier${S.uploading > 1 ? "s" : ""} restant${S.uploading > 1 ? "s" : ""}` : `Glisse tes fichiers ici ou touche « Déposer des fichiers ». PDF, images, vidéos MP4 ou WebM, textes · 20 Mo maximum par fichier.`}</div>`
@@ -6264,7 +6795,7 @@ function openDoc(d) {
     ${d.canva?.designId ? `<div class="bar"><span class="tirline">🎨 Fiche Canva${d.canva.majLe ? ", à jour le " + esc(fmtDT(d.canva.majLe)) : ""}</span><span class="grow"></span>${S.canWrite && CANVA() ? `<button type="button" class="btn" id="doc-cv">Mettre à jour depuis Canva</button>` : ""}</div>` : ""}
     <div class="acts">
       ${k === "yt" ? `<a class="btn" href="https://youtu.be/${esc(d.video)}" target="_blank" rel="noopener">Ouvrir dans YouTube</a>` : `<button type="button" class="btn" id="doc-dl">Télécharger</button>`}
-      ${S.canWrite ? `<button type="button" class="btn" id="doc-share">${(d.partageClubs || []).length || (d.partageArchers || []).length || (d.partageBadges || []).length ? "Partagé avec les archers" : "Partager avec les archers"}</button><button type="button" class="btn" id="doc-attr">Attribuer à un archer</button><button type="button" class="btn" id="doc-edit">Modifier</button>` : ""}
+      ${S.canWrite ? `<button type="button" class="btn" id="doc-share">${(d.partageClubs || []).length || (d.partageArchers || []).length || (d.partageBadges || []).length ? "Partagé avec les archers" : "Partager avec les archers"}</button><button type="button" class="btn" id="doc-attr">Attribuer à un archer</button>${window.carnetDocsEnt && !ENC() ? `<button type="button" class="btn" id="doc-ent">👥 ${partEntTxt(d)}</button>` : ""}<button type="button" class="btn" id="doc-edit">Modifier</button>` : ""}
       <button type="button" class="btn primary" data-close>Fermer</button></div></div></div>`;
   const close = () => { el.innerHTML = ""; if (S.stale) { S.stale = false; render(); } };
   el.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", (e) => { if (e.target === b) close(); }));
@@ -6276,6 +6807,7 @@ function openDoc(d) {
   const ed = $("#doc-edit"); if (ed) ed.addEventListener("click", () => (k === "yt" ? formVideo(d) : formDoc(d)));
   const at = $("#doc-attr"); if (at) at.addEventListener("click", () => formAttrFromDoc(d));
   const sh = $("#doc-share"); if (sh) sh.addEventListener("click", () => formPartage(d));
+  $("#doc-ent")?.addEventListener("click", () => formPartageEnt(d));
   const cv = $("#doc-cv"); if (cv) cv.addEventListener("click", async () => {
     cv.disabled = true; cv.textContent = "Mise à jour…";
     try { const r = await CANVA()("sync", { ids: [d.id], forcer: true }); canvaBilan(r, true); const nd = S.documents.find((x) => x.id === d.id); if (nd && $("#doc-cv")) openDoc(nd); }
@@ -6291,7 +6823,8 @@ function openDoc(d) {
 }
 // ---------- Fiches Canva (V.1.9) ----------
 // Le carnet récupère lui-même le PDF à jour des fiches Canva choisies (fonction Supabase « canva ») : plus besoin de les télécharger puis de les redéposer.
-const CANVA = () => window.CARNET_CANVA || null;
+// V.1.10.85 : Canva est réservé à l'administrateur (Dumoulin Consulting) : la liaison passe par son application Canva
+const CANVA = () => (window.CARNET_CANVA && APP_ADMIN && !ENC() && estAdmin() ? window.CARNET_CANVA : null); // V.1.10.86 : dans l'appli ADMIN seulement
 const CV = { etat: null, designs: null, suite: null, recherche: "", busy: "", auto: false };
 const fmtDT = (ms) => (ms ? new Date(ms).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 const canvaDocs = () => S.documents.filter((d) => d.canva?.designId).sort((a, b) => (a.titre || "").localeCompare(b.titre || "", "fr"));
@@ -6410,7 +6943,7 @@ function canvaBilan(r, parle) {
 // Au démarrage : retour de Canva après la connexion, puis mise à jour automatique (au plus une fois toutes les 12 h)
 async function canvaDemarrage() {
   if (CV.auto || !CANVA() || !S.canWrite) return; CV.auto = true;
-  let retour = null; try { const m = location.hash.match(/canva=(\w+)/); if (m) { retour = m[1]; history.replaceState(null, "", location.pathname + location.search + "#exos"); } } catch (e) {}
+  let retour = null; try { const m = location.hash.match(/canva=(\w+)/); if (m) { retour = m[1]; history.replaceState(null, "", location.pathname + location.search + (APP_ADMIN ? "#canva" : "#exos")); } } catch (e) {}
   if (retour) { toast(retour === "ok" ? "Canva est relié à ton carnet" : retour === "refuse" ? "Connexion à Canva annulée" : "La connexion à Canva n'a pas abouti : réessaie"); S.tab = "exos"; render(); if (retour === "ok") openCanva(); return; }
   if ((!canvaDocs().length && !canvaBannieres().length) || !navigator.onLine) return;
   let last = 0; try { last = Number(localStorage.getItem("canva-sync")) || 0; } catch (e) {}
@@ -6517,14 +7050,16 @@ function defaultFed(a, s) {
 const LS = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 function applyDisplay() {
   const th = LS.get("theme", "auto"), sz = LS.get("taille", "normal"), root = document.documentElement;
-  if (th === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", th);
+  if (APP_ADMIN) admTheme(); // l'appli ADMIN a son propre réglage clair / sombre
+  else if (th === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", th);
   document.body.style.fontSize = sz === "grand" ? "18.5px" : sz === "tres-grand" ? "20.5px" : "";
   document.body.classList.toggle("no-hand", LS.get("manuscrit", "oui") === "non");
-  appliquerFete(feteActive()); appliquerAnim(feteActive() && prm().fetesAnim !== false);
+  if (APP_ADMIN) { appliquerFete(null); appliquerAnim(false); } else { appliquerFete(feteActive()); appliquerAnim(feteActive() && prm().fetesAnim !== false); }
 }
 // thème affiché : l'aperçu en cours sur cet appareil, sinon celui des dates de diffusion
 const feteActive = () => (S.feteApercu != null ? S.feteApercu : feteDuJour(prm().fetes));
 function applyParams() { const n = prm().nom; const h = document.querySelector(".brand h1"); if (!h) return;
+  if (APP_ADMIN) { h.innerHTML = "Carnet Dumoulin Archery <em>ADMIN</em>"; return; } // V.1.10.86 : nom fixe de l'appli d'administration
   // encadrant : le titre montre ses clubs (pas le nom de l'entraîneur), pour qu'on voie tout de suite dans quel carnet on est
   if (ENC()) { const cl = S.clubs.map((c) => c.nom).join(" · "); h.innerHTML = `Carnet <em>${esc(cl || "encadrant")}</em>`; return; }
   h.innerHTML = n ? `Carnet <em>de ${esc(n)}</em>` : `Carnet <em>d'entraînement</em>`; }
@@ -6582,14 +7117,14 @@ function feteCard(ro) {
           <span style="display:grid;gap:6px"><button class="btn ghost" data-fete-ap="${k}" aria-pressed="${ap === k}">Aperçu</button>${!ro ? `<button class="btn ghost" data-fete-edit="${k.startsWith("t:") ? k.slice(2) : k}">Modifier</button>` : ""}</span></div>`).join("")}
       </div>
       ${ro ? "" : `<div class="fete-new"><b>Nouveau thème</b><select id="fete-modele" aria-label="Modèle du nouveau thème">${THEMES_MODELES.filter((m) => !f.perso.some((t) => t.modele === m.modele)).map((m) => `<option value="${m.modele}">${esc(m.icone + " " + m.nom)}</option>`).join("")}<option value="">✏️ Thème vide (cause, événement du club…)</option></select>
-        <button class="btn" data-fete-new="1">Créer</button><span class="tirline">Chaque thème a ses dates, sa couleur, son message et peut avoir ta bannière (Canva par exemple).</span></div>`}
+        <button class="btn" data-fete-new="1">Créer</button><span class="tirline">Chaque thème a ses dates, sa couleur, son message et peut avoir ta bannière${CANVA() ? " (Canva par exemple)" : ""}.</span></div>`}
       ${chev ? `<p class="notice" style="margin:0">Les deux périodes se chevauchent : pendant les jours communs, c'est « Noël et fêtes de fin d'année » qui s'affiche.</p>` : ""}
       ${f.perso.length ? `<span class="tirline">Si un de tes thèmes tombe en même temps que Noël ou les fêtes, c'est ton thème qui s'affiche (le premier de la liste s'il y en a plusieurs).</span>` : ""}
       ${ap != null ? `<p class="notice fete-ap" style="margin:0">Aperçu sur cet appareil seulement : ${ap ? esc(feteNom(ap, p.fetes)) : "thème habituel"}. Les archers ne voient rien. <button class="btn" data-fete-ap="stop">Arrêter l'aperçu</button></p>` : ""}
       <label class="fete-on"><input type="checkbox" data-fete-opt="fetesArchers" ${arch ? "checked" : ""} ${ro}> Aussi dans l'espace des archers <span class="tirline">(chacun garde son avatar)</span></label>
       <label class="fete-on"><input type="checkbox" data-fete-opt="fetesMessage" ${msg ? "checked" : ""} ${ro}> Message de fête sur la bannière de l'accueil <span class="tirline">(« Joyeux Noël ! », « Bonne année ! »)</span></label>
       <label class="fete-on"><input type="checkbox" data-fete-opt="fetesAnim" ${p.fetesAnim !== false ? "checked" : ""} ${ro}> Animation : neige et guirlande pour les fêtes de fin d'année, ruban qui brille pour les autres thèmes <span class="tirline">(coupée d'office sur les appareils réglés pour limiter les animations)</span></label>
-      <span class="tirline">Ta propre image : une bannière large (par exemple 1600 × 400 pixels), faite avec Canva ou une autre appli, enregistrée en PNG ou JPG. Avec « Depuis Canva », le carnet va la chercher tout seul dans ton compte Canva (1re page du design) et la remet à jour quand tu la modifies dans Canva. Elle remplace le dessin du thème sur l'accueil, pour toi et les archers ; le message de fête n'est alors pas ajouté, ton image porte son propre texte.</span>
+      <span class="tirline">Ta propre image : une bannière large (par exemple 1600 × 400 pixels), faite avec l'appli de ton choix, enregistrée en PNG ou JPG. Avec « Depuis Canva », le carnet va la chercher tout seul dans ton compte Canva (1re page du design) et la remet à jour quand tu la modifies dans Canva. Elle remplace le dessin du thème sur l'accueil, pour toi et les archers ; le message de fête n'est alors pas ajouté, ton image porte son propre texte.</span>
       <span class="tirline">Le réglage clair ou sombre de chaque appareil reste valable. L'icône de l'appli sur l'écran d'accueil du téléphone ne change pas.</span>
     </div>`;
 }
@@ -6613,16 +7148,17 @@ function viewParamEnc() {
       <div class="f">Taille du texte${radioRow("taille", LS.get("taille", "normal"), [["normal", "Normale"], ["grand", "Grande"], ["tres-grand", "Très grande"]])}</div>
     </div>`;
 }
-function viewData() {
+function viewData(seul) {
   const p = prm(), ro = S.canWrite ? "" : "disabled";
   const nEnt = S.carnets.length;
-  const PT = [["general", "Général"], ["themes", "Thèmes et apparence"], ["seances", "Séances"], ["concours", "Concours"], ["archers", "Espace archers"], ["materiel", "Matériel"], ...(window.carnetEncadrants && !ENC() ? [["acces", "Accès"]] : []), ...(NZ_API() ? [["noisettes", "🌰 Noisettes"]] : []), ["donnees", "Données"]], pt = PT.some(([k]) => k === S.pTab) ? S.pTab : LS.get("ptab", "general");
-  const part = { general: () => `    ${versionCard()}
+  const PT = [["general", "Général"], ...(estAdmin() && !ENC() ? [] : [["themes", "Thèmes et apparence"]]), ["seances", "Séances"], ["concours", "Concours"], ["archers", "Espace archers"], ["materiel", "Matériel"], ...(window.carnetEncadrants && !ENC() ? [["acces", "Accès"]] : []), ...(APP_ADMIN ? [["donnees", "Données"]] : [["carnets", "Carnets d'entraînement"]])], pt = PT.some(([k]) => k === S.pTab) ? S.pTab : PT.some(([k]) => k === LS.get("ptab", "general")) ? LS.get("ptab", "general") : "general";
+  const part = { general: () => `    ${APP_ADMIN ? versionCard() : `<p class="tirline" style="margin:0">Carnet d'entraînement ${esc(vNom(VER.v))}</p>`}
     <h2 class="sec">Entraîneur</h2>
     <div class="card"><label class="f" for="pr-nom">Ton prénom ou nom (affiché en haut du carnet)<input type="text" id="pr-nom" data-prm="nom" value="${esc(p.nom)}" placeholder="Ex. Cédric" ${ro}></label></div>
     ${monEspaceCard()}
-    ${maintenanceCard()}
-    ${ENC() ? "" : prevenirCard()}
+    ${supportCoachCard(false)}
+    ${adminOrdi() ? `<h2 class="sec">Administration</h2><div class="card"><span class="tirline" style="margin:0">Espaces entraîneurs, maintenance, partenaires et badges, noisettes, comptes, documents pour les entraîneurs et Canva sont dans l'appli <b>Carnet Dumoulin Archery ADMIN</b>, sur ordinateur.</span><div class="bar"><a class="btn primary" href="admin/" target="_blank" rel="noopener">🛡 Ouvrir Carnet Dumoulin Archery ADMIN</a></div></div>` : maintenanceCard()}
+    ${ENC() || !APP_ADMIN ? "" : prevenirCard()}
     ${window.carnetLogout ? `<div class="card"><div class="bar"><span class="tirline">Connecté à ton compte du carnet sur cet appareil.</span><span class="grow"></span><button class="btn" data-act="logout">Se déconnecter</button></div></div>` : ""}
     <h2 class="sec">Affichage sur cet appareil</h2>
     <div class="card">
@@ -6707,9 +7243,15 @@ function viewData() {
       <div id="storage"></div>
     </div>
     ${conservationCard()}
+    ${APP_ADMIN ? "" : `<h2 class="sec">Carnets d'entraînement</h2>${viewCarnetsData()}`}`,
+    // V.1.10.93 : nettoyer et compléter les carnets restent chez l'entraîneur (Paramètres › Carnets d'entraînement)
+    carnets: () => `${estAdmin() ? "" : `<h2 class="sec">Mes données</h2><div class="card"><span class="tirline" style="margin:0">Télécharge toutes les données de ton carnet (clubs, archers, séances, scores, évaluations, carnets d'entraînement), et si tu veux tes fichiers en ZIP. Utile pour garder une copie, ou si un archer te demande ses données.</span>
+      <div class="bar"><button class="btn" data-act="export">Télécharger mes données</button></div></div>`}
     <h2 class="sec">Carnets d'entraînement</h2>
+    <p class="tirline" style="margin:0">Les carnets d'entraînement de tes archers, saison par saison : compléter ceux qui manquent, nettoyer les lignes vides ou en double.</p>
     ${viewCarnetsData()}`,
   };
+  if (seul) return part[seul](); // V.1.10.92 : une rubrique seule (appli ADMIN)
   return `<div class="head"><span class="m">Réglages du carnet</span><h2>Paramètres</h2></div>
     <div class="seg-mode ptabs" role="tablist" aria-label="Rubriques des paramètres">${PT.map(([k, l]) => `<button role="tab" data-ptab="${k}" aria-pressed="${pt === k}" aria-selected="${pt === k}">${l}</button>`).join("")}</div>
     ${(part[pt] || part.general)()}`;
@@ -7226,7 +7768,7 @@ function formClub(c = null) {
       } : null,
       deleteLabel: "Supprimer le club et ses séances",
     });
-  // V.1.10.78 : logo réduit à 128 px max (proportions gardées, transparence gardée), rangé dans la fiche du club
+  // V.1.10.78.10 : logo réduit à 128 px max (proportions gardées, transparence gardée), rangé dans la fiche du club
   const vueLogo = () => { $("#logo-vue").innerHTML = logo ? clubPuce({ logo, couleur: color }) : `<span class="tirline" style="margin:0">Pas de logo : la pastille de couleur est utilisée.</span>`; $("#logo-x").hidden = !logo; };
   $("#f-logo").addEventListener("change", (e) => {
     const f = e.target.files?.[0]; if (!f) return;
@@ -7412,11 +7954,11 @@ function formSeance(s = null) {
 
 // ---------- Événements ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
+  const t = e.target.closest("[data-scp],[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
   if (!t || t.closest("#sheet")) return;
   if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzClick(t); return; }
   if (t.dataset.dashSuivi) { const [sid, aid] = t.dataset.dashSuivi.split("|"); S.seance = sid; S.suivi = aid; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
-  if (t.dataset.tab) { go(t.dataset.tab); try { history.replaceState(null, "", "#" + t.dataset.tab); } catch (_) {} return; }
+  if (t.dataset.tab) { go(t.dataset.tab); try { history.replaceState(null, "", location.pathname + location.search + "#" + t.dataset.tab); } catch (_) {} return; }
   if (t.dataset.toggle) {
     const s = S.seances.find((x) => x.id === S.seance); if (!s) return;
     const set = new Set(s.presents || []); set.has(t.dataset.toggle) ? set.delete(t.dataset.toggle) : set.add(t.dataset.toggle);
@@ -7486,12 +8028,13 @@ document.addEventListener("click", (e) => {
   if (t.dataset.act === "new-video") { formVideo(); return; }
   if (t.dataset.act === "edit-folder") { formFolder(S.dossiers.find((x) => x.id === S.folder)); return; }
   if (t.dataset.act === "upload") { $("#file-in").click(); return; }
-  if (t.dataset.act === "canva") { openCanva(); return; }
+  if (t.dataset.act === "canva") { if (CANVA()) openCanva(); return; }
   if (t.dataset.act === "pick-exos") { pickExos(); return; }
   if (t.dataset.act === "attr-add") { pickAttr(); return; }
   if (t.dataset.act === "print-sheet") { formPrint(); return; }
   if (t.dataset.act === "print-batch") { formPrintBatch(); return; }
   if (t.dataset.act === "ar-filtres-raz") { LS.set("arFiltres", "{}"); render(); return; }
+  if (t.dataset.scp) { const [cid, aid, st] = t.dataset.scp.split("|"); t.disabled = true; scpTraiter(cid, aid, st); return; }
   if (t.dataset.resImport) { S.tab = "concours"; S.concoursId = t.dataset.resImport; S.archer = null; S.seance = null; S.suivi = null; render(); window.scrollTo(0, 0); startImport(); return; }
   if (t.dataset.resIgnore) { const ign = (prm().co || {}).resIgnores || []; setParam({ co: { resIgnores: [...ign, t.dataset.resIgnore].slice(-200) } }); toast("Ce concours ne sera plus demandé"); render(); return; }
   if (t.dataset.concours) { S.tab = "concours"; S.concoursId = t.dataset.concours; S.archer = null; S.seance = null; S.suivi = null; render(); window.scrollTo(0, 0); return; }
@@ -7503,6 +8046,9 @@ document.addEventListener("click", (e) => {
   if (t.dataset.act === "edit-concours") { formConcours(S.concours.find((x) => x.id === S.concoursId)); return; }
   if (t.dataset.act === "co-inscrire") { formInscrire(); return; }
   if (t.dataset.act === "co-import") { startImport(); return; }
+  if (t.dataset.act === "co-bilan") { S.coBilan = true; render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.act === "co-bilan-x") { S.coBilan = false; render(); return; }
+  if (t.dataset.act === "print-page") { window.print(); return; }
   if (t.dataset.comoy) { S.coMoyType = t.dataset.comoy; render(); return; }
   if (t.dataset.mat) { formMat(S.materiel.find((x) => x.id === t.dataset.mat)); return; }
   if (t.dataset.matetat) { S.matEtat = t.dataset.matetat; render(); return; }

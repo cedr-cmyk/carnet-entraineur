@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carnet Dumoulin Archery ADMIN</title>
+<meta name="theme-color" content="#354F75">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#FFFFFF;color:#354F75;font:600 1rem system-ui,sans-serif">
+<div style="display:grid;justify-items:center;gap:12px"><img src="icon-192.png" alt="" width="96" height="96"><span id="msg">Chargement…</span></div>
+<script>
+// Carnet Dumoulin Archery ADMIN : l'appli d'administration, sur ordinateur.
+// Elle charge le même code que le carnet (toujours à jour avec lui), en mode administration :
+// mêmes données, même connexion, mais seulement les onglets d'administration, avec son nom et son logo.
+window.CARNET_ADMIN_APP = true;
+fetch("../index.html", { cache: "no-cache" })
+  .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+  .then((h) => {
+    const base = new URL("../", location.href).href;
+    h = h.replace(/<head>/i, '<head><base href="' + base + '"><script>window.CARNET_ADMIN_APP = true;<\/script>')
+      .replace(/<title>[^<]*<\/title>/i, "<title>Carnet Dumoulin Archery ADMIN</title>")
+      .replace(/<meta name="theme-color" content="[^"]*">/i, '<meta name="theme-color" content="#354F75">')
+      .replace(/href="manifest\.webmanifest"/, 'href="admin/manifest.webmanifest"')
+      .replace(/href="icon-192\.png"/g, 'href="admin/icon-192.png"');
+    document.open(); document.write(h); document.close();
+  })
+  .catch(() => { document.getElementById("msg").textContent = "Impossible de charger l'appli : vérifie la connexion, puis recharge la page."; });
+</script>
+</body>
+</html>

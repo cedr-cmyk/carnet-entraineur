@@ -24,6 +24,9 @@ L'appli fonctionne aussi sans réseau : les modifications sont envoyées dès qu
 
 - V.1.10.80 : « ✉️ Contacter le support » dans les Paramètres de chaque archer (objet unique : Signaler un problème) : l'appli prépare l'e-mail vers dumoulin-consulting@caramail.fr avec le nom, le club et les infos utiles (version, appareil), et ouvre la messagerie de l'archer. Pas de script Supabase.
 
+- V.1.10.81 à 1.10.95 (scripts `supabase/36` à `41`) : espaces entraîneurs (un carnet séparé par entraîneur, créé par code entraîneur), accès support (demandé par l'administrateur, accordé par l'entraîneur, lecture seule et limité dans le temps), documents partagés entre entraîneurs, Canva réservé à l'administrateur, infos importantes terminées rangées dans les archives, « Mes données » pour chaque entraîneur.
+- `admin/` : **Carnet Dumoulin Archery ADMIN**, l'appli d'administration sur ordinateur (même code que le carnet, en mode administration) : tableau de bord, partenaires et badges, noisettes, comptes, documents pour les entraîneurs, thèmes et apparence, Canva, prévenir, données. Réservée à l'administrateur.
+
 L'import des classements PDF lit directement les classements en tableau ; sinon l'appli prépare un texte à coller dans une conversation Claude, puis on recolle la réponse.
 
 ## Reprise des données

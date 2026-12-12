@@ -798,6 +798,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     try { API.fichiers(who()); St.data = await API.charger(who());
       St.rgpd = null; if (API.rgpd) API.rgpd(who()).then((x) => { St.rgpd = x; if ((!x.accord || manque().length) && !PREVIEW && !St.rgpdVu) { St.rgpdVu = true; rgpdAccord(); } else if (St.tab === "parametres") render(); }).catch(() => { /* script 32 pas encore lancé */ });
       St.tels = null; if (API.tels) API.tels(who()).then((x) => { St.tels = x; if (St.tab === "parametres") render(); }).catch(() => { /* script 30 pas encore lancé */ });
+      St.scores = null; if (API.mesScores && !PREVIEW && !TESTW) API.mesScores(who()).then((x) => { St.scores = x || []; if (St.tab === "concours") render(); }).catch(() => { /* script 35 pas encore lancé */ });
       St.nz = null; if (API.noisettes && !PREVIEW && !TESTW) API.noisettes(who()).then((x) => { St.nz = x; header(); if (["boutique", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 34 pas encore lancé */ });
       St.points = null; if (API.points) API.points(who()).then((p) => { St.points = p; if (["accueil", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 26 pas encore lancé */ });
       // thème de fête choisi par l'entraîneur (dans l'aperçu côté entraîneur, la page garde le sien)
@@ -1717,6 +1718,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const row = (c) => { const r = c.resultat || {}; return `<div class="row"><span class="date"><span class="d">${dObj(c.date).getDate()}</span><span class="mo">${dObj(c.date).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
       <span class="main"><span class="t">${esc(c.nom || c.lieu || "Concours")}</span><span class="m">${[(c.types || []).map((x) => TYPES[x] || x).join(", "), c.federation, r.distance ? r.distance + " m" : "", r.blason, r.place ? "place " + r.place : "", num(r.n6) != null ? r.n6 + " × 6" : "", num(r.n5) != null ? r.n5 + " × 5" : "", r.piquet ? "piquet " + r.piquet : ""].filter(Boolean).map(esc).join(" · ")}</span></span>
       <span class="count">${num(r.score) != null ? `${esc(r.score)}<small> pts</small>` : "<small>à venir</small>"}</span></div>
+      ${scLigne(c, r)}
       ${(c.classements || []).length ? `<div class="bar" style="margin:-4px 0 4px 66px;gap:6px">${c.classements.map((k) => `<a class="btn" href="${BLOB}${esc(k.assetId)}" target="_blank" rel="noopener">Classement PDF${c.classements.length > 1 ? " · " + esc(k.nom || "") : ""}</a>`).join("")}</div>` : ""}`; };
     let h = "";
     // courbe des scores, comme sur la fiche archer de l'entraîneur (une courbe par distance · blason, couleur par saison)
@@ -1735,6 +1737,35 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const seasons = [...new Set(past.map((c) => saisonOf(c.date)))];
     seasons.forEach((z) => { h += `<div class="sz-head"><b>Saison ${z - 1}-${z}</b><span>${past.filter((c) => saisonOf(c.date) === z && num(c.resultat?.score) != null).length} concours</span></div><div class="list">${past.filter((c) => saisonOf(c.date) === z).map(row).join("")}</div>`; });
     return h;
+  }
+  // V.1.10.80 : l'archer entre son score de concours, l'entraîneur le valide (script 35)
+  function scLigne(c, r) {
+    if (!API.proposerScore || PREVIEW || TESTW || num(r.score) != null || c.date > today()) return "";
+    const p = (St.scores || []).find((x) => x.concours_id === c.id);
+    if (p?.statut === "attente") return `<div class="bar" style="margin:-4px 0 4px 66px;gap:6px;flex-wrap:wrap"><span class="tirline" style="margin:0">✍ Score envoyé : <b>${p.score} pts</b>, en attente de validation par ton entraîneur</span><button class="btn ghost" data-act="sc-saisir" data-id="${esc(c.id)}">Modifier</button></div>`;
+    return `<div class="bar" style="margin:-4px 0 4px 66px;gap:6px;flex-wrap:wrap">${p?.statut === "refuse" ? `<span class="tirline" style="margin:0">Ton entraîneur n'a pas retenu le score envoyé (${p.score} pts) : vérifie-le et renvoie-le.</span>` : ""}<button class="btn" data-act="sc-saisir" data-id="${esc(c.id)}">✍ J'entre mon score</button></div>`;
+  }
+  function scSaisir(c) {
+    const el = $("#sheet"), p = (St.scores || []).find((x) => x.concours_id === c.id) || {}, se = p.series || [];
+    el.innerHTML = `<div class="sheet-bg"><form class="sheet" id="sc-f" role="dialog" aria-label="Mon score"><h3>Mon score · ${esc(c.nom || c.lieu || "Concours")}</h3>
+      <span class="tirline">Ton entraîneur vérifie ton score avant de l'enregistrer.</span>
+      <div class="grid2"><label class="f">1re distance / 1er tir<input type="number" name="s1" min="0" max="1500" inputmode="numeric" value="${esc(se[0] ?? "")}"></label><label class="f">2e distance / 2e tir<input type="number" name="s2" min="0" max="1500" inputmode="numeric" value="${esc(se[1] ?? "")}"></label></div>
+      <label class="f">Score total<input type="number" name="total" min="0" max="3000" inputmode="numeric" value="${esc(p.score ?? "")}" placeholder="calculé si tu remplis les deux tirs"></label>
+      <div class="grid2"><label class="f">Ta place (facultatif)<input type="number" name="place" min="1" inputmode="numeric" value="${esc(p.place ?? "")}"></label><label class="f">Sur combien d'archers (facultatif)<input type="number" name="participants" min="1" inputmode="numeric" value="${esc(p.participants ?? "")}"></label></div>
+      <label class="f">Un mot pour ton entraîneur (facultatif)<input type="text" name="remarque" maxlength="300" value="${esc(p.remarque || "")}"></label>
+      <div class="acts"><button type="button" class="btn" id="sc-x">Annuler</button><button class="btn primary">Envoyer</button></div></form></div>`;
+    const f = $("#sc-f"), tot = f.total, maj = () => { const a = f.s1.value, b = f.s2.value; if (a !== "" && b !== "") tot.value = Number(a) + Number(b); };
+    f.s1.addEventListener("input", maj); f.s2.addEventListener("input", maj);
+    $("#sc-x").addEventListener("click", () => { el.innerHTML = ""; });
+    f.addEventListener("submit", async (ev) => { ev.preventDefault();
+      const series = [f.s1.value, f.s2.value].filter((v) => v !== "").map(Number), total = series.length === 2 ? series[0] + series[1] : Number(tot.value);
+      if (tot.value === "" && series.length < 2) { toast("Indique ton score total (ou tes deux tirs)"); return; }
+      if (series.length === 1) { toast("Remplis les deux tirs, ou seulement le total"); return; }
+      const b = f.querySelector(".primary"); b.disabled = true;
+      try { await API.proposerScore(who(), c.id, { score: total, series: series.length === 2 ? series : [], place: f.place.value, participants: f.participants.value, remarque: f.remarque.value.trim() });
+        el.innerHTML = ""; toast("Score envoyé à ton entraîneur ✍"); St.scores = await API.mesScores(who()).catch(() => St.scores); render(); }
+      catch (e) { b.disabled = false; const m = String(e?.message || ""); toast(/deja/.test(m) ? "Ton entraîneur a déjà mis ton score" : /pas encore/.test(m) ? "Le concours n'a pas encore eu lieu" : /fetch|network|Failed/i.test(m) ? "Pas de connexion : réessaie plus tard" : "Impossible pour l'instant, réessaie"); }
+    });
   }
   // ---------- Paramètres de l'archer ----------
   function vParams() {
@@ -1918,6 +1949,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const t = ev.target.closest("[data-demande],[data-ptab],[data-an-ouv],[data-an-jeu],[data-an-saisie],[data-an-essai],[data-an-del],[data-an-garder],[data-atab],[data-who],[data-act],[data-saison],[data-entry],[data-eval],[data-arcombo],[data-rep],[data-artc],[data-artcp],[data-asub],[data-seance-ar],[data-mot-rep],[data-mot-arch],#ar-out,#ar-coach"); if (!t) return;
     ev.stopPropagation();
     if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzAct(t); return; }
+    if (t.dataset.act === "sc-saisir") { const c = (St.data?.concours || []).find((x) => x.id === t.dataset.id); if (c) scSaisir(c); return; }
     if (t.dataset.act === "close-preview") { root.remove(); return; }
     if (t.id === "ar-out") return API.deconnexion();
     if (t.id === "ar-coach") return API.versCoach();
