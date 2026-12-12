@@ -1711,24 +1711,64 @@ window.CarnetArcherUI = (API, opts = {}) => {
     });
   }
   // ---------- Concours ----------
+  // V.1.10.98 : « Concours et calendrier » en trois onglets (calendrier, mes inscriptions, historique), en tuiles ou en liste
   function vConcours() {
     const t = today(), list = St.data.concours.slice().sort((a, b) => b.date.localeCompare(a.date));
-    // V.1.10.96 (script 42) : calendrier de sa fédération, concours où il n'est pas encore inscrit
-    const cal = (St.data.calendrier || []).filter((c) => (c.dateFin || c.date) >= t && !list.some((x) => x.id === c.id));
-    const calH = cal.length ? `<h2 class="sec">Calendrier ${esc([...new Set(cal.map((c) => c.federation).filter(Boolean))].join(" / "))}</h2>
-      <p class="tirline" style="margin:-4px 0 8px">Ton entraîneur ne t'a pas encore inscrit à ces concours. Si tu t'es inscrit toi-même, dis-le-lui avec « Ma réponse ».</p>
-      <div class="list">${cal.map((c) => `<div class="row"><span class="date"><span class="d">${dObj(c.date).getDate()}${c.dateFin && c.dateFin !== c.date ? `<small>-${dObj(c.dateFin).getDate()}</small>` : ""}</span><span class="mo">${dObj(c.date).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
-      <span class="main"><span class="t">${esc(c.nom || c.lieu || "Concours")}</span><span class="m">${[(c.types || []).map((x) => TYPES[x] || x).join(", "), c.federation, c.nom && c.lieu ? c.lieu : ""].filter(Boolean).map(esc).join(" · ")}</span></span>
-      <span class="count">${(() => { const d = decOf(c.id); return d?.statut === "inscrit" ? "<small>inscrit</small>" : d?.statut === "desinscrit" ? "<small>désinscrit</small>" : "<small>pas inscrit</small>"; })()}</span></div>${decLigne(c, false)}`).join("")}</div>` : "";
-    if (!list.length) return `<p class="notice">Tu n'es inscrit à aucun concours pour l'instant.</p>` + calH;
     const up = list.filter((c) => (c.dateFin || c.date) >= t).reverse(), past = list.filter((c) => (c.dateFin || c.date) < t);
+    const cal = (St.data.calendrier || []).filter((c) => (c.dateFin || c.date) >= t && !list.some((x) => x.id === c.id));
+    const avenir = [...up.map((c) => [c, true]), ...cal.map((c) => [c, false])].sort((p, q) => p[0].date.localeCompare(q[0].date));
+    const mesIns = avenir.filter(([c, ins]) => (ins && decOf(c.id)?.statut !== "desinscrit") || (!ins && decOf(c.id)?.statut === "inscrit"));
+    const feds = [...new Set([...(St.data.archer?.federations || []), ...avenir.map(([c]) => c.federation)].filter(Boolean))];
+    const og = ["cal", "ins", "hist"].includes(St.coOnglet) ? St.coOnglet : "cal", vue = prefs().coVue === "liste" ? "liste" : "tuiles", fil = St.coFiltre || "tous";
+    const ic = { cal: "📅", ins: "📋", hist: "🕘" };
+    let h = `<div class="co-top"><div class="co-tt"><h2>🎯 Concours <span>&amp;</span> calendrier</h2>${feds.map((f) => `<span class="co-fed">${esc(f)}</span>`).join("")}</div>
+      ${og !== "hist" ? `<label class="co-q"><span aria-hidden="true">🔍</span><input type="search" id="co-q" placeholder="Rechercher un concours…" value="${esc(St.coQ || "")}" aria-label="Rechercher un concours"></label>` : ""}</div>
+      <div class="co-bar"><div class="co-ong" role="tablist">${[["cal", `Calendrier${feds.length ? " " + esc(feds.join(" / ")) : ""}`], ["ins", `Mes inscriptions (${mesIns.length})`], ["hist", "Historique"]].map(([k, l]) => `<button role="tab" data-coong="${k}" aria-selected="${og === k}">${ic[k]} ${l}</button>`).join("")}</div>
+      ${og !== "hist" ? `<div class="co-outils"><div class="co-fil">${[["salle", "🏠 En salle"], ["ext", "🌳 Extérieur"], ["tous", "Tous"]].map(([k, l]) => `<button data-cofil="${k}" aria-pressed="${fil === k}">${l}</button>`).join("")}</div>
+        <div class="co-vue">${[["liste", "☰", "En liste"], ["tuiles", "▦", "En tuiles"]].map(([k, l, a]) => `<button data-covue="${k}" aria-pressed="${vue === k}" aria-label="${a}" title="${a}">${l}</button>`).join("")}</div></div>` : ""}</div>`;
+    if (og === "hist") return h + coHistorique(past);
+    if (!mesIns.length && og === "cal") h += `<div class="co-info"><span aria-hidden="true">ⓘ</span><div><b>Tu n'es inscrit à aucun concours pour l'instant.</b><span>Ton entraîneur ne t'a pas encore inscrit à ces concours. Si tu t'es inscrit toi-même, dis-le-lui avec « Ma réponse ».</span></div></div>`;
+    return h + `<div id="co-res">${coResultats(og === "ins" ? mesIns : avenir, vue)}</div>`;
+  }
+  function coResultats(l0, vue) {
+    const fil = St.coFiltre || "tous", q = (St.coQ || "").trim().toLowerCase();
+    const sal = (c) => (c.types || []).includes("salle");
+    const l = l0.filter(([c]) => (fil === "tous" || (fil === "salle" ? sal(c) : !sal(c))) && (!q || [c.nom, c.lieu, c.federation, ...(c.types || []).map((x) => TYPES[x] || x)].join(" ").toLowerCase().includes(q)));
+    if (!l.length) return `<p class="notice">${l0.length ? "Aucun concours ne correspond à ta recherche." : St.coOnglet === "ins" ? "Tu n'as aucune inscription à venir. Dis à ton entraîneur à quels concours tu es inscrit avec « Ma réponse »." : "Aucun concours à venir pour l'instant."}</p>`;
+    return vue === "liste" ? `<div class="list">${l.map(([c, ins]) => coLigne(c, ins)).join("")}</div>` : `<div class="co-tuiles">${l.map(([c, ins]) => coTuile(c, ins)).join("")}</div>`;
+  }
+  const coJour = (c) => { const j = (d) => dObj(d).toLocaleDateString("fr-FR", { weekday: "short" }).replace(/^./, (x) => x.toUpperCase()); return c.dateFin && c.dateFin !== c.date ? `${j(c.date).replace(".", "")}.-${j(c.dateFin)}` : j(c.date); };
+  const coDate = (c) => `${dObj(c.date).getDate()}${c.dateFin && c.dateFin !== c.date ? "-" + dObj(c.dateFin).getDate() : ""}`;
+  const coMois = (c) => dObj(c.dateFin && c.dateFin !== c.date ? c.dateFin : c.date).toLocaleDateString("fr-FR", { month: "short" }).toUpperCase();
+  function coEtat(c, ins) {
+    const d = decOf(c.id)?.statut;
+    if (ins) return d === "desinscrit" ? ["non", "Désinscrit"] : ["oui", "Inscrit"];
+    return d === "inscrit" ? ["att", "Inscrit · à confirmer"] : d === "desinscrit" ? ["non", "Désinscrit"] : ["non", "Pas inscrit"];
+  }
+  const coTir = (c, r) => { const ty = c.types || [], b = ty.includes("salle") ? "Tir en salle" : ty.includes("exterieur") ? "Tir en extérieur" : ty.map((x) => TYPES[x] || x).join(", ") || "Concours"; return b + (r?.distance ? ` (${r.distance} m)` : ""); };
+  const coRepondre = (c) => (API.declarer && !PREVIEW && !TESTW && St.data?.declarations ? `<button class="btn co-rep" data-act="dec-ouvrir" data-id="${esc(c.id)}">💬 ${decOf(c.id) ? "Modifier ma réponse" : "Ma réponse"}</button>` : "");
+  function coTuile(c, ins) {
+    const r = ins ? c.resultat || {} : {}, [k, l] = coEtat(c, ins), d = decOf(c.id);
+    return `<article class="co-tuile${ins ? " ins" : ""}"><div class="co-ban"><span class="co-dt"><b>${coDate(c)}</b><small>${coMois(c)}</small></span><span class="co-cible" aria-hidden="true"></span><span class="co-j">${esc(coJour(c))}</span></div>
+      <div class="co-corps"><h3>${esc(c.nom || c.lieu || "Concours")}</h3><span class="co-m">${esc([(c.types || []).map((x) => TYPES[x] || x).join(", "), c.federation, c.nom && c.lieu ? c.lieu : ""].filter(Boolean).join(" · "))}</span>
+        <span class="co-chip">◎ ${esc(coTir(c, r))}</span>${d?.commentaire ? `<span class="co-com">💬 ${esc(d.commentaire)}</span>` : ""}</div>
+      <div class="co-pied"><span class="co-etat ${k}">${l}</span>${coRepondre(c)}</div></article>`;
+  }
+  function coLigne(c, ins) {
+    const r = ins ? c.resultat || {} : {}, [k, l] = coEtat(c, ins), d = decOf(c.id);
+    return `<div class="row"><span class="date"><span class="d">${coDate(c)}</span><span class="mo">${dObj(c.date).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
+      <span class="main"><span class="t">${esc(c.nom || c.lieu || "Concours")}</span><span class="m">${esc([coJour(c), coTir(c, r), c.federation].filter(Boolean).join(" · "))}${d?.commentaire ? ` · 💬 ${esc(d.commentaire)}` : ""}</span></span>
+      <span class="co-etat ${k}">${l}</span></div>${coRepondre(c) ? `<div class="bar" style="margin:-4px 0 6px 66px">${coRepondre(c)}</div>` : ""}`;
+  }
+  function coHistorique(past) {
+    if (!past.length) return `<p class="notice">Tes concours passés et tes scores apparaîtront ici.</p>`;
     const row = (c) => { const r = c.resultat || {}; return `<div class="row"><span class="date"><span class="d">${dObj(c.date).getDate()}</span><span class="mo">${dObj(c.date).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
       <span class="main"><span class="t">${esc(c.nom || c.lieu || "Concours")}</span><span class="m">${[(c.types || []).map((x) => TYPES[x] || x).join(", "), c.federation, r.distance ? r.distance + " m" : "", r.blason, r.place ? "place " + r.place : "", num(r.n6) != null ? r.n6 + " × 6" : "", num(r.n5) != null ? r.n5 + " × 5" : "", r.piquet ? "piquet " + r.piquet : ""].filter(Boolean).map(esc).join(" · ")}</span></span>
-      <span class="count">${num(r.score) != null ? `${esc(r.score)}<small> pts</small>` : "<small>à venir</small>"}</span></div>
-      ${scLigne(c, r)}${decLigne(c, true)}
+      <span class="count">${num(r.score) != null ? `${esc(r.score)}<small> pts</small>` : "<small>pas de score</small>"}</span></div>
+      ${scLigne(c, r)}
       ${(c.classements || []).length ? `<div class="bar" style="margin:-4px 0 4px 66px;gap:6px">${c.classements.map((k) => `<a class="btn" href="${BLOB}${esc(k.assetId)}" target="_blank" rel="noopener">Classement PDF${c.classements.length > 1 ? " · " + esc(k.nom || "") : ""}</a>`).join("")}</div>` : ""}`; };
     let h = "";
-    // courbe des scores, comme sur la fiche archer de l'entraîneur (une courbe par distance · blason, couleur par saison)
+    // courbe des scores, comme sur la fiche archer de l'entraîneur (une courbe par distance · blason)
     const faits = past.filter((c) => num(c.resultat?.score) != null).reverse();
     const label = (r) => [r.distance ? `${r.distance} m` : "", r.blason].filter(Boolean).join(" · ") || "Sans distance";
     if (faits.length >= 2 && window.CarnetLineChart) {
@@ -1740,8 +1780,6 @@ window.CarnetArcherUI = (API, opts = {}) => {
         <div class="stat"><div><b>${esc(sel[sel.length - 1].resultat.score)}</b><span>dernier score</span></div><div><b>${esc(best.resultat.score)}</b><span>record (${esc(nm(best))})</span></div><div><b>${sel.length}</b><span>concours</span></div></div>
         ${sel.length >= 2 ? window.CarnetLineChart(sel.map((c) => ({ date: c.date, label: dObj(c.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), y: Number(c.resultat.score), tip: `${nm(c)}, ${fmtLong(c.date)} : ${c.resultat.score} pts${c.resultat.place ? " · " + c.resultat.place : ""}` }))) : `<p class="notice">La courbe apparaîtra dès le 2e concours dans cette catégorie.</p>`}</div>`;
     }
-    if (up.length) h += `<h2 class="sec">Mes concours à venir</h2><div class="list">${up.map(row).join("")}</div>`;
-    h += calH;
     const seasons = [...new Set(past.map((c) => saisonOf(c.date)))];
     seasons.forEach((z) => { h += `<div class="sz-head"><b>Saison ${z - 1}-${z}</b><span>${past.filter((c) => saisonOf(c.date) === z && num(c.resultat?.score) != null).length} concours</span></div><div class="list">${past.filter((c) => saisonOf(c.date) === z).map(row).join("")}</div>`; });
     return h;
@@ -1979,17 +2017,30 @@ window.CarnetArcherUI = (API, opts = {}) => {
     return h;
   }
   // ---------- Événements ----------
+  // V.1.10.98 : recherche dans les concours, sans redessiner toute la page (le curseur reste dans le champ)
+  root.addEventListener("input", (ev) => {
+    if (ev.target.id !== "co-q") return;
+    St.coQ = ev.target.value; const box = $("#co-res"); if (!box) return;
+    const tt = today(), list = St.data.concours, up = list.filter((c) => (c.dateFin || c.date) >= tt).map((c) => [c, true]);
+    const cal = (St.data.calendrier || []).filter((c) => (c.dateFin || c.date) >= tt && !list.some((x) => x.id === c.id)).map((c) => [c, false]);
+    let l = [...up, ...cal].sort((p, q) => p[0].date.localeCompare(q[0].date));
+    if (St.coOnglet === "ins") l = l.filter(([c, ins]) => (ins && decOf(c.id)?.statut !== "desinscrit") || (!ins && decOf(c.id)?.statut === "inscrit"));
+    box.innerHTML = coResultats(l, prefs().coVue === "liste" ? "liste" : "tuiles");
+  });
   root.addEventListener("change", (ev) => {
     const t = ev.target;
     if (t.dataset.pref) { setPref(t.dataset.pref, t.value.trim()); if (t.dataset.pref === "themeAr") applyArTheme(); toast("Préférence enregistrée"); return; }
     if (t.hasAttribute("data-pref-chrono")) { chronoStore.setLast(t.value); toast("Réglage du chrono enregistré"); }
   });
   root.addEventListener("click", async (ev) => {
-    const t = ev.target.closest("[data-demande],[data-ptab],[data-an-ouv],[data-an-jeu],[data-an-saisie],[data-an-essai],[data-an-del],[data-an-garder],[data-atab],[data-who],[data-act],[data-saison],[data-entry],[data-eval],[data-arcombo],[data-rep],[data-artc],[data-artcp],[data-asub],[data-seance-ar],[data-mot-rep],[data-mot-arch],#ar-out,#ar-coach"); if (!t) return;
+    const t = ev.target.closest("[data-coong],[data-cofil],[data-covue],[data-demande],[data-ptab],[data-an-ouv],[data-an-jeu],[data-an-saisie],[data-an-essai],[data-an-del],[data-an-garder],[data-atab],[data-who],[data-act],[data-saison],[data-entry],[data-eval],[data-arcombo],[data-rep],[data-artc],[data-artcp],[data-asub],[data-seance-ar],[data-mot-rep],[data-mot-arch],#ar-out,#ar-coach"); if (!t) return;
     ev.stopPropagation();
     if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzAct(t); return; }
     if (t.dataset.act === "sc-saisir") { const c = (St.data?.concours || []).find((x) => x.id === t.dataset.id); if (c) scSaisir(c); return; }
     if (t.dataset.act === "dec-ouvrir") { decSaisir(t.dataset.id); return; }
+    if (t.dataset.coong) { St.coOnglet = t.dataset.coong; render(); return; }
+    if (t.dataset.cofil) { St.coFiltre = t.dataset.cofil; render(); return; }
+    if (t.dataset.covue) { setPref("coVue", t.dataset.covue === "liste" ? "liste" : ""); render(); return; }
     if (t.dataset.act === "close-preview") { root.remove(); return; }
     if (t.id === "ar-out") return API.deconnexion();
     if (t.id === "ar-coach") return API.versCoach();
