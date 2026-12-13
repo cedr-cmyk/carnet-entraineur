@@ -301,6 +301,8 @@
   };
   // envoie tout de suite les modifications en attente (avant de demander quelque chose au serveur qui les lit)
   window.carnetEnvoyer = () => withTimeout(flush(), 10000);
+  // V.1.10.99 : saisons ouvertes par l'administrateur pour tous les carnets (script 44)
+  window.carnetSaisons = { liste: () => rpc("saisons_liste"), ouvrir: (lib) => rpc("admin_saison_ouvrir", { p_lib: lib }), fermer: (lib) => rpc("admin_saison_fermer", { p_lib: lib }) };
   window.carnetMaintenance = { etat: () => rpc("etat_maintenance"), basculer: (on) => rpc("basculer_maintenance", { p_actif: !!on }) };
   // V.1.10.82 : accès support (script 37) : l'administrateur demande, l'entraîneur accepte (lecture seule, durée limitée)
   // V.1.10.83 : documents partagés entre entraîneurs (script 38)

@@ -697,6 +697,58 @@ svg.chart .szl { stroke: var(--line-2, var(--line)); stroke-dasharray: 3 3; }
 @media print { body.pr-qr * { visibility: hidden !important; } body.pr-qr .qr-zone, body.pr-qr .qr-zone * { visibility: visible !important; } body.pr-qr .qr-zone { position: absolute; left: 0; top: 0; width: 100%; } body.pr-qr .qr-b { break-inside: avoid; background: #fff; color: #000; border-color: #999; grid-template-columns: 200px 1fr; } body.pr-qr .qr-img { width: 200px; height: 200px; } body.pr-qr .btn { display: none; } }
 .an-inv { display: grid; gap: 6px; } .an-invr { display: grid; grid-template-columns: 1fr 1fr .8fr auto; gap: 6px; } @media (max-width: 520px) { .an-invr { grid-template-columns: 1fr 1fr auto; } .an-invr input:nth-child(3) { grid-column: 1 / 3; } }
 #print-zone { display: none; }
+/* V.1.10.99 : bilan de saison pour les AG (diapos 16:9, plein écran, impression A4 paysage) */
+.bag-prep summary { cursor: pointer; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; } .bag-prep .f { margin-top: 10px; } .bag-prep textarea { width: 100%; }
+.bag-acts { margin: 10px 0; flex-wrap: wrap; }
+.bag-deck { display: grid; gap: 14px; }
+.bag-slide { --bag: #354F75; position: relative; aspect-ratio: 16 / 9; width: 100%; background: #fff; color: #17202e; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15);
+  container-type: inline-size; font-family: inherit; display: flex; flex-direction: column; -webkit-print-color-adjust: exact; print-color-adjust: exact; border-top: 1.4cqw solid var(--bag); }
+.bag-in { flex: 1; padding: 3.4cqw 4.4cqw 1cqw; min-height: 0; overflow: hidden; }
+.bag-slide h3 { margin: 0 0 2.4cqw; font-size: 3.6cqw; color: var(--bag); line-height: 1.1; } .bag-slide h4 { margin: 0 0 .8cqw; font-size: 1.7cqw; color: #5b6576; text-transform: uppercase; letter-spacing: .05em; }
+.bag-foot { display: flex; justify-content: space-between; align-items: center; padding: 0 4.4cqw 1.6cqw; font-size: 1.3cqw; color: #7b8594; } 
+.bag-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6cqw; } .bag-tiles-s { grid-template-columns: repeat(2, 1fr); }
+.bag-tile { background: #f3f5f9; border-radius: 1.2cqw; padding: 1.6cqw 1.8cqw; display: flex; flex-direction: column; border-left: .6cqw solid var(--bag); }
+.bag-tile b { font-size: 5cqw; line-height: 1; color: var(--bag); } .bag-tiles-s .bag-tile b { font-size: 4cqw; } .bag-tile span { font-size: 1.8cqw; font-weight: 600; margin-top: .5cqw; } .bag-tile small { font-size: 1.35cqw; color: #6b7585; margin-top: .3cqw; }
+.bag-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqw; align-items: start; } .bag-2 h4 + .bag-bars { margin-bottom: 1.6cqw; }
+.bag-bars { display: grid; gap: .8cqw; } .bag-bar { display: grid; grid-template-columns: 18cqw 1fr 4cqw; align-items: center; gap: 1cqw; font-size: 1.5cqw; }
+.bag-bar i { height: 1.8cqw; background: var(--bag); border-radius: .5cqw; min-width: .3cqw; } .bag-bar b { text-align: right; } .bag-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bag-cols { display: grid; grid-template-columns: repeat(12, 1fr); gap: .6cqw; height: 22cqw; align-items: end; } .bag-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 1.2cqw; }
+.bag-col i { width: 100%; background: var(--bag); border-radius: .4cqw .4cqw 0 0; min-height: .2cqw; } .bag-col b { font-size: 1.3cqw; } .bag-col span { margin-top: .4cqw; color: #6b7585; }
+.bag-rows { display: grid; gap: .7cqw; } .bag-row { display: grid; grid-template-columns: 3cqw 22cqw 1fr auto; gap: 1.2cqw; align-items: center; font-size: 1.75cqw; padding: .7cqw 1.2cqw; background: #f3f5f9; border-radius: .8cqw; }
+.bag-row span { font-size: 2.2cqw; } .bag-row em { font-style: normal; color: #5b6576; font-size: 1.5cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bag-row strong { color: var(--bag); }
+.bag-slide h3 small { font-size: 1.8cqw; color: #8a93a2; font-weight: 600; } .bag-med { font-size: 1.9cqw; color: #5b6576; font-weight: 600; margin-left: 1cqw; }
+.bag-in:has(.bag-parts) { display: flex; flex-direction: column; } .bag-parts { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2cqw; }
+.bag-part { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1cqw; background: #f3f5f9; border-radius: 1.2cqw; padding: 1.6cqw; width: 26cqw; height: 15cqw; }
+.bag-parts.n .bag-part { width: 19cqw; height: 10cqw; } .bag-part img { max-width: 85%; max-height: 72%; object-fit: contain; } .bag-part span { font-size: 1.6cqw; font-weight: 600; text-align: center; }
+.bag-pl { display: flex; gap: 1cqw; align-items: center; } .bag-pl img { height: 3.6cqw; max-width: 9cqw; object-fit: contain; } .bag-slide.cover .bag-pl img { background: #fff; border-radius: .5cqw; padding: .2cqw; }
+.bag-plist { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .bag-pchip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--sunk); }
+.bag-pchip img { height: 28px; max-width: 70px; object-fit: contain; background: #fff; border-radius: 4px; } .bag-pchip .btn { padding: 2px 8px; min-height: 0; }
+.naiss-ro { display: block; padding: 8px 0; font-weight: 600; }
+.bag-lic { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--sunk); margin: 6px 0; display: grid; gap: 2px; }
+.bag-chk { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-size: 14px; }
+.bag-podt { display: flex; align-items: center; gap: 1.2cqw; margin-bottom: 2cqw; } .bag-podt span { font-size: 4.4cqw; } .bag-podt h3 { margin: 0 !important; } .bag-podt em { font-style: normal; font-size: 1.9cqw; color: #5b6576; font-weight: 600; } .bag-podt small { margin-left: auto; font-size: 1.6cqw; color: #8a93a2; }
+.bag-podt.p1 h3 { color: #A8861A !important; } .bag-podt.p2 h3 { color: #6F7B8B !important; } .bag-podt.p3 h3 { color: #8F5A31 !important; }
+.bag-podi b { display: block; }
+.bag-pod { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6cqw; align-items: start; }
+.bag-podc { border-radius: 1.2cqw; background: #f3f5f9; overflow: hidden; } .bag-podh { display: flex; align-items: center; gap: .8cqw; padding: 1cqw 1.4cqw; color: #fff; font-size: 1.9cqw; }
+.bag-podh span { font-size: 2.4cqw; } .bag-podh em { margin-left: auto; font-style: normal; font-weight: 800; font-size: 2.4cqw; }
+.bag-podc.p1 .bag-podh { background: #C9A227; } .bag-podc.p2 .bag-podh { background: #8E99A8; } .bag-podc.p3 .bag-podh { background: #A86B3C; }
+.bag-podi { padding: .8cqw 1.4cqw; border-top: 1px solid #e2e6ee; display: flex; flex-direction: column; } .bag-podi b { font-size: 1.75cqw; } .bag-podi span { font-size: 1.3cqw; color: #5b6576; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bag-podi.vide { color: #9aa3b0; font-size: 1.6cqw; }
+.bag-more, .bag-vide { font-size: 1.6cqw; color: #6b7585; margin: .6cqw 0 0; } .bag-mot { font-size: 2.1cqw; line-height: 1.45; } .bag-mot p { margin: 0 0 1.2cqw; }
+.bag-slide.cover { border-top: 0; background: linear-gradient(135deg, var(--bag) 0%, color-mix(in srgb, var(--bag) 70%, #000) 100%); color: #fff; } .bag-slide.cover .bag-foot { color: rgba(255,255,255,.8); }
+.bag-cover { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; } .bag-cover .bag-logo { width: 12cqw; height: 12cqw; object-fit: contain; background: #fff; border-radius: 2cqw; padding: .8cqw; margin-bottom: 2cqw; }
+.bag-kicker { font-size: 1.8cqw; text-transform: uppercase; letter-spacing: .18em; opacity: .85; } .bag-cover h1 { font-size: 7cqw; margin: .6cqw 0 0; line-height: 1; } .bag-cover h2 { font-size: 3.8cqw; margin: 1cqw 0 0; font-weight: 600; } .bag-cover p { font-size: 2.3cqw; margin: 1.4cqw 0 0; color: #F9BE3B; font-weight: 700; }
+.bag-show { position: fixed; inset: 0; z-index: 9999; background: #0b1220; display: flex; align-items: center; justify-content: center; outline: none; }
+.bag-show > .bag-slide { width: min(100vw, calc(100vh * 16 / 9)); border-radius: 0; box-shadow: none; }
+.bag-nav { position: fixed; right: 14px; bottom: 12px; display: flex; gap: 6px; align-items: center; color: #fff; font-size: 13px; opacity: .35; transition: opacity .2s; } .bag-show:hover .bag-nav { opacity: 1; }
+.bag-nav button { background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 8px; width: 34px; height: 34px; font-size: 18px; cursor: pointer; }
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  body.pr-bag > *:not(#print-zone) { display: none !important; } body.pr-bag #print-zone { display: block; }
+  .bag-pp { width: 297mm; height: 209mm; display: flex; align-items: center; justify-content: center; page-break-after: always; break-after: page; overflow: hidden; } .bag-pp:last-child { page-break-after: auto; break-after: auto; }
+  .bag-pp .bag-slide { width: 297mm; border-radius: 0; box-shadow: none; }
+}
+
 @media print {
   body.pr-anim > *:not(#print-zone) { display: none !important; } body.pr-anim #print-zone { display: block; color: #000; background: #fff; font-family: system-ui, sans-serif; }
   .pz-p { page-break-after: always; break-after: page; padding: 8mm; } .pz-p:last-child { page-break-after: auto; }
@@ -992,7 +1044,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.98", date: "2026-12-12", site: "1.10.98", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.99", date: "2026-12-13", site: "1.10.99", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -3256,6 +3308,7 @@ function appliquerAnim(on) { document.documentElement.toggleAttribute("data-fete
 window.CarnetFete = { jour: (c) => feteDuJour(c), appliquer: (k, anim = true, cfg) => { appliquerFete(k, cfg); appliquerAnim(k && anim); }, message: (k, cfg) => feteMessage(k, new Date(), cfg), banniere: (k, c, b, m) => banniereFete(k, c, b, m), liste: FETES };
 window.CarnetCible = { svg: (t) => targetSvg(t), face: (t) => faceOf(t), scoreAt: (f, r) => scoreAt(f, r), groupe: (t) => groupStats(t), carte: (t, a, s) => tirCarte(t, a, s), viewer: (t, s, a, o) => tirViewer(t, s, a, o), bilan: (t, o) => tirBilan(t, o) };
 const ARCS = ["Classique", "Poulies", "Barebow", "Arc droit", "Arc chasse"];
+const ARCS_UFO = ["Sarbacane", "Fléchettes"]; // V.1.10.99 : à la place d'un arc, pour l'UFOLEP
 const CATS = ["U11", "U13", "U15", "U18", "U21", "Senior 1", "Senior 2", "Senior 3"];
 const FEDS = ["FFTA", "UFOLEP"];
 const UCATS = {
@@ -3310,7 +3363,19 @@ function ufolepAuto(age, famille) {
   if (famille === "Compound") return band ? `Compound ${band}` : age >= 13 ? "Compound 13-16 ans" : "";
   return band ? `Classique ${band}` : age >= 15 ? "Classique 15-16 ans" : age >= 13 ? "Classique 13-14 ans" : age >= 11 ? "Classique 11-12 ans" : "Classique Moins de 11 ans";
 }
-function catFFTA(a) { return a.categorie && a.categorie !== "auto" ? a.categorie : a.categorie === "auto" ? fftaAuto(ageSaison(a)) : ""; }
+// V.1.10.99 : sans catégorie sur la fiche (ou automatique sans date de naissance), on reprend celle lue dans le dernier classement de la fédé
+const FFTA_ANC = [[/poussin/i, "U11"], [/benjamin/i, "U13"], [/minime/i, "U15"], [/cadet/i, "U18"], [/junior/i, "U21"], [/super.?v[ée]t[ée]ran/i, "Senior 3"], [/v[ée]t[ée]ran/i, "Senior 2"], [/senior/i, "Senior 1"]];
+function catFFTANorm(t) {
+  t = String(t || ""); const u = t.match(/(?:^|[^A-Z0-9])(?:[A-Z]{2})?U\s?(11|13|15|18|21)(?![0-9])/i); if (u) return "U" + u[1];
+  const sx = t.match(/\bsenior\s?([123])\b/i) || t.match(/(?:^|[^A-Z0-9])(?:[A-Z]{2})?S\s?([123])(?![0-9])/i); if (sx) return "Senior " + sx[1];
+  const anc = FFTA_ANC.find(([r]) => r.test(t)); return anc ? anc[1] : "";
+}
+function catConcours(a, f) {
+  const l = S.concours.filter((c) => c.federation === f && typeof c.resultats?.[a.id] === "object" && c.resultats[a.id].categorie).sort((p, q) => q.date.localeCompare(p.date));
+  for (const c of l) { const t = c.resultats[a.id].categorie; const k = f === "FFTA" ? catFFTANorm(t) : String(t).trim(); if (k) return k; }
+  return "";
+}
+function catFFTA(a) { const c = a.categorie && a.categorie !== "auto" ? a.categorie : a.categorie === "auto" ? fftaAuto(ageSaison(a)) : ""; return c || catConcours(a, "FFTA"); }
 function catUFOLEP(a) {
   let c;
   if (a.categorieUfolep && a.categorieUfolep !== "auto") c = a.categorieUfolep;
@@ -3319,6 +3384,7 @@ function catUFOLEP(a) {
     const poulies = arcs.includes("Poulies"), autres = arcs.some((x) => x !== "Poulies");
     c = [!poulies || autres ? ufolepAuto(age, "Classique") : "", poulies ? ufolepAuto(age, "Compound") : ""].filter(Boolean).join(", ");
   } else c = "";
+  if (!c) c = catConcours(a, "UFOLEP");
   const extra = [a.sexe === "F" ? "Femme" : a.sexe === "H" ? "Homme" : "", a.viseur === "avec" ? "avec viseur" : a.viseur === "sans" ? "sans viseur" : ""].filter(Boolean).join(" ");
   return [c, extra].filter(Boolean).join(" · ");
 }
@@ -3443,7 +3509,7 @@ const remove = (col, id) => write(`${col}/${id}`, () => S.db.collection(col).doc
 const newId = (col) => S.db.collection(col).doc().id;
 
 // ---------- Navigation ----------
-const TABS = [["accueil", "Accueil"], ["seances", "Séances"], ["archers", "Archers"], ["clubs", "Clubs"], ["exos", "Documents"], ["concours", "Concours"], ["materiel", "Matériel"], ["animations", "Animations"], ["retours", "★ Partenaires"], ["admin", "🛡 Admin"], ["parametres", "Paramètres"]];
+const TABS = [["accueil", "Accueil"], ["seances", "Séances"], ["archers", "Archers"], ["exos", "Documents"], ["concours", "Concours"], ["materiel", "Matériel"], ["animations", "Animations"], ["retours", "★ Partenaires"], ["admin", "🛡 Admin"], ["parametres", "Paramètres"]];
 // ---------- V.1.10.86 : appli « Carnet Dumoulin Archery ADMIN » (ordinateur) ----------
 // Même code et mêmes données que le carnet, ouvert depuis admin/ : seulement l'administration, avec son nom et son logo.
 // Le carnet, lui, n'a plus ces parties (onglet Admin, Partenaires, Noisettes, réglage des badges, comptes, Canva).
@@ -3618,6 +3684,7 @@ document.addEventListener("click", (e) => {
   else if (a === "code-copier") copier(cptMsgCode(t.dataset.nom, t.dataset.code), "Message copié");
   else if (a === "code-suppr") { if (!t.dataset.ok) { t.dataset.ok = 1; t.textContent = "Confirmer la suppression"; return; } window.carnetAdmin.codeSupprimer(t.dataset.code).then(() => { toast("Code supprimé"); cptRecharger(); }).catch(err); }
 });
+document.addEventListener("input", (e) => { if (e.target.id !== "fict-q") return; S.fictQ = e.target.value; const pos = e.target.selectionStart; render(); const i = $("#fict-q"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } });
 document.addEventListener("input", (e) => { if (e.target.id !== "cpt-q") return; cptQ = e.target.value; const pos = e.target.selectionStart; render(); const i = $("#cpt-q"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } });
 function viewDocsAdmin() {
   const dos = (id) => S.dossiers.find((x) => x.id === id), cheminDe = (d) => { const n = []; let f = dos(d.dossierId), g = 0; while (f && g++ < 20) { n.unshift(f.nom); f = dos(f.parentId); } return n.join(" › "); };
@@ -3679,7 +3746,7 @@ function encEcrit() {
   return false;
 }
 { let cw = S.canWrite; Object.defineProperty(S, "canWrite", { get() { const e = encEcrit(); return e === null ? cw : cw && e; }, set(v) { cw = v; }, enumerable: true }); }
-function go(tab) { if (!tabOk(tab)) tab = "accueil"; S.tab = tab; S.coBilan = false; S.moveSel = null; S.anim = null; S.quick = false; S.concoursId = null; S.seance = null; S.archer = null; S.suivi = null; S.tirOpen = null; S.evaluation = null; if (S.carnet) { S.carnet = null; carnetSubscribe(); } render(); window.scrollTo(0, 0); }
+function go(tab) { if (tab === "clubs") { tab = "parametres"; S.pTab = "clubs"; LS.set("ptab", "clubs"); } if (!tabOk(tab)) tab = "accueil"; S.tab = tab; S.coBilan = false; S.moveSel = null; S.anim = null; S.quick = false; S.concoursId = null; S.seance = null; S.archer = null; S.suivi = null; S.tirOpen = null; S.evaluation = null; if (S.carnet) { S.carnet = null; carnetSubscribe(); } render(); window.scrollTo(0, 0); }
 try { const h = location.hash.slice(1); if ((APP_ADMIN ? ADMIN_TABS : TABS).some((t) => t[0] === h)) S.tab = h; else if (APP_ADMIN) S.tab = "admin"; } catch (e) {}
 try { const c = localStorage.getItem("club"); if (c) S.club = c; } catch (e) {}
 
@@ -3762,7 +3829,8 @@ function render() {
   if (S.archer) { v.innerHTML = viewArcher(); if ($("#acc-box")) fillAcces(S.archer); return; }
   if (S.tab === "seances") { v.innerHTML = viewSeances(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouvelle séance"; fab.onclick = () => formSeance(); } }
   if (S.tab === "archers") { v.innerHTML = viewArchers(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouvel archer"; fab.onclick = () => formArcher(); } }
-  if (S.tab === "clubs") { v.innerHTML = viewClubs(); fab.hidden = false; fab.textContent = "+ Nouveau club"; fab.onclick = () => formClub(); }
+  licencesDepuisConcours();
+  if (S.tab === "clubs") { S.tab = "parametres"; S.pTab = "clubs"; LS.set("ptab", "clubs"); } // V.1.10.99 : les clubs sont dans Paramètres
   if (S.tab === "accueil") v.innerHTML = viewAccueil();
   if (S.tab === "noisettes") { v.innerHTML = viewNoisettes(); nzBind(); }
   if (S.tab === "retours") v.innerHTML = viewRetours();
@@ -4997,7 +5065,7 @@ function viewConcoursList() {
   const fedOk = (c) => !fed || !c.federation || c.federation === fed;
   const list = tous.filter(fedOk).sort((a, b) => a.date.localeCompare(b.date));
   const today = todayISO();
-  let h = `<div class="bar"><button class="btn" data-cosaison="-1" aria-label="Saison précédente">‹</button><b style="font-family:var(--font-display);font-size:1.3rem;font-weight:800">Saison ${end - 1}-${end}</b><button class="btn" data-cosaison="1" aria-label="Saison suivante">›</button><span class="grow"></span><button class="btn" data-act="co-bilan">📊 Bilan de la saison</button></div>`;
+  let h = `<div class="bar"><button class="btn" data-cosaison="-1" aria-label="Saison précédente">‹</button><b style="font-family:var(--font-display);font-size:1.3rem;font-weight:800">Saison ${end - 1}-${end}</b><button class="btn" data-cosaison="1" aria-label="Saison suivante" ${(S.coSaison || saisonYear()) >= saisonMaxEnd() ? "disabled" : ""}>›</button><span class="grow"></span><button class="btn primary" data-act="co-bilan">📊 Bilan pour l'AG</button></div>`;
   const feds = FEDS.filter((f) => (tous.some((c) => c.federation === f) || S.archers.some((a) => (a.federations || []).includes(f))));
   if (feds.length > 1) h += `<div class="seg-mode" role="group" aria-label="Fédération">${[["", "Toutes"], ...feds.map((f) => [f, f])].map(([k, l]) => `<button type="button" data-cofed="${k}" aria-pressed="${fed === k}">${l} <span class="n">${tous.filter((c) => !k || !c.federation || c.federation === k).length}</span></button>`).join("")}</div>`;
   h += coMoyennesCard(end, fedOk);
@@ -5026,30 +5094,315 @@ function viewConcoursList() {
   if (pastMonths.length && pastMonths.length === months.length) h += `</details>`;
   return h;
 }
-// V.1.10.80.2 : bilan de la saison (club choisi en haut, ou tous les clubs) — pour une AG, un dossier de subvention…
-function viewBilanSaison() {
-  const end = S.coSaison || saisonYear(), fed = coFed(), fedOk = (c) => !fed || !c.federation || c.federation === fed;
-  const ars = S.archers.filter((a) => roleOf(a) !== "encadrant" && (S.club === "all" ? !a.demo : (a.clubIds || []).includes(S.club)));
-  const ids = new Set(ars.map((a) => a.id)), nomClub = S.club === "all" ? "Tous les clubs" : clubName(S.club);
-  const res = S.concours.filter((c) => saisonOfDate(c.date) === end && fedOk(c)).sort((p, q) => p.date.localeCompare(q.date))
+// V.1.10.99 : bilan de la saison pour les AG — l'entraîneur choisit les parties et l'affichage des noms,
+// puis le projette en plein écran (diaporama) ou l'imprime / l'enregistre en PDF (une diapo par page A4 paysage)
+const BAG_SECTIONS = [["couverture", "Couverture"], ["chiffres", "Chiffres clés"], ["effectifs", "Effectifs"], ["entrainements", "Entraînements"], ["concours", "Concours"],
+  ["disciplines", "Disciplines et niveaux"], ["podiums", "Podiums"], ["records", "Records personnels"], ["progressions", "Progressions"], ["mot", "Le mot de l'entraîneur"], ["partenaires", "Nos partenaires"]];
+const BAG_DEF = ["couverture", "chiffres", "effectifs", "entrainements", "concours", "podiums", "records", "progressions", "mot", "partenaires"];
+// V.1.10.99 : période du bilan au choix du club (saison sportive, année civile ou dates libres), logos des partenaires
+const bagCfg = () => { const all = prm().bilansAG || {}, c = all[S.club] || {}, pe = c.periode || {};
+  return { sections: Array.isArray(c.sections) ? c.sections : BAG_DEF, noms: c.noms === "initiale" ? "initiale" : "complet", mots: all.mots || {},
+    partenaires: Array.isArray(c.partenaires) ? c.partenaires : [], pied: !!c.piedPartenaires, prog: ["moyennes", "meilleur"].includes(c.prog) ? c.prog : "extremes", licencies: c.licencies || {}, periode: { type: ["civile", "libre"].includes(pe.type) ? pe.type : "saison", du: pe.du || "", au: pe.au || "" } }; };
+const bagDateFr = (d) => { const x = new Date(d + "T12:00:00"); return isNaN(x) ? d : x.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }).replace(/^1 /, "1er "); };
+function bagPeriode(cfg) {
+  const pe = cfg.periode;
+  if (pe.type === "civile") { const y = S.bagAn || new Date().getFullYear(); return { type: "civile", du: `${y}-01-01`, au: `${y}-12-31`, label: `Année ${y}`, key: `a${y}` }; }
+  if (pe.type === "libre") { const y = new Date().getFullYear(), du = pe.du || `${y}-01-01`, au = pe.au && pe.au >= du ? pe.au : todayISO();
+    return { type: "libre", du, au, label: `Du ${bagDateFr(du)} au ${bagDateFr(au)}`, key: `p${du}_${au}` }; }
+  const end = S.coSaison || saisonYear(); return { type: "saison", du: `${end - 1}-09-01`, au: `${end}-08-31`, label: `Saison ${end - 1}-${end}`, key: String(end), end };
+}
+const bagLogo = (p) => (p.auteur ? window.CARNET_AUTEUR?.logo || "" : p.logo || "");
+function bagData(P) {
+  // V.1.10.99 : un club inscrit dans une seule fédé (fiche du club) garde son bilan sur cette fédé
+  const clF = S.club !== "all" ? (club(S.club)?.federations || []).filter((f) => FEDS.includes(f)) : [], fedsB = clF.length ? clF : FEDS;
+  const fed = coFed() || (clF.length === 1 ? clF[0] : ""), fedOk = (c) => (!fed || !c.federation || c.federation === fed) && (!c.federation || fedsB.includes(c.federation)), dans = (d) => !!d && d >= P.du && d <= P.au;
+  const libs = []; for (let y = saisonOfDate(P.du); y <= saisonOfDate(P.au); y++) libs.push(saisonLib(y));
+  const inC = (a) => (S.club === "all" ? !a.demo : (a.clubIds || []).includes(S.club));
+  const ars0 = S.archers.filter((a) => roleOf(a) !== "encadrant" && inC(a));
+  // archers de la période : licenciés sur une saison de la période, ou venus à une séance ou un concours de la période,
+  // ou (période en cours) actifs sans saison de licence renseignée
+  const actifsS = new Set(); S.seances.filter((x) => dans(x.date)).forEach((x) => (x.presents || []).forEach((id) => actifsS.add(id)));
+  S.concours.filter((c) => dans(c.date)).forEach((c) => resOf(c).forEach(([aid]) => actifsS.add(aid)));
+  const enCours = todayISO() >= P.du && todayISO() <= P.au;
+  const ars = ars0.filter((a) => (a.saisonsLicence || []).some((l) => libs.includes(l)) || actifsS.has(a.id) || (enCours && !(a.saisonsLicence || []).length && a.actif !== false));
+  const ids = new Set(ars0.map((a) => a.id)), encs = S.archers.filter((a) => roleOf(a) === "encadrant" && inC(a));
+  const nouveaux = ars.filter((a) => (a.saisonsLicence || []).length ? libs.includes((a.saisonsLicence || []).slice().sort()[0]) && a.importLicencies !== (a.saisonsLicence || []).slice().sort()[0] : /^\s*(1\b|1[eèrᵉ]|premi[eè]re|d[ée]butant)/i.test(String(a.anciennete || "")));
+  const refY = Number(P.au.slice(0, 4)) - (P.type === "saison" ? 1 : 0), age = (a) => (a.naissance ? refY - Number(a.naissance.slice(0, 4)) : null);
+  const tranches = [["Moins de 11 ans", (x) => x < 11], ["11 à 17 ans", (x) => x >= 11 && x < 18], ["18 à 39 ans", (x) => x >= 18 && x < 40], ["40 à 59 ans", (x) => x >= 40 && x < 60], ["60 ans et plus", (x) => x >= 60]]
+    .map(([l, f]) => ({ l, v: ars.filter((a) => age(a) != null && f(age(a))).length })).concat([{ l: "Non renseigné", v: ars.filter((a) => age(a) == null).length }]).filter((x, i, l) => i < l.length - 1 || x.v);
+  // catégories de la fédé, comme sur la fiche (choisie ou automatique d'après la date de naissance, âge de la période)
+  const ageCat = (a) => (a.naissance ? Number(P.au.slice(0, 4)) - Number(a.naissance.slice(0, 4)) : null);
+  let catPer = (a, f) => { if (f === "FFTA") return a.categorie && a.categorie !== "auto" ? a.categorie : a.categorie === "auto" ? fftaAuto(ageCat(a)) : "";
+    if (a.categorieUfolep && a.categorieUfolep !== "auto") return a.categorieUfolep; if (a.categorieUfolep !== "auto") return "";
+    const arcs = a.arcs || [], po = arcs.includes("Poulies"); return ufolepAuto(ageCat(a), po && !arcs.some((x) => x !== "Poulies") ? "Compound" : "Classique"); };
+  const catPer0 = catPer; catPer = (a, f) => catPer0(a, f) || catConcours(a, f);
+  const cats = fedsB.map((f) => { const l = ars.filter((a) => (a.federations || []).includes(f)); if (!l.length) return null; const m = {};
+    l.forEach((a) => { const k = catPer(a, f) || "Non renseignée"; m[k] = (m[k] || 0) + 1; });
+    const ordre = (k) => { const i = CATS.indexOf(k); return k === "Non renseignée" ? 999 : /moins de 11/i.test(k) ? -1 : i >= 0 ? i : 100; };
+    return { f, n: l.length, l: Object.entries(m).map(([k, v]) => ({ l: k, v })).sort((p, q) => ordre(p.l) - ordre(q.l) || p.l.localeCompare(q.l, "fr", { numeric: true })) }; }).filter(Boolean);
+  const arcsM = {}; ars.forEach((a) => { const k = (a.arcs || [])[0] || "Non renseigné"; arcsM[k] = (arcsM[k] || 0) + 1; });
+  const today = todayISO(), seances = S.seances.filter((x) => (S.club === "all" || x.clubId === S.club) && dans(x.date) && x.date <= today);
+  const pres = seances.map((x) => (x.presents || []).filter((id) => ids.has(id)).length), totPres = pres.reduce((a, b) => a + b, 0);
+  const MO = ["janv", "févr", "mars", "avr", "mai", "juin", "juil", "août", "sept", "oct", "nov", "déc"], mois = [];
+  for (let y = Number(P.du.slice(0, 4)), m = Number(P.du.slice(5, 7)) - 1, k = 0; k < 24; k++) { const ym = `${y}-${String(m + 1).padStart(2, "0")}`; if (ym > P.au.slice(0, 7)) break;
+    mois.push({ l: MO[m], v: seances.filter((x) => x.date.slice(0, 7) === ym).length }); if (++m > 11) { m = 0; y++; } }
+  const res = S.concours.filter((c) => dans(c.date) && fedOk(c)).sort((p, q) => p.date.localeCompare(q.date))
     .flatMap((c) => resOf(c).filter(([aid, r]) => ids.has(aid) && num(seriesTotal(seriesOf(r)).score ?? r.score) != null).map(([aid, r]) => ({ c, aid, r, v: Number(seriesTotal(seriesOf(r)).score ?? r.score), place: parseInt(String(r.place || ""), 10) || null })));
-  const back = `<div class="bar"><button class="btn ghost" data-act="co-bilan-x">← Concours</button><span class="grow"></span><button class="btn" data-cosaison="-1" aria-label="Saison précédente">‹</button><b>Saison ${end - 1}-${end}</b><button class="btn" data-cosaison="1" aria-label="Saison suivante">›</button><button class="btn" data-act="print-page">Imprimer</button></div>`;
-  const head = `<div class="head"><span class="pill">Bilan de la saison</span><h2>${esc(nomClub)}</h2><span class="m">Saison ${end - 1}-${end}${fed ? " · " + esc(fed) : ""}${S.club === "all" ? " · sans les profils de démonstration" : ""}</span></div>`;
-  if (!res.length) return back + head + `<p class="notice">Aucun score de concours enregistré pour cette saison.</p>`;
-  const concours = new Set(res.map((x) => x.c.id)).size, archersN = new Set(res.map((x) => x.aid)).size, pod = res.filter((x) => x.place && x.place <= 3);
-  const recs = res.filter((x) => estRecord(x.aid, x.c, x.r));
-  // progression : pour chaque archer et chaque distance / blason, du premier au dernier score de la saison
+  const pod = res.filter((x) => x.place && x.place <= 3), recs = res.filter((x) => estRecord(x.aid, x.c, x.r));
   const g = {}; res.forEach((x) => { const k = x.aid + "§" + recKey(x.c, x.r); (g[k] = g[k] || []).push(x); });
-  const prog = Object.values(g).filter((l) => l.length >= 2).map((l) => ({ aid: l[0].aid, k: recKey(l[0].c, l[0].r), de: l[0].v, a: l[l.length - 1].v, n: l.length, d: l[l.length - 1].v - l[0].v, pc: ((l[l.length - 1].v - l[0].v) / l[0].v) * 100 }));
-  const moyPc = prog.length ? prog.reduce((s, x) => s + x.pc, 0) / prog.length : null, f1 = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
-  const st = (l, v, s2) => `<div class="hub-stat"><div class="hub-stat-top"><span>${l}</span></div><b>${v}</b><small>${s2}</small></div>`;
-  const medal = (p) => (p === 1 ? "🥇" : p === 2 ? "🥈" : "🥉");
-  return back + head + `<div class="hub-stats">${st("Concours", concours, `${res.length} participation${res.length > 1 ? "s" : ""}`)}${st("Archers en concours", archersN, `sur ${ars.length} au club`)}</div>
-    <div class="hub-stats">${st("Podiums", pod.length, `${pod.filter((x) => x.place === 1).length} victoire${pod.filter((x) => x.place === 1).length > 1 ? "s" : ""}`)}${st("Records personnels", recs.length, "battus cette saison")}</div>
-    ${moyPc != null ? `<div class="card"><b>Progression moyenne : ${moyPc >= 0 ? "+" : ""}${f1(moyPc)} %</b><span class="tirline" style="margin:0">Du premier au dernier score de la saison, pour chaque archer et chaque distance (${prog.length} série${prog.length > 1 ? "s" : ""} d'au moins 2 concours).</span></div>` : ""}
-    ${prog.length ? `<h2 class="sec">Les plus belles progressions</h2><div class="list">${prog.sort((p, q) => q.pc - p.pc).slice(0, 8).map((x) => `<button class="row" data-archer="${x.aid}" data-ftabgo="concours"><span class="main"><span class="t">${esc(nzNom(x.aid))}</span><span class="m">${esc(x.k)} · ${x.de} → ${x.a} pts sur ${x.n} concours</span></span><span class="evo ${x.d >= 0 ? "up" : "down"}">${x.d >= 0 ? "▲ +" : "▼ "}${x.d} pts <small>(${x.d >= 0 ? "+" : ""}${f1(x.pc)} %)</small></span></button>`).join("")}</div>` : ""}
-    ${pod.length ? `<h2 class="sec">Podiums</h2><div class="list">${pod.map((x) => `<button class="row" data-concours="${x.c.id}"><span class="main"><span class="t">${medal(x.place)} ${esc(nzNom(x.aid))}</span><span class="m">${esc(cTitle(x.c))} · ${esc(fmtLong(x.c.date))}${x.r.categorie ? " · " + esc(x.r.categorie) : ""}${x.r.place ? " · " + esc(x.r.place) : ""}</span></span><span class="count">${x.v}<small> pts</small></span></button>`).join("")}</div>` : ""}
-    ${recs.length ? `<h2 class="sec">🏆 Records personnels battus</h2><div class="list">${recs.map((x) => `<button class="row" data-concours="${x.c.id}"><span class="main"><span class="t">${esc(nzNom(x.aid))}</span><span class="m">${esc(recKey(x.c, x.r))} · ${esc(cTitle(x.c))} · ${esc(fmtLong(x.c.date))}</span></span><span class="count">${x.v}<small> pts</small></span></button>`).join("")}</div>` : ""}`;
+  // V.1.10.99 : façon de mesurer la progression choisie par le club
+  const pm = bagCfg().prog, moy = (l) => l.reduce((t, x) => t + x.v, 0) / l.length;
+  const prog = Object.values(g).filter((l) => l.length >= (pm === "moyennes" ? 3 : 2)).map((l) => {
+    const k2 = l.length >= 4 ? 2 : 1, de = pm === "moyennes" ? moy(l.slice(0, k2)) : l[0].v, a = pm === "moyennes" ? moy(l.slice(-k2)) : pm === "meilleur" ? Math.max(...l.slice(1).map((x) => x.v)) : l[l.length - 1].v;
+    return { aid: l[0].aid, k: recKey(l[0].c, l[0].r), de: Math.round(de * 10) / 10, a: Math.round(a * 10) / 10, n: l.length, d: a - de, pc: ((a - de) / de) * 100 }; }).sort((p, q) => q.pc - p.pc);
+  const disc = {}; res.forEach((x) => { const k = cTypes().find(([v]) => v === (x.c.types || [])[0])?.[1] || "Autre"; const o = (disc[k] = disc[k] || { l: k, part: 0, pod: 0, conc: new Set() }); o.part++; o.conc.add(x.c.id); if (x.place && x.place <= 3) o.pod++; });
+  const niv = C_NIVEAUX.map(([v, l]) => ({ l: v ? l : "Autres concours", v: res.filter((x) => (x.c.niveau || "") === v).length, pod: res.filter((x) => (x.c.niveau || "") === v && x.place && x.place <= 3).length })).filter((x) => x.v);
+  const libL = saisonLib(saisonOfDate(P.au > todayISO() ? todayISO() : P.au)), L = S.club !== "all" ? bagCfg().licencies[libL] || null : null;
+  return { P, L, libL, fed, ars, ars0, encs, nouveaux, tranches, cats, arcs: Object.entries(arcsM).sort((p, q) => q[1] - p[1]).map(([l, v]) => ({ l, v })), F: ars.filter((a) => a.sexe === "F").length, H: ars.filter((a) => a.sexe === "H").length,
+    seances, totPres, moyPres: seances.length ? totPres / seances.length : 0, maxPres: Math.max(0, ...pres), mois, res, concours: new Set(res.map((x) => x.c.id)).size, archersC: new Set(res.map((x) => x.aid)).size, pod, recs, prog,
+    moyPc: prog.length ? prog.reduce((s2, x) => s2 + x.pc, 0) / prog.length : null, disc: Object.values(disc).map((o) => ({ ...o, conc: o.conc.size })).sort((p, q) => q.part - p.part), niv,
+    fleches: (S.bagVol || {})[P.key] };
+}
+function bagSlides(D, cfg) {
+  const cl = S.club === "all" ? null : club(S.club), coul = cl?.couleur || "#354F75", nomClub = S.club === "all" ? "Tous les clubs" : clubName(S.club);
+  const nm = (aid) => { const a = S.archers.find((x) => x.id === aid); if (!a) return "Archer"; return cfg.noms === "initiale" ? `${a.prenom || ""} ${(a.nom || "").slice(0, 1)}${a.nom ? "." : ""}`.trim() : fullName(a); };
+  const f1 = (v) => String(Math.round(v * 10) / 10).replace(".", ","), pl = (n, m) => `${n} ${m}${n > 1 ? "s" : ""}`, medal = (p) => (p === 1 ? "🥇" : p === 2 ? "🥈" : "🥉");
+  const tile = (v, l, sub = "") => `<div class="bag-tile"><b>${v}</b><span>${typeof v === "number" && v <= 1 ? ((stop) => l.split(" ").map((w) => (stop ||= /^(en|sur|dans|de|par)$/.test(w)) ? w : w.replace(/(ux|s)$/, (m) => (m === "ux" ? "u" : ""))).join(" "))(false) : l}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
+  const bars = (l, unit = "") => { const mx = Math.max(1, ...l.map((x) => x.v)); return `<div class="bag-bars">${l.map((x) => `<div class="bag-bar"><span>${esc(x.l)}</span><i style="width:${(x.v / mx) * 100}%"></i><b>${x.v}${unit}</b></div>`).join("")}</div>`; };
+  const cols = (l) => { const mx = Math.max(1, ...l.map((x) => x.v)); return `<div class="bag-cols" style="grid-template-columns:repeat(${Math.max(1, l.length)},1fr)">${l.map((x) => `<div class="bag-col"><b>${x.v || ""}</b><i style="height:${(x.v / mx) * 100}%"></i><span>${esc(x.l)}</span></div>`).join("")}</div>`; };
+  // listes longues : réparties sur plusieurs diapos (7 lignes par diapo)
+  const pages = (titre, l, vide) => { if (!l.length) return `<h3>${titre}</h3><p class="bag-vide">${vide}</p>`; const out = [], n = Math.ceil(l.length / 7);
+    for (let i = 0; i < n; i++) out.push(`<h3>${titre}${n > 1 ? ` <small>${i + 1}/${n}</small>` : ""}</h3><div class="bag-rows">${l.slice(i * 7, i * 7 + 7).map((r) => `<div class="bag-row">${r}</div>`).join("")}</div>`); return out; };
+  const per = D.P.label, perC = D.P.type === "saison" ? "sur la saison" : "sur la période", parts = cfg.partenaires.filter((p) => bagLogo(p) || p.nom);
+  const S_ = {
+    couverture: () => `<div class="bag-cover">${cl?.logo ? `<img class="bag-logo" src="${esc(cl.logo)}" alt="">` : ""}<span class="bag-kicker">Assemblée générale</span><h1>Bilan sportif</h1><h2>${esc(nomClub)}</h2><p>${esc(per)}${D.fed ? " · " + esc(D.fed) : ""}</p></div>`,
+    chiffres: () => { // uniquement les chiffres dont la diapo est affichée
+      const on = (k) => cfg.sections.includes(k), t = [];
+      if (on("effectifs")) t.push(D.L ? tile(D.L.total, "licenciés", D.nouveaux.length ? `dont ${`${D.nouveaux.length} nouveau${D.nouveaux.length > 1 ? "x" : ""}`}` : "") : tile(D.ars.length, "archers", D.nouveaux.length ? `dont ${`${D.nouveaux.length} nouveau${D.nouveaux.length > 1 ? "x" : ""}`}` : ""));
+      if (on("entrainements")) t.push(tile(D.seances.length, "entraînements", D.totPres ? `${D.totPres} présences` : ""));
+      if (on("concours")) t.push(tile(D.concours, "concours", `${pl(D.res.length, "participation")}`));
+      if (on("podiums")) t.push(tile(D.pod.length, "podiums", `${pl(D.pod.filter((x) => x.place === 1).length, "victoire")}`));
+      if (on("records")) t.push(tile(D.recs.length, "records personnels"));
+      if (on("entrainements") && D.fleches) t.push(tile(D.fleches.toLocaleString("fr-FR"), "flèches tirées", "notées dans les carnets"));
+      else if (on("effectifs") && D.encs.length) t.push(tile(D.encs.length, "encadrants"));
+      if (!t.length) return [];
+      return `<h3>${D.P.type === "saison" ? "La saison" : "L'année"} en chiffres</h3><div class="bag-tiles" style="grid-template-columns:repeat(${t.length <= 3 ? t.length : t.length === 4 ? 2 : 3},1fr)">${t.join("")}</div>`; },
+    effectifs: () => { const L = D.L, catsL = L ? Object.entries(L.cats || {}).filter(([f]) => !D.fed || f === D.fed).map(([f, m]) => ({ f, n: Object.values(m).reduce((t, v) => t + v, 0), l: Object.entries(m).map(([l, v]) => ({ l, v })).sort((p, q) => { const o = (k) => { const i2 = CATS.indexOf(k); return k === "Non renseignée" ? 999 : /moins de 11/i.test(k) ? -1 : i2 >= 0 ? i2 : 100; }; return o(p.l) - o(q.l) || p.l.localeCompare(q.l, "fr", { numeric: true }); }) })).filter((c) => c.n) : [];
+      const cats = catsL.length ? catsL : D.cats, arcs = L && L.arcs && Object.keys(L.arcs).length ? Object.entries(L.arcs).map(([l, v]) => ({ l: LIC_ARCS[l] || l, v })).sort((p, q) => q.v - p.v) : D.arcs;
+      const tot = L ? L.total : D.ars.length, F = L ? L.F || 0 : D.F, H = L ? L.H || 0 : D.H;
+      return [`<h3>Effectifs</h3><div class="bag-2"><div><div class="bag-tiles bag-tiles-s">${tile(tot, L ? "licenciés" : "archers", L ? `dont ${D.ars.length} dans le carnet` : "")}${tile(D.nouveaux.length, "nouveaux")}${tile(F, "femmes")}${tile(H, "hommes")}${L?.loisir ? tile(L.loisir, "licences loisir", `${tot - L.loisir} en compétition`) : D.encs.length ? tile(D.encs.length, "encadrants") : ""}</div></div>
+      <div>${cats.length ? `<h4>Par fédération</h4>${bars(cats.map((c) => ({ l: c.f, v: c.n })))}` : `<h4>Par âge</h4>${bars(D.tranches)}`}<h4>Par arc</h4>${bars(arcs.slice(0, 5))}${(() => { const sa = L ? L.sarbacane || 0 : D.ars.filter((a) => (a.arcs || []).includes("Sarbacane")).length, fl = L ? L.flechettes || 0 : D.ars.filter((a) => (a.arcs || []).includes("Fléchettes")).length;
+        return sa || fl ? `<h4>Autres disciplines UFOLEP</h4>${bars([{ l: "Sarbacane", v: sa }, { l: "Fléchettes", v: fl }].filter((x) => x.v))}` : ""; })()}</div></div>`,
+      ...cats.map((c) => `<h3>Catégories ${esc(c.f)} <small>${pl(c.n, L ? "licencié" : "archer")}</small></h3>${c.l.length > 9 ? `<div class="bag-2"><div>${bars(c.l.slice(0, Math.ceil(c.l.length / 2)))}</div><div>${bars(c.l.slice(Math.ceil(c.l.length / 2)))}</div></div>` : bars(c.l)}`)]; },
+    entrainements: () => `<h3>Entraînements</h3><div class="bag-2"><div class="bag-tiles bag-tiles-s">${tile(D.seances.length, "séances")}${tile(D.totPres, "présences")}${tile(f1(D.moyPres), "archers en moyenne", `jusqu'à ${D.maxPres}`)}${D.fleches ? tile(D.fleches.toLocaleString("fr-FR"), "flèches tirées") : ""}</div><div><h4>Séances par mois</h4>${cols(D.mois)}</div></div>`,
+    concours: () => `<h3>Concours</h3><div class="bag-tiles">${tile(D.concours, "concours")}${tile(D.res.length, "participations")}${tile(D.archersC, "archers en concours", `sur ${D.L ? D.L.total : D.ars.length}`)}${tile(D.pod.length, "podiums")}${tile(D.recs.length, "records")}${D.moyPc != null ? tile(`${D.moyPc >= 0 ? "+" : ""}${f1(D.moyPc)} %`, "progression moyenne") : ""}</div>`,
+    disciplines: () => `<h3>Disciplines et niveaux</h3><div class="bag-2"><div><h4>Participations par discipline</h4>${bars(D.disc.map((x) => ({ l: x.l, v: x.part })))}</div><div><h4>Par niveau</h4>${bars(D.niv)}</div></div>`,
+    // V.1.10.99 : une page par place (or, argent, bronze), salle et extérieur côte à côte
+    podiums: () => { if (!D.pod.length) return `<h3>Podiums</h3><p class="bag-vide">Pas de podium enregistré ${perC}.</p>`;
+      const disc = (x) => ((x.c.types || [])[0] === "salle" ? "Salle" : "Extérieur"), out = [], nomP = ["", "Les médailles d'or", "Les médailles d'argent", "Les médailles de bronze"];
+      [1, 2, 3].forEach((p) => { const l = D.pod.filter((x) => x.place === p); if (!l.length) return;
+        const col = ["Salle", "Extérieur"].map((dl) => ({ dl, l: l.filter((x) => disc(x) === dl).sort((u, v) => u.c.date.localeCompare(v.c.date)) })).filter((c) => c.l.length), n = Math.ceil(Math.max(...col.map((c) => c.l.length)) / 5);
+        for (let i = 0; i < n; i++) out.push(`<div class="bag-podt p${p}"><span>${medal(p)}</span><h3>${nomP[p]}</h3><em>${l.length} ${p === 1 ? "victoire" : "podium"}${l.length > 1 ? "s" : ""}</em>${n > 1 ? `<small>${i + 1}/${n}</small>` : ""}</div>
+          <div class="bag-pod" style="grid-template-columns:repeat(${col.length},1fr)">${col.map((c) => `<div class="bag-podc p${p}"><div class="bag-podh"><b>${c.dl}</b><em>${c.l.length}</em></div>
+            ${c.l.slice(i * 5, i * 5 + 5).map((x) => `<div class="bag-podi"><b>${esc(nm(x.aid))}</b><span>${esc(cTitle(x.c))} · ${esc(dObj(x.c.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))} · ${x.v} pts</span></div>`).join("")}</div>`).join("")}</div>`); });
+      return out; },
+    records: () => pages("Records personnels battus", D.recs.map((x) => `<span>🏆</span><b>${esc(nm(x.aid))}</b><em>${esc(recKey(x.c, x.r))} · ${esc(cTitle(x.c))}</em><strong>${x.v} pts</strong>`), `Pas de record enregistré ${perC}.`),
+    progressions: () => pages(`Les plus belles progressions <span class="bag-med">${{ extremes: "premier et dernier concours", moyennes: "moyenne du début et de la fin", meilleur: "premier concours et meilleur score" }[cfg.prog]}</span>`, D.prog.slice(0, 14).map((x) => `<span>📈</span><b>${esc(nm(x.aid))}</b><em>${esc(x.k)} · ${String(x.de).replace(".", ",")} → ${String(x.a).replace(".", ",")} pts sur ${x.n} concours</em><strong>${x.d >= 0 ? "+" : ""}${f1(x.pc)} %</strong>`), "Il faut au moins deux concours à la même distance pour mesurer une progression."),
+    mot: () => { const t = (cfg.mots[S.club + "_" + D.P.key] || "").trim(); return `<h3>Le mot de l'entraîneur</h3>${t ? `<div class="bag-mot">${t.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>` : `<p class="bag-vide">Écris ton mot dans « Préparer le bilan ».</p>`}`; },
+    partenaires: () => (parts.length ? `<h3>Merci à nos partenaires</h3><div class="bag-parts${parts.length > 6 ? " n" : ""}">${parts.map((p) => `<div class="bag-part">${bagLogo(p) ? `<img src="${esc(bagLogo(p))}" alt="">` : ""}${p.nom ? `<span>${esc(p.nom)}</span>` : ""}</div>`).join("")}</div>` : []),
+  };
+  const pied = cfg.pied && parts.some(bagLogo) ? `<span class="bag-pl">${parts.filter(bagLogo).slice(0, 8).map((p) => `<img src="${esc(bagLogo(p))}" alt="${esc(p.nom || "")}">`).join("")}</span>` : "";
+  return cfg.sections.filter((k) => S_[k]).flatMap((k) => [].concat(S_[k]()).map((h) => ({ k, h }))).map(({ k, h }) => ({ k, html: `<div class="bag-slide${k === "couverture" ? " cover" : ""}" style="--bag:${esc(coul)}"><div class="bag-in">${h}</div>
+    <div class="bag-foot"><span>${esc(nomClub)} · ${esc(per)}</span>${k === "partenaires" ? "" : pied}</div></div>` }));
+}
+function viewBilanSaison() {
+  const cfg = bagCfg(), P = bagPeriode(cfg);
+  if ((S.bagVol || {})[P.key] == null && !S.bagVolLoad?.[P.key]) { // flèches notées dans les carnets de la période (chargées une fois)
+    S.bagVolLoad = { ...(S.bagVolLoad || {}), [P.key]: true };
+    const libs = []; for (let y = saisonOfDate(P.du); y <= saisonOfDate(P.au); y++) libs.push(saisonLib(y));
+    Promise.all(libs.map((l) => S.db.collection("carnetEntrees").where("saison", "==", l).get())).then((snaps) => {
+      let n = 0; snaps.forEach((snap) => snap.docs.forEach((d) => { const e = d.data(); if (e.date && (e.date < P.du || e.date > P.au)) return; ["paille", "visuel", "compte", "compet"].forEach((k) => { const v = Number(e[k]); if (v > 0 && v < 2000) n += v; }); }));
+      S.bagVol = { ...(S.bagVol || {}), [P.key]: n }; if (S.coBilan) render();
+    }).catch(() => {});
+  }
+  const D = bagData(P), sl = bagSlides(D, cfg);
+  const nav = P.type === "saison" ? `<button class="btn" data-cosaison="-1" aria-label="Saison précédente">‹</button><b>${esc(P.label)}</b><button class="btn" data-cosaison="1" aria-label="Saison suivante" ${(S.coSaison || saisonYear()) >= saisonMaxEnd() ? "disabled" : ""}>›</button>`
+    : P.type === "civile" ? `<button class="btn" data-bagan="-1" aria-label="Année précédente">‹</button><b>${esc(P.label)}</b><button class="btn" data-bagan="1" aria-label="Année suivante">›</button>` : `<b>${esc(P.label)}</b>`;
+  const back = `<div class="bar"><button class="btn ghost" data-act="co-bilan-x">← Concours</button><span class="grow"></span>${nav}</div>`;
+  const head = `<div class="head"><span class="pill">Bilan pour l'AG</span><h2>${esc(S.club === "all" ? "Tous les clubs" : clubName(S.club))}</h2><span class="m">Choisis le club en haut de l'écran. Le bilan se prépare une fois, puis se projette ou s'imprime.</span></div>`;
+  const ro = S.canWrite ? "" : "disabled", dejaDA = cfg.partenaires.some((p) => p.auteur);
+  const prep = `<details class="card bag-prep" ${S.bagPrep ? "open" : ""}><summary><b>⚙ Préparer le bilan</b> <span class="tirline">${sl.length} diapo${sl.length > 1 ? "s" : ""} · ${esc(P.label)} · noms ${cfg.noms === "initiale" ? "prénom + initiale" : "complets"}${cfg.partenaires.length ? ` · ${pl2(cfg.partenaires.length, "partenaire")}` : ""}</span></summary>
+    <div class="f">Période de l'AG<div class="chips">${[["saison", "Saison sportive (sept. à août)"], ["civile", "Année civile"], ["libre", "Dates au choix"]].map(([k, l]) => `<button class="chip" data-bag-per="${k}" aria-pressed="${P.type === k}" ${ro}>${l}</button>`).join("")}</div></div>
+    ${P.type === "libre" ? `<div class="grid2"><label class="f">Du<input type="date" id="bag-du" value="${esc(P.du)}" ${ro}></label><label class="f">Au<input type="date" id="bag-au" value="${esc(P.au)}" ${ro}></label></div>` : ""}
+    <div class="f">Parties à montrer<div class="chips">${BAG_SECTIONS.map(([k, l]) => `<button class="chip" data-bag-sec="${k}" aria-pressed="${cfg.sections.includes(k)}" ${ro}>${l}</button>`).join("")}</div></div>
+    <div class="f">Noms des archers<div class="chips">${[["complet", "Prénom et nom"], ["initiale", "Prénom et initiale"]].map(([k, l]) => `<button class="chip" data-bag-noms="${k}" aria-pressed="${cfg.noms === k}" ${ro}>${l}</button>`).join("")}</div></div>
+    <div class="f">Progressions mesurées entre<div class="chips">${[["extremes", "Premier et dernier concours"], ["moyennes", "Moyenne du début et de la fin"], ["meilleur", "Premier concours et meilleur score"]].map(([k, l]) => `<button class="chip" data-bag-prog="${k}" aria-pressed="${cfg.prog === k}" ${ro}>${l}</button>`).join("")}</div></div>
+    ${S.club === "all" ? `<div class="f">Licenciés du club<span class="tirline" style="margin:0">Choisis un club en haut de l'écran pour donner son nombre de licenciés.</span></div>` : (() => { const L = cfg.licencies[D.libL];
+      return `<div class="f">Licenciés du club (${esc(D.libL)})<span class="tirline" style="margin:0">Pour un bilan juste quand tous les archers du club n'ont pas le carnet. Seuls les chiffres sont gardés, pas la liste.</span>
+      ${L ? `<div class="bag-lic"><b>${L.total} licencié${L.total > 1 ? "s" : ""}</b> · ${L.F || 0} femme${(L.F || 0) > 1 ? "s" : ""} · ${L.H || 0} homme${(L.H || 0) > 1 ? "s" : ""}${Object.keys(L.cats || {}).length ? " · catégories " + Object.keys(L.cats).join(", ") : ""}${L.arcs && Object.keys(L.arcs).length ? " · arcs" : ""}<span class="tirline" style="margin:0">${L.source === "import" ? `Importé le ${esc(new Date(L.le).toLocaleDateString("fr-FR"))}${L.fichier ? " (" + esc(L.fichier) + ")" : ""}` : "Saisi à la main"} · ${D.ars.length} dans le carnet</span></div>` : ""}
+      ${S.canWrite ? `<div class="bar" style="flex-wrap:wrap;gap:8px"><label class="btn" style="cursor:pointer">📥 Importer la liste des licenciés<input type="file" id="bag-licf" accept=".pdf,.csv,.txt,.xlsx,.xls,.ods,application/pdf,text/csv,text/plain" hidden></label><button type="button" class="btn ghost" data-act="bag-lic-main">✎ Saisir les chiffres</button>${L ? `<button type="button" class="btn ghost" data-act="bag-lic-x">Retirer</button>` : ""}</div>
+      <span class="tirline" style="margin:0">Fichier Excel, CSV ou PDF (dont le répertoire Gestarc imprimé en PDF) de la fédé ou du club. Les colonnes sont reconnues toutes seules (nom, sexe, date de naissance, catégorie, arc…).</span>` : ""}</div>`; })()}
+    <div class="f">Logos des partenaires
+      <div class="bag-plist">${cfg.partenaires.map((p) => `<span class="bag-pchip">${bagLogo(p) ? `<img src="${esc(bagLogo(p))}" alt="">` : ""}<span>${esc(p.nom || "Sans nom")}</span>${S.canWrite ? `<button type="button" class="btn ghost" data-bag-pdel="${esc(p.id)}" aria-label="Retirer ${esc(p.nom || "ce partenaire")}">✕</button>` : ""}</span>`).join("") || `<span class="tirline" style="margin:0">Pas encore de partenaire.</span>`}</div>
+      ${S.canWrite ? `<div class="bar" style="flex-wrap:wrap;gap:8px;align-items:center"><input type="text" id="bag-pnom" maxlength="60" placeholder="Nom du partenaire (ex. Mairie, sponsor…)" style="flex:1;min-width:180px"><label class="btn" style="cursor:pointer">+ Ajouter un logo<input type="file" id="bag-plogo" accept="image/*" hidden></label>${dejaDA ? "" : `<button type="button" class="btn ghost" data-bag-dum>+ Dumoulin Archery</button>`}</div>
+      <label class="bag-chk"><input type="checkbox" id="bag-pied" ${cfg.pied ? "checked" : ""}> Mettre aussi les logos en bas de chaque diapo</label>` : ""}</div>
+    <label class="f">Le mot de l'entraîneur (${esc(P.label)})<textarea id="bag-mot" rows="5" placeholder="Bilan de l'année, remerciements, objectifs pour la suite…" ${S.canWrite ? "" : "readonly"}>${esc(cfg.mots[S.club + "_" + P.key] || "")}</textarea></label>
+    <span class="tirline">Les choix et les partenaires sont gardés pour ce club. Le mot est gardé pour cette période.</span></details>`;
+  const acts = `<div class="bar bag-acts"><button class="btn primary" data-act="bag-show">▶ Présenter en plein écran</button><button class="btn" data-act="bag-print">🖨 Imprimer ou PDF</button></div>`;
+  return back + head + prep + acts + `<div class="bag-deck">${sl.map((x) => x.html).join("")}</div>`;
+}
+// V.1.10.99 : licenciés du club importés (fichier de la fédé ou du club) : seuls les chiffres sont gardés
+const XLSX_SRC = ["https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
+let xlsxLib = null;
+const chargerXlsx = () => xlsxLib || (xlsxLib = new Promise((ok, ko) => { if (window.XLSX) return ok(window.XLSX); let i = 0;
+  const essai = () => { if (i >= XLSX_SRC.length) { xlsxLib = null; return ko(new Error("lecteur Excel indisponible")); } const sc = document.createElement("script"); sc.src = XLSX_SRC[i++]; sc.onload = () => ok(window.XLSX); sc.onerror = essai; document.head.appendChild(sc); }; essai(); }));
+function csvLignes(txt) {
+  const l1 = txt.split(/\r?\n/).find((x) => x.trim()) || "", sep = [";", "\t", ",", "|"].sort((a, b) => l1.split(b).length - l1.split(a).length)[0], rows = [];
+  let row = [], cel = "", q = false;
+  for (let i = 0; i < txt.length; i++) { const ch = txt[i];
+    if (q) { if (ch === '"') { if (txt[i + 1] === '"') { cel += '"'; i++; } else q = false; } else cel += ch; }
+    else if (ch === '"') q = true; else if (ch === sep) { row.push(cel); cel = ""; } else if (ch === "\n") { row.push(cel); rows.push(row); row = []; cel = ""; } else if (ch !== "\r") cel += ch; }
+  if (cel || row.length) { row.push(cel); rows.push(row); } return rows;
+}
+async function licLignes(f) {
+  if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") { const { text } = await pdfToText(await f.arrayBuffer());
+    if (/Gestarc|arcufolep|Licence\s+\S+[\s\S]{0,80}Pratiquant/i.test(text)) return { gestarc: licGestarc(text) };
+    return text.split("\n").filter((l) => l.trim() && !/^--- fin de la page/.test(l)).map((l) => l.split(/\t|;|\s{2,}/)); }
+  if (/\.(xlsx|xls|ods)$/i.test(f.name)) { const X = await chargerXlsx(), wb = X.read(await f.arrayBuffer(), { type: "array", cellDates: true });
+    return X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, dateNF: "yyyy-mm-dd", defval: "" }); }
+  const buf = await f.arrayBuffer(); let txt = new TextDecoder("utf-8").decode(buf); if (txt.includes("�")) txt = new TextDecoder("windows-1252").decode(buf); return csvLignes(txt);
+}
+function licAnalyse(rows, fed, finSaison) { return licAgreg(licRecs(rows, fed, finSaison), fed); }
+// une ligne = un licencié : on garde nom, prénom, sexe, catégorie, arc, n° de licence (pour le calcul et pour compléter les fiches, rien n'est enregistré tel quel)
+function licRecs(rows, fed, finSaison) {
+  const n = (x) => normName(String(x || "")), COLS = { nom: /^nom\b|nom de famille|^nom$/, prenom: /pr[eé]nom/, sexe: /sexe|genre|civilit/, naiss: /naiss|ne le|nee le|ne e le|date de n/, age: /^age$/, cat: /categ|^cat$/, arc: /\barc\b|type d.?arc|arme|discipline/, lic: /licence|^n[o°]?\s*lic|^numero/, sarb: /sarbacane|^sarb/, flech: /flechette/ };
+  let hi = rows.findIndex((r) => r.filter((c) => Object.values(COLS).some((re) => re.test(n(c)))).length >= 2); if (hi < 0) hi = -1;
+  const head = hi >= 0 ? rows[hi].map(n) : [], col = {}; Object.entries(COLS).forEach(([k, re]) => { const i = head.findIndex((h, k2) => re.test(h) && !Object.values(col).includes(k2)); if (i >= 0) col[k] = i; });
+  if (col.nom == null && col.prenom != null) { const i = head.findIndex((h, k) => /nom/.test(h) && k !== col.prenom); if (i >= 0) col.nom = i; }
+  const corps = rows.slice(hi + 1).filter((r) => r.some((c) => String(c).trim()) && (col.nom == null || String(r[col.nom] || "").trim()));
+  const recs = corps.map((r) => {
+    const sx = n(r[col.sexe]), ct = String(r[col.cat] ?? "").trim();
+    const sexe = /^(f|femme|feminin|dame|mme|madame)/.test(sx) || (!sx && /\b(femme|dame)\b|[0-9]f$|[^a-z]f$/i.test(ct)) ? "F" : /^(h|m|homme|masculin|monsieur|mr)\b/.test(sx) || (!sx && /\b(homme)\b|[0-9]h$|[^a-z]h$/i.test(ct)) ? "H" : "";
+    let age = null; const nv = String(r[col.naiss] ?? "").trim(); const y = nv.match(/(19|20)\d{2}/); if (y) age = finSaison - Number(y[0]); else if (col.age != null && +r[col.age]) age = +r[col.age];
+    let cat = ct ? (fed === "FFTA" ? catFFTANorm(ct) : licCatU(ct)) : "";
+    if (!cat && age != null) cat = fed === "FFTA" ? fftaAuto(age) : ufolepAuto(age, /poul|compound/i.test(String(r[col.arc] || "")) ? "Compound" : "Classique");
+    const arcT = col.arc != null ? String(r[col.arc] || "") : ct;
+    return { nom: String(r[col.nom] ?? "").trim(), prenom: String(r[col.prenom] ?? "").trim(), sexe, cat, arc: licArcLab(arcT), licence: col.lic != null ? String(r[col.lic] || "").trim() : "", loisir: /loisir/i.test(r.join(" ")), sarb: col.sarb != null && !/^(|non|aucun|-|0)$/i.test(String(r[col.sarb] || "").trim()) ? String(r[col.sarb]).trim() : "", flechettes: col.flech != null && !/^(|non|aucun|-|0)$/i.test(String(r[col.flech] || "").trim()) };
+  });
+  recs.colonnes = Object.keys(col); return recs;
+}
+// catégories UFOLEP écrites de différentes façons (« 26 / 49 ans », « - de 11ans », « 65 et + ») ; le sexe est compté à part
+const licCatU = (t) => { t = String(t || "").replace(/\b(hommes?|femmes?|dames?|messieurs)\b/gi, "").replace(/\s[MFH]\s*$/, "").trim();
+  if (/-\s*de\s*11|moins de 11/i.test(t)) return "Moins de 11 ans"; if (/65\s*(ans)?\s*et\s*\+/i.test(t)) return "65 ans et +";
+  const m = t.match(/(\d{2})\s*[\/-]\s*(\d{2})\s*ans/i); if (m) return `${m[1]}-${m[2]} ans`; return t.replace(/[\s·,-]+$/, "").replace(/\s+/g, " "); };
+// arcs : codes UFOLEP (Gestarc) ou mots
+const LIC_ARCS = { COAV: "Poulies avec viseur", COSV: "Poulies sans viseur", AV: "Avec viseur", SV: "Sans viseur", AH: "Handi" };
+const licArcLab = (t) => { const c = String(t || "").trim().toUpperCase(); const code = LIC_ARCS[c]; if (code) return code; if (/^[A-Z]{2,4}$/.test(c)) return c; return arcFromText(t)[0] || ""; };
+function licAgreg(recs, fed) {
+  const out = { total: recs.length, F: 0, H: 0, cats: { [fed]: {} }, arcs: {}, loisir: 0, colonnes: recs.colonnes || [] }, m = out.cats[fed];
+  recs.forEach((r) => { if (r.sarb) out.sarbacane = (out.sarbacane || 0) + 1; if (r.flechettes) out.flechettes = (out.flechettes || 0) + 1; if (r.sexe) out[r.sexe]++; const c = r.cat || "Non renseignée"; m[c] = (m[c] || 0) + 1; if (r.arc) out.arcs[r.arc] = (out.arcs[r.arc] || 0) + 1; if (r.loisir) out.loisir++; });
+  if (!Object.keys(out.arcs).length) delete out.arcs; if (!out.loisir) delete out.loisir; return out;
+}
+// répertoire Gestarc (arcufolep.fr) imprimé en PDF : une fiche par licencié, qui commence par « M. NOM Prénom » ou « MME. NOM Prénom »
+function licGestarc(text) {
+  const lignes = text.split("\n"), recs = []; let cur = null;
+  const fin = () => { if (!cur) return; const b = cur.bloc.join(" ");
+    const cm = b.match(/(-\s*de\s*11\s*ans|\d{2}\s*\/\s*\d{2}\s*ans|65\s*et\s*\+)\s*([MF])\b/i), am = b.match(/\bArc\s+([A-Z]{2,4})\b/), lm = b.match(/Licence\s+([A-Z0-9_]{6,})/);
+    cur.cat = cm ? licCatU(cm[1]) : ""; if (cm) cur.sexe = cm[2].toUpperCase() === "F" ? "F" : "H"; cur.arc = am ? licArcLab(am[1]) : ""; cur.arcCode = am ? am[1] : ""; cur.licence = lm ? lm[1] : ""; cur.loisir = /Loisir/.test(b); const sm = b.match(/Sarb\.*\s+(D\s*[<>]=?\s*0[.,]\d+|[A-Z]{1,3})\b/); cur.sarb = sm ? sm[1].replace(/\s+/g, " ").replace(",", ".") : "";
+    delete cur.bloc; recs.push(cur); cur = null; };
+  lignes.forEach((l) => { const m = l.trim().match(/^(M|MME|MLLE|MR)\.\s+((?:[A-ZÀ-ÖØ-Þ'’-]{2,}\s+)+)([A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ'’-]+(?:[\s-][A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ'’-]+)?)/);
+    if (m) { fin(); cur = { nom: m[2].trim(), prenom: m[3].trim(), sexe: /^M(ME|LLE)$/.test(m[1]) ? "F" : "H", bloc: [l.slice(m[0].length)] }; return; }
+    if (cur && !/^--- fin de la page|^https?:\/\/|répertoire$/.test(l.trim())) cur.bloc.push(l); });
+  fin(); recs.colonnes = ["nom", "prenom", "sexe", "cat", "arc", "lic"]; recs.gestarc = true; return recs;
+}
+// archers du carnet retrouvés dans la liste : on complète seulement ce qui manque (sexe, n° de licence, fédé, saison, viseur UFOLEP)
+function licCorrespond(recs, fed, lib) {
+  const cle = (a, b) => normName(a + " " + b).replace(/\s+/g, " ").trim(), idx = new Map();
+  S.archers.filter((a) => !a.demo && (a.clubIds || []).includes(S.club)).forEach((a) => { idx.set(cle(a.nom, a.prenom), a); idx.set(cle(a.prenom, a.nom), a); });
+  return recs.map((r) => { const a = idx.get(cle(r.nom, r.prenom)) || S.archers.find((x) => !x.demo && cle(x.nom, x.prenom) === cle(r.nom, r.prenom)); r.trouve = !!a; if (!a) return null; const up = {};
+    if (!["F", "H"].includes(a.sexe) && r.sexe) up.sexe = r.sexe;
+    if (r.licence && !String((a.licences || {})[fed] || "").trim()) up.licences = { ...(a.licences || {}), [fed]: r.licence };
+    if (!(a.federations || []).includes(fed)) up.federations = [...(a.federations || []), fed];
+    if (saisonsDispo().includes(lib) && !(a.saisonsLicence || []).includes(lib)) up.saisonsLicence = [...(a.saisonsLicence || []), lib].sort();
+    if (fed === "UFOLEP" && !a.viseur && /viseur/.test(r.arc || "")) up.viseur = /avec/.test(r.arc) ? "avec" : "sans";
+    const dis = [...(a.arcs || [])]; if (r.sarb && !dis.includes("Sarbacane")) dis.push("Sarbacane"); if (r.flechettes && !dis.includes("Fléchettes")) dis.push("Fléchettes"); if (fed === "UFOLEP" && dis.length !== (a.arcs || []).length) up.arcs = dis;
+    if (fed === "UFOLEP" && r.sarb && !a.categorieSarbacane) up.categorieSarbacane = r.sarb;
+    return { a, up }; }).filter(Boolean);
+}
+// licencié de la liste absent du carnet : fiche créée avec ce que dit la liste (la date de naissance reste à donner par l'archer)
+function licNouvel(r, fed, lib) {
+  const comp = /poulies/i.test(r.arc || ""), visu = /avec viseur/i.test(r.arc || "") ? "avec" : /sans viseur/i.test(r.arc || "") ? "sans" : "";
+  const famille = comp ? "Arc compound" : "Arc classique", ucat = fed === "UFOLEP" && UCATS[famille].includes(r.cat) ? `${famille.replace("Arc ", "")} ${r.cat}` : "";
+  const nomP = (t) => String(t || "").toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  return { prenom: nomP(r.prenom), nom: String(r.nom || "").trim().toUpperCase(), clubIds: [S.club], arcs: [...(comp ? ["Poulies"] : visu === "avec" ? ["Classique"] : []), ...(fed === "UFOLEP" && r.sarb ? ["Sarbacane"] : []), ...(fed === "UFOLEP" && r.flechettes ? ["Fléchettes"] : [])], federations: [fed],
+    naissance: "", sexe: r.sexe || "", viseur: fed === "UFOLEP" ? visu : "", categorie: fed === "FFTA" ? (CATS.includes(r.cat) ? r.cat : "auto") : "", categorieUfolep: fed === "UFOLEP" ? ucat || "auto" : "",
+    licences: { FFTA: "", UFOLEP: "", [fed]: r.licence || "" }, saisonsLicence: saisonsDispo().includes(lib) ? [lib] : [], actif: true, role: "archer",
+    ...(fed === "UFOLEP" && r.sarb ? { categorieSarbacane: r.sarb } : {}),
+    importLicencies: lib, // saison de la liste : ne compte pas comme une première licence
+    notes: `Créé depuis la liste des licenciés ${lib}${r.loisir ? " (licence loisir)" : ""}.`, createdAt: Date.now() };
+}
+async function licImport(f) {
+  const cl = club(S.club), feds = (cl?.federations || []).filter((x) => FEDS.includes(x)), P = bagPeriode(bagCfg()), lib = bagData(P).libL;
+  let lu; try { lu = await licLignes(f); } catch (e) { toast("Fichier illisible : " + e.message); return; }
+  const fed0 = lu?.gestarc ? "UFOLEP" : feds[0] || "FFTA", recsDe = (fed) => (lu?.gestarc ? lu.gestarc : licRecs(lu, fed, Number(lib.slice(5))));
+  if (!recsDe(fed0).length) { toast("Aucun licencié trouvé dans ce fichier"); return; }
+  let fed = fed0, recs = recsDe(fed), R = licAgreg(recs, fed), C = licCorrespond(recs, fed, lib);
+  const LAB = { sexe: "sexe", licences: "n° de licence", federations: "fédé", saisonsLicence: `saison ${lib}`, viseur: "viseur", arcs: "sarbacane ou fléchettes", categorieSarbacane: "catégorie sarbacane" };
+  const vue = () => `<div class="bag-lic"><b>${R.total} licencié${R.total > 1 ? "s" : ""}</b> · ${R.F} femme${R.F > 1 ? "s" : ""} · ${R.H} homme${R.H > 1 ? "s" : ""}${R.total - R.F - R.H > 0 ? ` · ${R.total - R.F - R.H} sans sexe lu` : ""}${R.loisir ? ` · dont ${R.loisir} en licence loisir` : ""}${R.sarbacane ? ` · ${R.sarbacane} en sarbacane` : ""}${R.flechettes ? ` · ${R.flechettes} en fléchettes` : ""}</div>
+    <div class="chips">${Object.entries(Object.values(R.cats)[0]).map(([k, v]) => `<span class="chip">${esc(k)} · ${v}</span>`).join("")}</div>
+    ${R.arcs ? `<div class="chips">${Object.entries(R.arcs).map(([k, v]) => `<span class="chip">${esc(k)} · ${v}</span>`).join("")}</div>` : ""}
+    <span class="tirline" style="margin:0">${lu?.gestarc ? "Répertoire Gestarc (UFOLEP) reconnu." : `Colonnes reconnues : ${R.colonnes.length ? esc(R.colonnes.map((k) => ({ nom: "nom", prenom: "prénom", sexe: "sexe", naiss: "date de naissance", age: "âge", cat: "catégorie", arc: "arc", lic: "n° de licence", sarb: "sarbacane", flech: "fléchettes" })[k]).join(", ")) : "aucune (une ligne = un licencié)"}.`}</span>
+    ${C.length ? `<label class="bag-chk"><input type="checkbox" id="lic-compl" ${C.some((x) => Object.keys(x.up).length) ? "checked" : "disabled"}> Compléter les fiches des ${C.length} archer${C.length > 1 ? "s" : ""} du carnet retrouvé${C.length > 1 ? "s" : ""} dans la liste</label>
+      <span class="tirline" style="margin:0">${C.filter((x) => Object.keys(x.up).length).map((x) => `${esc(fullName(x.a))} : ${Object.keys(x.up).map((k) => LAB[k]).join(", ")}`).join(" · ") || "Leurs fiches sont déjà complètes."} Rien d'autre n'est changé.</span>` : ""}
+    ${(() => { const M = recs.filter((r) => !r.trouve); return M.length && S.canWrite ? `<label class="bag-chk"><input type="checkbox" id="lic-new"> Ajouter au carnet les ${M.length} licencié${M.length > 1 ? "s" : ""} qui n'y ${M.length > 1 ? "sont" : "est"} pas encore</label>
+      <span class="tirline" style="margin:0">${esc(M.map((r) => `${r.prenom} ${r.nom}`).join(", "))}. Leur fiche reprend le sexe, la fédé, le n° de licence, la catégorie et le viseur ; la date de naissance reste à donner par l'archer.</span>` : ""; })()}`;
+  sheet(`Licenciés ${esc(clubName(S.club))} · ${esc(lib)}`, `<span class="tirline">Lu dans « ${esc(f.name)} ». Vérifie les chiffres : seuls eux sont gardés pour le bilan, la liste n'est pas enregistrée.</span>
+    ${feds.length > 1 && !lu?.gestarc ? `<label class="f">Fédération du fichier<select id="lic-fed">${feds.map((x) => `<option>${x}</option>`).join("")}</select></label>` : ""}<div id="lic-vue">${vue()}</div>
+    <div class="grid3"><label class="f">Total<input type="number" min="0" id="lic-t" value="${R.total}"></label><label class="f">Femmes<input type="number" min="0" id="lic-f" value="${R.F}"></label><label class="f">Hommes<input type="number" min="0" id="lic-h" value="${R.H}"></label></div>`, {
+    saveLabel: "Enregistrer",
+    onSave() { const L = { ...bagCfg().licencies }, prev = L[lib] || {};
+      L[lib] = { total: Math.max(0, +$("#lic-t").value || 0), F: Math.max(0, +$("#lic-f").value || 0), H: Math.max(0, +$("#lic-h").value || 0), cats: { ...(prev.cats || {}), ...R.cats }, ...(R.arcs ? { arcs: R.arcs } : prev.arcs ? { arcs: prev.arcs } : {}), ...(R.loisir ? { loisir: R.loisir } : {}), ...(R.sarbacane ? { sarbacane: R.sarbacane } : {}), ...(R.flechettes ? { flechettes: R.flechettes } : {}), source: "import", le: Date.now(), fichier: f.name };
+      let nn = 0; if ($("#lic-new")?.checked) recs.filter((r) => !r.trouve).forEach((r) => { const id = newId("archers"), data = licNouvel(r, fed, lib); S.archers.push({ id, ...data }); save("archers", id, data); nn++; });
+      let n = 0; if ($("#lic-compl")?.checked) C.forEach(({ a, up }) => { if (!Object.keys(up).length) return; Object.assign(a, up); patch("archers", a.id, up); n++; });
+      bagSet({ licencies: L }); if (n || nn) setTimeout(() => window.carnetEnvoyer?.().then(() => window.carnetEnvoyer?.()), 300); toast(`Licenciés enregistrés${n ? ` · ${n} fiche${n > 1 ? "s" : ""} complétée${n > 1 ? "s" : ""}` : ""}${nn ? ` · ${nn} archer${nn > 1 ? "s" : ""} ajouté${nn > 1 ? "s" : ""}` : ""}`); },
+  });
+  $("#lic-fed")?.addEventListener("change", (e) => { fed = e.target.value; recs = recsDe(fed); R = licAgreg(recs, fed); C = licCorrespond(recs, fed, lib); $("#lic-vue").innerHTML = vue(); $("#lic-t").value = R.total; $("#lic-f").value = R.F; $("#lic-h").value = R.H; });
+}
+function licSaisie() {
+  const P = bagPeriode(bagCfg()), lib = bagData(P).libL, L0 = bagCfg().licencies[lib] || {}, cl = club(S.club), feds = (cl?.federations || []).filter((x) => FEDS.includes(x));
+  const catsF = (f) => (f === "FFTA" ? CATS : Object.keys((L0.cats || {})[f] || {}).filter((k) => k !== "Non renseignée"));
+  sheet(`Licenciés ${esc(clubName(S.club))} · ${esc(lib)}`, `<span class="tirline">Laisse vide ce que tu ne connais pas.</span>
+    <div class="grid3"><label class="f">Total<input type="number" min="0" name="t" value="${L0.total ?? ""}" required></label><label class="f">Femmes<input type="number" min="0" name="F" value="${L0.F ?? ""}"></label><label class="f">Hommes<input type="number" min="0" name="H" value="${L0.H ?? ""}"></label></div>
+    ${feds.filter((f) => catsF(f).length).map((f) => `<div class="f">Catégories ${f}<div class="grid3">${catsF(f).map((k) => `<label class="f">${esc(k)}<input type="number" min="0" name="c|${f}|${esc(k)}" value="${(L0.cats?.[f] || {})[k] ?? ""}"></label>`).join("")}</div></div>`).join("")}
+    ${feds.includes("UFOLEP") ? `<div class="grid3"><label class="f">Sarbacane<input type="number" min="0" name="sarbacane" value="${L0.sarbacane ?? ""}"></label><label class="f">Fléchettes<input type="number" min="0" name="flechettes" value="${L0.flechettes ?? ""}"></label></div>` : ""}
+    <div class="f">Par arc<div class="grid3">${ARCS.map((k) => `<label class="f">${k}<input type="number" min="0" name="a|${k}" value="${(L0.arcs || {})[k] ?? ""}"></label>`).join("")}</div></div>`, {
+    onSave(fd) { const cats = {}, arcs = {};
+      for (const [k, v] of fd.entries()) { if (v === "" || !(+v >= 0)) continue; const p2 = k.split("|"); if (p2[0] === "c") (cats[p2[1]] = cats[p2[1]] || {})[p2[2]] = +v; if (p2[0] === "a" && +v) arcs[p2[1]] = +v; }
+      const L = { ...bagCfg().licencies }; L[lib] = { total: +fd.get("t") || 0, F: +fd.get("F") || 0, H: +fd.get("H") || 0, cats, ...(+fd.get("sarbacane") ? { sarbacane: +fd.get("sarbacane") } : {}), ...(+fd.get("flechettes") ? { flechettes: +fd.get("flechettes") } : {}), ...(Object.keys(arcs).length ? { arcs } : {}), source: "main", le: Date.now() };
+      bagSet({ licencies: L }); toast("Licenciés enregistrés"); },
+  });
+}
+const pl2 = (n, m) => `${n} ${m}${n > 1 ? "s" : ""}`;
+const bagSet = (obj) => { const cur = (prm().bilansAG || {})[S.club] || {}; S.bagPrep = true;
+  // premier partenaire ajouté : la diapo « Nos partenaires » est ajoutée au bilan
+  if (obj.partenaires?.length && !(cur.partenaires || []).length && Array.isArray(cur.sections) && !cur.sections.includes("partenaires")) obj.sections = [...cur.sections, "partenaires"]; setParam({ bilansAG: { [S.club]: { ...cur, ...obj } } }); render(); };
+function bagShow(i0 = 0) {
+  const cfg = bagCfg(), sl = bagSlides(bagData(bagPeriode(cfg)), cfg); if (!sl.length) return;
+  let i = i0; const el = document.createElement("div"); el.className = "bag-show"; el.tabIndex = -1;
+  const draw = () => { el.innerHTML = `${sl[i].html}<div class="bag-nav"><button data-bn="-1" aria-label="Diapo précédente">‹</button><span>${i + 1} / ${sl.length}</span><button data-bn="1" aria-label="Diapo suivante">›</button><button data-bn="x" aria-label="Fermer">✕</button></div>`; };
+  const close = () => { document.removeEventListener("keydown", key); document.documentElement.style.overflow = ""; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); el.remove(); };
+  const go = (d) => { i = Math.max(0, Math.min(sl.length - 1, i + d)); draw(); };
+  const key = (e) => { if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); go(1); } else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); go(-1); } else if (e.key === "Escape") close(); };
+  el.addEventListener("click", (e) => { const b = e.target.closest("[data-bn]"); if (b) { b.dataset.bn === "x" ? close() : go(Number(b.dataset.bn)); return; } go(e.clientX < window.innerWidth / 3 ? -1 : 1); });
+  document.addEventListener("keydown", key); document.documentElement.style.overflow = "hidden"; document.body.appendChild(el); draw(); el.focus();
+  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  document.addEventListener("fullscreenchange", function fc() { if (!document.fullscreenElement && document.body.contains(el)) { document.removeEventListener("fullscreenchange", fc); close(); } });
+}
+function bagPrint() {
+  const cfg = bagCfg(), sl = bagSlides(bagData(bagPeriode(cfg)), cfg);
+  let z = $("#print-zone"); if (!z) { z = document.createElement("div"); z.id = "print-zone"; document.body.appendChild(z); }
+  z.innerHTML = sl.map((x) => `<div class="bag-pp">${x.html}</div>`).join("");
+  document.body.classList.add("pr-bag"); setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove("pr-bag"), 500); }, 150);
 }
 function viewConcours() {
   const c = S.concours.find((x) => x.id === S.concoursId); if (!c) { S.concoursId = null; return viewConcoursList(); }
@@ -5558,7 +5911,7 @@ function reviewImport(c, list, archers, stored = null) {
         if (d.length) se = d.map((x, k) => ({ distance: x.distance != null ? String(x.distance) : old[k]?.distance || "", blason: old[k]?.blason || "", nbFleches: old[k]?.nbFleches || "", score: String(x.score) }));
         else if (old.length === 1) se = [{ ...old[0], score: String(total ?? "") }];
         else se = [{ distance: old.map((x) => x.distance).filter(Boolean).join(" + "), blason: old[0]?.blason || "", nbFleches: "", score: String(total ?? "") }];
-        const full = { ...base, ...summarize(se), place };
+        const full = { ...base, ...summarize(se), place, ...(r.categorie ? { categorie: String(r.categorie).trim() } : {}) };
         c.resultats = { ...(c.resultats || {}), [aid]: full };
         patch("concours", c.id, { resultats: { [aid]: full } });
         syncConcoursCarnet(c, aid);
@@ -6721,6 +7074,21 @@ function majBadgeAvantage(aid, kind, k, on) {
   toast(kind === "niveau" ? (on ? `${BADGES[on - 1][1]} pour ${a.prenom || fullName(a)}` : "Badge retiré") : kind === "badge" ? (on ? "Badge ajouté" : "Badge retiré") : `${(kind === "test" ? TESTS : AVANTAGES).find(([x]) => x === k)?.[1]} : ${on ? "ouvert" : "coupé"} pour ${a.prenom || fullName(a)}`); render();
 }
 document.addEventListener("change", (e) => { const t = e.target; if (!t.dataset) return;
+  if (t.id === "bag-mot") { const P = bagPeriode(bagCfg()); setParam({ bilansAG: { mots: { [S.club + "_" + P.key]: t.value } } }); toast("Mot de l'entraîneur enregistré"); return; }
+  if (t.id === "bag-du" || t.id === "bag-au") { const pe = bagCfg().periode; bagSet({ periode: { ...pe, type: "libre", du: $("#bag-du")?.value || "", au: $("#bag-au")?.value || "" } }); return; }
+  if (t.dataset.ficheSig !== undefined) { setParam({ fiches: { signaler: t.checked } }); return; }
+  if (t.id === "bag-licf") { const f = t.files?.[0]; t.value = ""; if (f) licImport(f); return; }
+  if (t.id === "bag-pied") { bagSet({ piedPartenaires: t.checked }); return; }
+  if (t.id === "bag-plogo") { // logo réduit à 240 px max, transparence gardée
+    const f = t.files?.[0]; if (!f) return; if (!/^image\//.test(f.type)) { toast("Choisis une image"); return; }
+    const nom = ($("#bag-pnom")?.value || "").trim() || f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
+    const url = URL.createObjectURL(f), im = new Image();
+    im.onload = () => { const n = 240, k = Math.min(1, n / Math.max(im.width || n, im.height || n)), w = Math.max(1, Math.round((im.width || n) * k)), h = Math.max(1, Math.round((im.height || n) * k));
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h; cv.getContext("2d").drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url);
+      let d = cv.toDataURL("image/png"); if (d.length > 70000) d = cv.toDataURL("image/webp", 0.85); if (d.length > 70000) { toast("Image trop lourde, essaie une version plus simple"); return; }
+      const l = bagCfg().partenaires; if (l.length >= 16) { toast("16 partenaires au plus"); return; }
+      bagSet({ partenaires: [...l, { id: "p" + Date.now().toString(36), nom, logo: d }] }); toast("Partenaire ajouté"); };
+    im.onerror = () => { URL.revokeObjectURL(url); toast("Image illisible"); }; im.src = url; return; }
   if (t.dataset.mbniveau) majBadgeAvantage(t.dataset.mbar, "niveau", "", Number(t.value) || 0);
   else if (t.dataset.mbbadge) majBadgeAvantage(t.dataset.mbar, "badge", t.dataset.mbbadge, t.checked);
   else if (t.dataset.mbav) majBadgeAvantage(t.dataset.mbar, "av", t.dataset.mbav, t.checked);
@@ -6874,7 +7242,7 @@ function viewAccueil() {
     ${ENC() ? "" : (() => { const l = S.archers.filter((x) => !x.archive).flatMap((x) => demandesDe(x).map((d) => [x, d])).sort((p, q) => byName(p[0], q[0]));
       return l.length ? `<div class="card" data-carte="demandes"><div class="hub-bar"><h3 class="hub-h">🙋 Demandes d'accès des archers</h3></div><div class="list">${l.map(([x, [k, lib]]) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(fullName(x))}</span><span class="m">demande ${lib}</span></span>${S.canWrite ? `<button class="btn primary" data-disc-ok="${k}" data-aid="${x.id}">Accepter</button><button class="btn" data-disc-non="${k}" data-aid="${x.id}">Refuser</button>` : ""}</div>`).join("")}</div></div>` : ""; })()}
     ${ENC() || !S.canWrite ? "" : supportCoachCard(true)}
-    ${ENC() || !S.canWrite || (estAdmin() && !APP_ADMIN) ? "" : comptesCard()}
+    ${ENC() || !S.canWrite ? "" : comptesCard()}
     ${ENC() || !S.canWrite ? "" : inscriptionsCard()}
     ${ENC() || !S.canWrite ? "" : rgpdCard()}
     ${ENC() || !APP_ADMIN ? "" : retoursCard()}
@@ -6985,6 +7353,25 @@ const AR_TRIS = [["nom", "Nom"], ["prenom", "Prénom"], ["licence", "Saison de l
 // Saisons de licence (septembre → août) : « 2026-2027 »
 const saisonLib = (fin) => `${fin - 1}-${fin}`;
 const saisonCour = () => saisonLib(saisonOfDate(todayISO()));
+// V.1.10.99 : on ne propose que les saisons ouvertes par l'administrateur (script 44). Sans le script : saisons passée et en cours.
+let SAISONS = null, saisonsCharge = false, saisonsSans = false;
+function saisonsDispo() {
+  if (!saisonsCharge && window.carnetSaisons) { saisonsCharge = true; window.carnetSaisons.liste().then((l) => { SAISONS = Array.isArray(l) ? l : null; render(); }).catch(() => { saisonsSans = true; render(); }); }
+  return SAISONS && SAISONS.length ? SAISONS : [saisonPrec(), saisonCour()];
+}
+// V.1.10.99 : un archer qui a un résultat en concours avait sa licence cette saison-là (saisons ouvertes seulement)
+let licSig = "";
+function licencesDepuisConcours() {
+  if (!S.canWrite || ENC() || APP_ADMIN || !S.loaded?.archers || !S.loaded?.concours || !(SAISONS || saisonsSans)) return;
+  const sig = S.concours.length + ":" + S.concours.reduce((n, c) => n + resOf(c).length, 0) + ":" + S.archers.length + ":" + saisonsDispo().length; if (sig === licSig) return; licSig = sig;
+  const ouv = new Set(saisonsDispo()), add = {};
+  S.concours.forEach((c) => { if (!c.date) return; const lib = saisonLib(saisonOfDate(c.date)); if (!ouv.has(lib)) return; resOf(c).forEach(([aid]) => (add[aid] = add[aid] || new Set()).add(lib)); });
+  let n = 0;
+  Object.entries(add).forEach(([aid, set]) => { const a = S.archers.find((x) => x.id === aid); if (!a || a.demo) return; const cur = a.saisonsLicence || [], nv = [...set].filter((l) => !cur.includes(l)); if (!nv.length) return;
+    a.saisonsLicence = [...cur, ...nv].sort(); patch("archers", aid, { saisonsLicence: a.saisonsLicence }); n++; });
+  if (n) toast(`Saison de licence ajoutée d'après les concours : ${n} archer${n > 1 ? "s" : ""}`);
+}
+const saisonMaxEnd = () => Math.max(...saisonsDispo().map((l) => Number(l.slice(5))));
 const saisonPrec = () => saisonLib(saisonOfDate(todayISO()) - 1);
 const derniereLicence = (a) => (a.saisonsLicence || []).slice().sort().pop() || "";
 const LIC_FILTRES = () => [["cour", `Licencié en ${saisonCour()}`], ["prec", `Saison dernière seulement (${saisonPrec()})`], ["aucune", "Aucune saison renseignée"]];
@@ -7005,7 +7392,8 @@ function viewArchers() {
   const arcs = [...new Set(S.archers.flatMap((a) => a.arcs || []))].sort((a, b) => a.localeCompare(b, "fr"));
   const cats = [...new Set(S.archers.map(catPrincipale))].sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
   const nbF = Object.values(F).filter(Boolean).length;
-  let h = (ENC() || !S.canWrite ? "" : inscriptionsCard()) + clubChips() + (S.clubs.length ? `<div class="bar"><span class="grow"></span><button class="btn" data-act="print-batch">Imprimer des fiches à l'avance</button></div>` : "")
+  let h = (ENC() || !S.canWrite ? "" : inscriptionsCard()) + clubChips() + (S.clubs.length ? `<div class="bar"><span class="grow"></span>${S.canWrite && !ENC() ? `<button class="btn ghost" data-act="go-clubs">📝 Inscriptions</button>` : ""}<button class="btn" data-act="print-batch">Imprimer des fiches à l'avance</button></div>` : "")
+    + (() => { const n = ficheManques().length; return n && !ENC() && S.canWrite && prm().fiches?.signaler !== false ? `<div class="notice">🧾 <b>${n} fiche${n > 1 ? "s" : ""} à compléter</b> <button class="lnk" data-act="go-fiches">Voir la liste</button></div>` : ""; })()
     + `<input type="search" id="search" placeholder="Rechercher un archer" value="${esc(S.q)}" aria-label="Rechercher un archer">`;
   const aVoir = S.archers.filter((a) => a.actif !== false && nouvDe(a.id)).sort(byName);
   if (aVoir.length) h += `<div class="notice nouv-a-voir">🔔 <b>Séances à regarder</b> : ${aVoir.map((a) => `<button class="lnk" data-archer="${a.id}">${esc(fullName(a))}</button>${bulleNouv(a.id)}`).join(" · ")}</div>`;
@@ -7538,6 +7926,36 @@ function formDocArcher(a) {
 }
 
 // ---------- Clubs ----------
+// V.1.10.99 : informations manquantes sur les fiches des archers (réglage dans Paramètres → Fiches des archers)
+const FICHE_INFOS = [["sexe", "Sexe"], ["fed", "Fédération"], ["cat", "Catégorie de la fédé"], ["lic", "N° de licence"], ["saison", "Saison de licence en cours"], ["arc", "Type d'arc"], ["main", "Main de tir"]];
+const FICHE_DEF = ["sexe", "fed", "cat", "saison", "arc"];
+const ficheCfg = () => { const f = prm().fiches || {}; return { signaler: f.signaler !== false, infos: (Array.isArray(f.infos) ? f.infos : FICHE_DEF).filter((k) => k !== "naissance") }; };
+function ficheManque(a, infos) {
+  const feds = (a.federations || []).filter((f) => FEDS.includes(f)), m = [];
+  infos.forEach((k) => {
+    if (k === "sexe" && !["F", "H"].includes(a.sexe)) m.push(k);
+    if (k === "fed" && !feds.length) m.push(k);
+    if (k === "cat" && feds.some((f) => !catOf(a, f).replace(/(Femme|Homme|avec viseur|sans viseur|·|\s)/g, ""))) m.push(k);
+    if (k === "lic" && feds.some((f) => !String((a.licences || {})[f] || "").trim())) m.push(k);
+    if (k === "saison" && saisonsDispo().includes(saisonCour()) && !(a.saisonsLicence || []).includes(saisonCour())) m.push(k);
+    if (k === "arc" && !(a.arcs || []).length) m.push(k);
+    if (k === "main" && !a.mainTir) m.push(k);
+  });
+  return m;
+}
+const ficheManques = () => { const c = ficheCfg(); return S.archers.filter((a) => a.actif !== false && !a.demo && roleOf(a) !== "encadrant" && (S.club === "all" || (a.clubIds || []).includes(S.club)))
+  .map((a) => ({ a, m: ficheManque(a, c.infos) })).filter((x) => x.m.length).sort((p, q) => q.m.length - p.m.length || byName(p.a, q.a)); };
+function fichesACompleter(ro) {
+  const c = ficheCfg(), l = ficheManques(), lab = Object.fromEntries(FICHE_INFOS);
+  return `<h2 class="sec">Fiches des archers à compléter</h2>
+    <div class="card"><label class="bag-chk"><input type="checkbox" data-fiche-sig ${c.signaler ? "checked" : ""} ${ro}> Me signaler les fiches incomplètes dans l'onglet Archers</label>
+      <div class="f">Informations à vérifier<div class="chips">${FICHE_INFOS.map(([k, t]) => `<button class="chip" data-fiche-info="${k}" aria-pressed="${c.infos.includes(k)}" ${ro}>${t}</button>`).join("")}</div></div>
+      <span class="tirline">Ces informations servent aux catégories des concours et au bilan pour l'AG. Une catégorie manquante est reprise du dernier classement importé de la fédé, et un archer qui a un résultat en concours est compté licencié pour cette saison. La date de naissance n'est pas dans la liste : c'est l'archer qui la donne, dans son espace archer. Les profils inactifs, fictifs et les encadrants ne sont pas comptés.</span></div>
+    ${clubChips()}
+    ${l.length ? `<div class="list">${l.map(({ a, m }) => `<button class="row" data-fiche-edit="${a.id}"><span class="row-av">${avatarSvg(a, 36)}</span><span class="main"><span class="t">${esc(fullName(a))}</span>
+      <span class="m">${m.map((k) => `<span class="tag">${esc(lab[k])}</span>`).join(" ")}</span></span><span class="count">${m.length}<small> à compléter</small></span></button>`).join("")}</div>`
+      : `<div class="card"><span class="tirline" style="margin:0">✓ Toutes les fiches sont complètes${S.club === "all" ? "" : " pour ce club"}.</span></div>`}`;
+}
 function viewClubs() {
   if (!S.clubs.length) return startHere();
   return `<div class="list">${S.clubs.map((c) => {
@@ -7998,7 +8416,7 @@ document.addEventListener("click", (e) => {
 let supMoi = null;
 async function chargerSupMoi() { supMoi = { charge: true }; try { supMoi = (await window.carnetSupport.maDemande()) || {}; } catch (e) { supMoi = {}; } render(); }
 function supportCoachCard(accueil) {
-  if (ENC() || !window.carnetSupport || estAdmin()) return "";
+  if (ENC() || !window.carnetSupport || APP_ADMIN) return ""; // V.1.10.99 : dans le carnet, l'administrateur est un entraîneur comme les autres
   if (supMoi === null) { chargerSupMoi(); return ""; }
   const d = supMoi.demande, vus = supMoi.consultations || [];
   if (!d && (accueil || !vus.length)) return "";
@@ -8073,8 +8491,27 @@ function viewAdmin() {
         <span class="tirline" style="margin:0">Limites de la formule gratuite de Supabase. La formule Pro les augmente et évite la mise en pause du projet.</span>`}
       ${sb ? `<div class="bar"><a class="btn ghost" href="https://supabase.com/dashboard/project/${esc(sb)}" target="_blank" rel="noopener">Ouvrir Supabase</a></div>` : ""}</div>
     ${entraineursView()}
+    ${saisonsCard()}
+    ${fictifsCard()}
     ${maintenanceCard()}
     ${versionCard()}`;
+}
+// V.1.10.99 : saisons ouvertes pour tous les carnets (script 44) ; on ne referme que la dernière, si personne n'y est licencié
+// V.1.10.99 : profils fictifs (démonstration) réglés seulement ici, dans l'appli ADMIN
+function fictifsCard() {
+  if (!APP_ADMIN || !estAdmin()) return "";
+  const q = (S.fictQ || "").trim().toLowerCase(), l = S.archers.slice().sort((p, q2) => (!!q2.demo - !!p.demo) || byName(p, q2)).filter((a) => !q || fullName(a).toLowerCase().includes(q) || a.demo);
+  return `<h2 class="sec">🎭 Profils fictifs</h2><div class="card"><span class="tirline" style="margin:0">Les profils fictifs servent aux démonstrations : ils sont exclus des chiffres quand « Tous les clubs » est choisi. Seule l'appli ADMIN les règle.</span>
+    <input type="search" id="fict-q" placeholder="Chercher un archer de ton carnet" value="${esc(S.fictQ || "")}">
+    <div class="chips">${l.slice(0, 40).map((a) => `<button class="chip" data-fict="${a.id}" aria-pressed="${!!a.demo}">${a.demo ? "🎭 " : ""}${esc(fullName(a))}${a.clubIds?.[0] ? ` · ${esc(clubName(a.clubIds[0]))}` : ""}</button>`).join("")}</div></div>`;
+}
+function saisonsCard() {
+  if (!window.carnetSaisons || !estAdmin()) return "";
+  const l = saisonsDispo(), der = l[l.length - 1], suiv = saisonLib(Number(der.slice(5)) + 1);
+  return `<h2 class="sec">Saisons</h2><div class="card"><span class="tirline" style="margin:0">Les entraîneurs ne voient que les saisons ouvertes ici (fiches des archers, concours, bilan pour l'AG).</span>
+    <div class="chips">${l.map((x) => `<span class="chip" aria-pressed="${x === saisonCour()}">${x}${x === saisonCour() ? " · en cours" : ""}</span>`).join("")}</div>
+    ${SAISONS ? `<div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn primary" data-act="sai-ouvrir" data-lib="${suiv}">+ Ouvrir la saison ${suiv}</button>${l.length > 1 ? `<button class="btn ghost" data-act="sai-fermer" data-lib="${der}">Refermer ${der}</button>` : ""}</div>`
+      : `<span class="tirline" style="margin:0">Lance le script Supabase <b>44-saisons-et-fictifs.sql</b> pour ouvrir les saisons.</span>`}</div>`;
 }
 function maintenanceCard() {
   if (!window.carnetMaintenance || !estAdmin()) return "";
@@ -9353,13 +9790,14 @@ function viewParamEnc() {
 function viewData(seul) {
   const p = prm(), ro = S.canWrite ? "" : "disabled";
   const nEnt = S.carnets.length;
-  const PT = [["general", "Général"], ...(estAdmin() && !ENC() ? [] : [["themes", "Thèmes et apparence"]]), ["seances", "Séances"], ["concours", "Concours"], ["archers", "Espace archers"], ["materiel", "Matériel"], ...(window.carnetEncadrants && !ENC() ? [["acces", "Accès"]] : []), ...(APP_ADMIN ? [["donnees", "Données"]] : [["carnets", "Carnets d'entraînement"]])], pt = PT.some(([k]) => k === S.pTab) ? S.pTab : PT.some(([k]) => k === LS.get("ptab", "general")) ? LS.get("ptab", "general") : "general";
+  const PT = [["general", "Général"], // V.1.10.99 : « Thèmes et apparence » est dans l'appli ADMIN seulement
+    ...(APP_ADMIN ? [] : [["clubs", "🏟 Mes clubs"], ["fiches", "🧾 Fiches des archers"]]), ["seances", "Séances"], ["concours", "Concours"], ["archers", "Espace archers"], ["materiel", "Matériel"], ...(window.carnetEncadrants && !ENC() ? [["acces", "Accès"]] : []), ...(APP_ADMIN ? [["donnees", "Données"]] : [["carnets", "Carnets d'entraînement"]])], pt = PT.some(([k]) => k === S.pTab) ? S.pTab : PT.some(([k]) => k === LS.get("ptab", "general")) ? LS.get("ptab", "general") : "general";
   const part = { general: () => `    ${APP_ADMIN ? versionCard() : `<p class="tirline" style="margin:0">Carnet d'entraînement ${esc(vNom(VER.v))}</p>`}
     <h2 class="sec">Entraîneur</h2>
     <div class="card"><label class="f" for="pr-nom">Ton prénom ou nom (affiché en haut du carnet)<input type="text" id="pr-nom" data-prm="nom" value="${esc(p.nom)}" placeholder="Ex. Cédric" ${ro}></label></div>
     ${monEspaceCard()}
     ${supportCoachCard(false)}
-    ${adminOrdi() ? `<h2 class="sec">Administration</h2><div class="card"><span class="tirline" style="margin:0">Espaces entraîneurs, maintenance, partenaires et badges, noisettes, comptes, documents pour les entraîneurs et Canva sont dans l'appli <b>Carnet Dumoulin Archery ADMIN</b>, sur ordinateur.</span><div class="bar"><a class="btn primary" href="admin/" target="_blank" rel="noopener">🛡 Ouvrir Carnet Dumoulin Archery ADMIN</a></div></div>` : maintenanceCard()}
+    ${APP_ADMIN && adminOrdi() ? `<h2 class="sec">Administration</h2><div class="card"><span class="tirline" style="margin:0">Espaces entraîneurs, maintenance, partenaires et badges, noisettes, comptes, documents pour les entraîneurs et Canva sont dans l'appli <b>Carnet Dumoulin Archery ADMIN</b>, sur ordinateur.</span><div class="bar"><a class="btn primary" href="admin/" target="_blank" rel="noopener">🛡 Ouvrir Carnet Dumoulin Archery ADMIN</a></div></div>` : ""}
     ${ENC() || !APP_ADMIN ? "" : prevenirCard()}
     ${window.carnetLogout ? `<div class="card"><div class="bar"><span class="tirline">Connecté à ton compte du carnet sur cet appareil.</span><span class="grow"></span><button class="btn" data-act="logout">Se déconnecter</button></div></div>` : ""}
     <h2 class="sec">Affichage sur cet appareil</h2>
@@ -9387,6 +9825,10 @@ function viewData(seul) {
     <span class="tirline">Dans une séance, « Nouveau tir » demande d'abord la fédération, puis propose ses distances et ces valeurs. Pour les tirs suivants d'un archer dans la même fédération, ce sont les réglages de son tir précédent qui sont repris.</span>
 `,
     archers: () => viewEspaceParams(ro),
+    // V.1.10.99 : les clubs (ancien onglet Clubs) et les fiches d'archers à compléter
+    clubs: () => `<div class="bar"><h2 class="sec" style="margin:0">Mes clubs</h2><span class="grow"></span>${S.canWrite ? `<button class="btn primary" data-act="new-club">+ Nouveau club</button>` : ""}</div>
+      <span class="tirline">Nom, logo, couleur, fédération, lieu et créneaux de chaque club, et ses formulaires d'inscription.</span>${viewClubs()}`,
+    fiches: () => fichesACompleter(ro),
     concours: () => `    <h2 class="sec">Concours</h2>
     ${(() => { const cd = p.co || {}, rr = (key, cur, opts) => `<div class="radio">${opts.map(([v, l]) => `<label><input type="radio" name="pco-${key}" data-prm="co.${key}" value="${v}" ${String(cur || "") === String(v) ? "checked" : ""} ${ro}> ${l}</label>`).join("")}</div>`;
       const ct = S.coPTab || "nouveaux", CT = [["nouveaux", "Nouveaux concours"], ["modeles", "Modèles"], ["import", "Import PDF"], ["affichage", "Affichage"], ["baremes", "Barèmes officiels"], ["secours", "Format de secours"]];
@@ -9447,7 +9889,7 @@ function viewData(seul) {
     ${conservationCard()}
     ${APP_ADMIN ? "" : `<h2 class="sec">Carnets d'entraînement</h2>${viewCarnetsData()}`}`,
     // V.1.10.93 : nettoyer et compléter les carnets restent chez l'entraîneur (Paramètres › Carnets d'entraînement)
-    carnets: () => `${estAdmin() ? "" : `<h2 class="sec">Mes données</h2><div class="card"><span class="tirline" style="margin:0">Télécharge toutes les données de ton carnet (clubs, archers, séances, scores, évaluations, carnets d'entraînement), et si tu veux tes fichiers en ZIP. Utile pour garder une copie, ou si un archer te demande ses données.</span>
+    carnets: () => `${APP_ADMIN ? "" : `<h2 class="sec">Mes données</h2><div class="card"><span class="tirline" style="margin:0">Télécharge toutes les données de ton carnet (clubs, archers, séances, scores, évaluations, carnets d'entraînement), et si tu veux tes fichiers en ZIP. Utile pour garder une copie, ou si un archer te demande ses données.</span>
       <div class="bar"><button class="btn" data-act="export">Télécharger mes données</button></div></div>`}
     <h2 class="sec">Carnets d'entraînement</h2>
     <p class="tirline" style="margin:0">Les carnets d'entraînement de tes archers, saison par saison : compléter ceux qui manquent, nettoyer les lignes vides ou en double.</p>
@@ -10051,14 +10493,14 @@ function formArcher(a = null, presetClub = null) {
   sheet(a ? "Modifier l'archer" : "Nouvel archer", `
     <div class="grid2"><label class="f" for="f-prenom">Prénom<input type="text" id="f-prenom" name="prenom" value="${esc(a?.prenom)}"></label>
       <label class="f" for="f-anom">Nom<input type="text" id="f-anom" name="nom" value="${esc(a?.nom)}"></label></div>
-    <div class="grid2"><label class="f" for="f-naiss">Date de naissance<input type="date" id="f-naiss" name="naissance" value="${esc(a?.naissance)}"></label>
+    <div class="grid2"><div class="f">Date de naissance<span class="naiss-ro">${a?.naissance ? esc(fmtLong(a.naissance).replace(/^\S+ /, "")) : "Pas encore donnée"}</span><span class="tirline" style="margin:0">C'est l'archer qui la donne, dans son espace archer.</span></div>
       <label class="f" for="f-sexe">Sexe<select id="f-sexe" name="sexe"><option value="">Non renseigné</option><option value="F" ${a?.sexe === "F" ? "selected" : ""}>Femme</option><option value="H" ${a?.sexe === "H" ? "selected" : ""}>Homme</option></select></label></div>
     <span class="tirline" id="f-agehint"></span>
     <div class="grid2"><label class="f" for="f-tel">Téléphone de l'archer<input type="tel" id="f-tel" name="tel" value="${esc(a?.tel || "")}" placeholder="06 12 34 56 78" autocomplete="off"></label>
       <label class="f" for="f-tel2">Téléphone d'un parent<input type="tel" id="f-tel2" name="tel2" value="${esc(a?.tel2 || "")}" placeholder="Pour un archer mineur" autocomplete="off"></label></div>
     <span class="tirline">Pour le prévenir par SMS en cas de problème sur l'appli (Paramètres › Prévenir mes archers). Visible par toi (et tes encadrants qui voient les archers), pas par les autres archers.</span>
     <div class="f">Club(s)<div class="checks">${S.clubs.map((c) => `<label><input type="checkbox" name="club" value="${c.id}" ${clubIds.includes(c.id) ? "checked" : ""}>${esc(c.nom)}</label>`).join("")}</div></div>
-    <div class="f">Type(s) d'arc<div class="checks">${ARCS.map((x) => `<label><input type="checkbox" name="arc" value="${x}" ${(a?.arcs || []).includes(x) ? "checked" : ""}>${x}</label>`).join("")}</div></div>
+    <div class="f">Type(s) d'arc<div class="checks">${ARCS.map((x) => `<label><input type="checkbox" name="arc" value="${x}" ${(a?.arcs || []).includes(x) ? "checked" : ""}>${x}</label>`).join("")}${ARCS_UFO.map((x) => `<label class="arc-ufo" ${feds.includes("UFOLEP") ? "" : "hidden"}><input type="checkbox" name="arc" value="${x}" ${(a?.arcs || []).includes(x) || (a?.ufolepDisciplines || []).includes(x) ? "checked" : ""}>${x} <small>(UFOLEP)</small></label>`).join("")}</div></div>
     <div class="f">Fédération(s)<div class="checks" id="fed-pick">${FEDS.map((f) => `<label><input type="checkbox" name="fed" value="${f}" ${feds.includes(f) ? "checked" : ""}>${f}</label>`).join("")}</div></div>
     <fieldset class="fedbox" data-fed="FFTA" ${feds.includes("FFTA") ? "" : "hidden"}><legend>FFTA</legend><div class="grid2">
       <label class="f" for="f-cat">Catégorie<select id="f-cat" name="categorie"><option value="auto" ${catSel === "auto" ? "selected" : ""}>Automatique (date de naissance)</option><option value="" ${catSel === "" ? "selected" : ""}>Non renseignée</option>${CATS.map((x) => `<option ${catSel === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
@@ -10066,14 +10508,16 @@ function formArcher(a = null, presetClub = null) {
     <fieldset class="fedbox" data-fed="UFOLEP" ${feds.includes("UFOLEP") ? "" : "hidden"}><legend>UFOLEP</legend><div class="grid2">
       <label class="f" for="f-ucat">Catégorie<select id="f-ucat" name="categorieUfolep">${ucatOptions(ucatSel)}</select></label>
       <label class="f" for="f-ulic">N° de licence<input type="text" id="f-ulic" name="licUFOLEP" value="${esc(lic.UFOLEP)}"></label>
-      <label class="f" for="f-vis">Viseur<select id="f-vis" name="viseur"><option value="">Non renseigné</option><option value="avec" ${a?.viseur === "avec" ? "selected" : ""}>Avec viseur</option><option value="sans" ${a?.viseur === "sans" ? "selected" : ""}>Sans viseur</option></select></label></div></fieldset>
-    <div class="f">Saison(s) de licence<div class="checks">${[...new Set([saisonPrec(), saisonCour(), saisonLib(saisonOfDate(todayISO()) + 1), ...(a?.saisonsLicence || [])])].sort().map((x) => `<label><input type="checkbox" name="saisonLic" value="${x}" ${(a?.saisonsLicence || (a ? [] : [saisonCour()])).includes(x) ? "checked" : ""}>${x}</label>`).join("")}</div>
+      <label class="f" for="f-vis">Viseur<select id="f-vis" name="viseur"><option value="">Non renseigné</option><option value="avec" ${a?.viseur === "avec" ? "selected" : ""}>Avec viseur</option><option value="sans" ${a?.viseur === "sans" ? "selected" : ""}>Sans viseur</option></select></label>
+
+      <label class="f" for="f-sarb">Catégorie sarbacane<input type="text" id="f-sarb" name="categorieSarbacane" maxlength="30" list="sarb-cats" value="${esc(a?.categorieSarbacane || "")}" placeholder="Ex. D > 0.40"><datalist id="sarb-cats"><option value="D > 0.40"><option value="D <= 0.40"><option value="F"><option value="AH"></datalist></label></div></fieldset>
+    <div class="f">Saison(s) de licence<div class="checks">${[...new Set([...saisonsDispo(), ...(a?.saisonsLicence || [])])].sort().map((x) => `<label><input type="checkbox" name="saisonLic" value="${x}" ${(a?.saisonsLicence || (a ? [] : [saisonCour()])).includes(x) ? "checked" : ""}>${x}</label>`).join("")}</div>
       <span class="tirline">Coche les saisons où l'archer est licencié : la liste des archers peut ensuite montrer ceux qui n'ont pas encore renouvelé.</span></div>
     <div class="grid3"><label class="f" for="f-main">Main de tir<select id="f-main" name="mainTir"><option value="">Non renseignée</option><option value="D" ${a?.mainTir === "D" ? "selected" : ""}>Droitier</option><option value="G" ${a?.mainTir === "G" ? "selected" : ""}>Gaucher</option></select></label>
       <label class="f" for="f-oeil">Œil directeur<select id="f-oeil" name="oeil"><option value="">Non renseigné</option><option value="D" ${a?.oeil === "D" ? "selected" : ""}>Droit</option><option value="G" ${a?.oeil === "G" ? "selected" : ""}>Gauche</option></select></label>
       <label class="f" for="f-anc">Ancienneté<input type="text" id="f-anc" name="anciennete" maxlength="60" value="${esc(a?.anciennete || "")}" placeholder="Ex. 3ᵉ année de licence"></label></div>
     <label class="f" for="f-role">Rôle au club<select id="f-role" name="role">${ROLES.map(([k, l]) => `<option value="${k}" ${roleOf(a) === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-    <label class="f" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="demo" ${a?.demo ? "checked" : ""} style="accent-color:var(--accent)"> Profil de démonstration (personnage fictif : exclu des chiffres quand « Tous les clubs » est choisi)</label>
+    ${false ? `<label class="f" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="demo" ${a?.demo ? "checked" : ""} style="accent-color:var(--accent)"> Profil de démonstration (personnage fictif : exclu des chiffres quand « Tous les clubs » est choisi)</label>` : a?.demo ? `<span class="tirline">🎭 Profil fictif (réglé dans l'appli ADMIN)</span>` : ""}
     ${a ? `<label class="f" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="inactif" ${a.actif === false ? "checked" : ""} style="accent-color:var(--accent)"> Archer inactif (n'apparaît plus au pointage)</label>` : ""}`,
     {
       onSave(fd) {
@@ -10081,12 +10525,12 @@ function formArcher(a = null, presetClub = null) {
         if (!prenom && !nom) { toast("Indique au moins un prénom ou un nom"); return false; }
         const cl = fd.getAll("club"); if (!cl.length) { toast("Choisis au moins un club"); return false; }
         const fe = fd.getAll("fed");
-        const data = { prenom, nom, clubIds: cl, arcs: fd.getAll("arc"), federations: fe,
-          naissance: fd.get("naissance") || "", sexe: fd.get("sexe") || "", tel: String(fd.get("tel") || "").trim(), tel2: String(fd.get("tel2") || "").trim(), viseur: fe.includes("UFOLEP") ? fd.get("viseur") || "" : "",
+        const data = { prenom, nom, clubIds: cl, arcs: fd.getAll("arc").filter((x) => !ARCS_UFO.includes(x) || fd.getAll("fed").includes("UFOLEP")), federations: fe,
+          naissance: a?.naissance || "", sexe: fd.get("sexe") || "", tel: String(fd.get("tel") || "").trim(), tel2: String(fd.get("tel2") || "").trim(), viseur: fe.includes("UFOLEP") ? fd.get("viseur") || "" : "", categorieSarbacane: fe.includes("UFOLEP") ? String(fd.get("categorieSarbacane") || "").trim() : "",
           categorie: fe.includes("FFTA") ? fd.get("categorie") : "", categorieUfolep: fe.includes("UFOLEP") ? fd.get("categorieUfolep").trim() : "",
           licences: { FFTA: fe.includes("FFTA") ? fd.get("licFFTA").trim() : "", UFOLEP: fe.includes("UFOLEP") ? fd.get("licUFOLEP").trim() : "" },
           saisonsLicence: fd.getAll("saisonLic").sort(),
-          mainTir: fd.get("mainTir") || "", oeil: fd.get("oeil") || "", anciennete: String(fd.get("anciennete") || "").trim(), demo: !!fd.get("demo"),
+          mainTir: fd.get("mainTir") || "", oeil: fd.get("oeil") || "", anciennete: String(fd.get("anciennete") || "").trim(), demo: !!a?.demo,
           actif: !fd.get("inactif"), role: fd.get("role") || "archer", notes: a?.notes || "", createdAt: a?.createdAt || Date.now() };
         save("archers", a?.id || newId("archers"), garderChamps(a, data)); toast(a ? "Archer enregistré" : "Archer ajouté");
       },
@@ -10095,16 +10539,16 @@ function formArcher(a = null, presetClub = null) {
     });
   $("#fed-pick").addEventListener("change", (e) => {
     const box = document.querySelector(`.fedbox[data-fed="${e.target.value}"]`); if (box) box.hidden = !e.target.checked;
+    if (e.target.value === "UFOLEP") document.querySelectorAll("#sheet .arc-ufo").forEach((l) => { l.hidden = !e.target.checked; });
   });
   const hint = () => {
-    const n = $("#f-naiss").value, el = $("#f-agehint"); if (!el) return;
+    const n = a?.naissance || "", el = $("#f-agehint"); if (!el) return;
     if (!n) { el.textContent = "Avec la date de naissance, les catégories se calculent seules et changent d'elles-mêmes à chaque saison."; return; }
     const arcs = [...document.querySelectorAll('#sheet input[name="arc"]:checked')].map((x) => x.value);
     const tmp = { naissance: n, arcs, categorie: "auto", categorieUfolep: "auto" };
     el.textContent = `Saison ${saisonLabel()} : ${ageSaison(tmp)} ans · FFTA ${catFFTA(tmp)} · UFOLEP ${catUFOLEP(tmp) || "—"}`;
   };
   hint();
-  $("#f-naiss").addEventListener("change", hint);
   document.querySelectorAll('#sheet input[name="arc"]').forEach((x) => x.addEventListener("change", hint));
 }
 
@@ -10157,7 +10601,7 @@ function formSeance(s = null) {
 
 // ---------- Événements ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-dc-ins],[data-dc-ret],[data-scp],[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
+  const t = e.target.closest("[data-fict],[data-bag-prog],[data-fiche-info],[data-fiche-edit],[data-bag-sec],[data-bag-noms],[data-bag-per],[data-bagan],[data-bag-pdel],[data-bag-dum],[data-dc-ins],[data-dc-ret],[data-scp],[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
   if (!t || t.closest("#sheet")) return;
   if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzClick(t); return; }
   if (t.dataset.dashSuivi) { const [sid, aid] = t.dataset.dashSuivi.split("|"); S.seance = sid; S.suivi = aid; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
@@ -10241,7 +10685,7 @@ document.addEventListener("click", (e) => {
   if (t.dataset.resImport) { S.tab = "concours"; S.concoursId = t.dataset.resImport; S.archer = null; S.seance = null; S.suivi = null; render(); window.scrollTo(0, 0); startImport(); return; }
   if (t.dataset.resIgnore) { const ign = (prm().co || {}).resIgnores || []; setParam({ co: { resIgnores: [...ign, t.dataset.resIgnore].slice(-200) } }); toast("Ce concours ne sera plus demandé"); render(); return; }
   if (t.dataset.concours) { S.tab = "concours"; S.concoursId = t.dataset.concours; S.archer = null; S.seance = null; S.suivi = null; render(); window.scrollTo(0, 0); return; }
-  if (t.dataset.cosaison) { S.coSaison = (S.coSaison || saisonYear()) + Number(t.dataset.cosaison); render(); return; }
+  if (t.dataset.cosaison) { const v = (S.coSaison || saisonYear()) + Number(t.dataset.cosaison); if (v > saisonMaxEnd()) { toast("Cette saison n'est pas encore ouverte"); return; } S.coSaison = v; render(); return; }
   if (t.dataset.cocombo) { S.coCombo = t.dataset.cocombo; render(); return; }
   if (t.dataset.cofed != null) { LS.set("co-fed", t.dataset.cofed); render(); return; }
   if (t.dataset.act === "inviter") { const s = S.seances.find((x) => x.id === S.seance); if (s) formInviter(s); return; }
@@ -10251,6 +10695,21 @@ document.addEventListener("click", (e) => {
   if (t.dataset.act === "co-import") { startImport(); return; }
   if (t.dataset.act === "co-bilan") { S.coBilan = true; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.act === "co-bilan-x") { S.coBilan = false; render(); return; }
+  if (t.dataset.act === "bag-show") { bagShow(); return; }
+  if (t.dataset.act === "bag-print") { bagPrint(); return; }
+  if (t.dataset.bagSec || t.dataset.bagNoms) { // V.1.10.99 : réglages du bilan AG, par club
+    const c = bagCfg(); let secs = c.sections.slice();
+    if (t.dataset.bagSec) { const k = t.dataset.bagSec; secs = secs.includes(k) ? secs.filter((x) => x !== k) : BAG_SECTIONS.map(([x]) => x).filter((x) => x === k || secs.includes(x)); }
+    bagSet({ sections: secs, noms: t.dataset.bagNoms || c.noms }); return;
+  }
+  if (t.dataset.ficheInfo) { const c = ficheCfg(), k = t.dataset.ficheInfo; setParam({ fiches: { infos: c.infos.includes(k) ? c.infos.filter((x) => x !== k) : FICHE_INFOS.map(([x]) => x).filter((x) => x === k || c.infos.includes(x)) } }); render(); return; }
+  if (t.dataset.ficheEdit) { const a = S.archers.find((x) => x.id === t.dataset.ficheEdit); if (a) formArcher(a); return; }
+  if (t.dataset.fict && APP_ADMIN && estAdmin()) { const a = S.archers.find((x) => x.id === t.dataset.fict); if (a) { a.demo = !a.demo; patch("archers", a.id, { demo: a.demo }); toast(a.demo ? `${fullName(a)} : profil fictif` : `${fullName(a)} : profil réel`); render(); } return; }
+  if (t.dataset.bagProg) { bagSet({ prog: t.dataset.bagProg }); return; }
+  if (t.dataset.bagPer) { const pe = bagCfg().periode; bagSet({ periode: { ...pe, type: t.dataset.bagPer } }); return; }
+  if (t.dataset.bagan) { S.bagAn = (S.bagAn || new Date().getFullYear()) + Number(t.dataset.bagan); render(); return; }
+  if (t.dataset.bagPdel) { bagSet({ partenaires: bagCfg().partenaires.filter((p) => p.id !== t.dataset.bagPdel) }); return; }
+  if (t.dataset.bagDum !== undefined) { const l = bagCfg().partenaires; if (!l.some((p) => p.auteur)) bagSet({ partenaires: [...l, { id: "dumoulin", nom: "Dumoulin Archery", auteur: true }] }); return; }
   if (t.dataset.act === "print-page") { window.print(); return; }
   if (t.dataset.comoy) { S.coMoyType = t.dataset.comoy; render(); return; }
   if (t.dataset.mat) { formMat(S.materiel.find((x) => x.id === t.dataset.mat)); return; }
@@ -10432,6 +10891,10 @@ document.addEventListener("click", (e) => {
   if (a === "back" && S.suivi) { if (S.from === "archer-suivi") { S.seance = null; S.from = null; } S.suivi = null; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
   if (a === "back") { if (S.seance && S.from === "archer" && S.archer) { S.seance = null; } else { S.seance = null; S.archer = null; } S.from = null; render(); }
   if (a === "new-club") formClub();
+  if (a === "bag-lic-main") { licSaisie(); return; }
+  if (a === "bag-lic-x") { if (!t.dataset.ok) { t.dataset.ok = 1; t.textContent = "Confirmer : retirer les licenciés"; return; } const P = bagPeriode(bagCfg()), lib = bagData(P).libL; bagSet({ licencies: { ...bagCfg().licencies, [lib]: null } }); toast("Licenciés retirés"); return; }
+  if (a === "go-clubs") { go("clubs"); return; }
+  if (a === "go-fiches") { S.pTab = "fiches"; LS.set("ptab", "fiches"); go("parametres"); return; }
   if (a === "new-seance") formSeance();
   if (a === "new-archer") formArcher();
   if (a === "more-past") { S.past = true; render(); }
@@ -10458,6 +10921,10 @@ document.addEventListener("click", (e) => {
     toast(nd || nf ? `Déplacé vers « ${to ? folderName(to) : "Documents"} » : ${[nd ? `${nd} document${nd > 1 ? "s" : ""}` : "", nf ? `${nf} dossier${nf > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")}` : "Rien à déplacer : déjà dans ce dossier");
   }
   if (a === "enc-reload") { encListe = null; render(); }
+  if ((a === "sai-ouvrir" || a === "sai-fermer") && window.carnetSaisons) {
+    if (!t.dataset.ok) { t.dataset.ok = 1; t.textContent = a === "sai-ouvrir" ? `Confirmer : ouvrir ${t.dataset.lib} pour tous les carnets` : `Confirmer : refermer ${t.dataset.lib}`; return; }
+    window.carnetSaisons[a === "sai-ouvrir" ? "ouvrir" : "fermer"](t.dataset.lib).then((l) => { SAISONS = l; toast(a === "sai-ouvrir" ? `Saison ${t.dataset.lib} ouverte` : `Saison ${t.dataset.lib} refermée`); render(); })
+      .catch((e) => toast(/utilisee/.test(e.message) ? "Des archers sont déjà licenciés sur cette saison : elle reste ouverte" : "Impossible : " + e.message)); return; }
   if (a === "maint" && window.carnetMaintenance) { const on = !maintEtat?.actif; window.carnetMaintenance.basculer(on).then((e) => { maintEtat = e || { actif: on }; toast(on ? "Appli en maintenance pour les archers" : "Maintenance terminée : les archers repassent en ligne"); render(); }).catch((err) => toast("Impossible : " + err.message)); }
   if (a === "new-annonce") formAnnonce();
   if (a === "prof-reset") { const k = t.dataset.profK; setParam({ profils: { [k]: null }, profilNoms: { [k]: null } }); toast("Profil remis à l'origine"); render(); }
@@ -10684,7 +11151,7 @@ render();
   S.db = db;
   if (user) { const w = await user.can("data.write"); if (w === false) S.canWrite = false; }
   S.seesData = user ? (user.isOwner() || user.canEdit()) : null;
-  ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "carnets", "parametres", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires", "pointsTirArcher", "inscriptions", "rgpd", "badgesPerso", "coDeclarations"].forEach(subscribe);
+  ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "carnets", "parametres", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires", "pointsTirArcher", "inscriptions", "rgpd", "badgesPerso", "coDeclarations"].forEach(subscribe); estAdmin(); saisonsDispo(); // V.1.10.99 : rôle et saisons chargés dès l'ouverture
   claude.use("assets").then((as) => { S.assets = as; render(); });
   render();
 })();
