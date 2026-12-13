@@ -1048,7 +1048,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.99.5", date: "2026-12-13", site: "1.10.98", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.100.7", date: "2026-12-13", site: "1.10.99", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -5521,9 +5521,9 @@ function formConcours(c = null) {
   });
   const taeShow = () => { const t = [...document.querySelectorAll('#sheet input[name="type"]:checked')].map((x) => x.value), f = document.querySelector('#sheet input[name="federation"]:checked')?.value || ""; $("#co-tae").hidden = !(t.includes("exterieur") && f !== "UFOLEP"); };
   document.querySelectorAll('#sheet input[name="type"], #sheet input[name="federation"]').forEach((x) => x.addEventListener("change", taeShow)); taeShow();
-  $("#co-asmod").onclick = () => {
+  $("#co-asmod").onclick = async () => {
     const f = $("#sheet-form"), g = (n) => f.querySelector(`[name="${n}"]`)?.value?.trim() || "", lieu = c ? g("lieu") : f.querySelector('[name="r-lieu"]')?.value.trim() || "", nom = c ? g("nom") : f.querySelector('[name="r-nom"]')?.value.trim() || "";
-    const titre = (prompt("Nom du modèle", nom || lieu || "Mon concours") || "").trim(); if (!titre) return;
+    const titre = await demanderTexte({ titre: "Enregistrer comme modèle", label: "Nom du modèle", valeur: nom || lieu || "Mon concours", ok: "Enregistrer" }); if (!titre) return;
     const d = { id: "m_" + Date.now().toString(36), titre, lieu, nom, types: [...f.querySelectorAll('input[name="type"]:checked')].map((x) => x.value), niveau: f.querySelector('input[name="niveau"]:checked')?.value || "", federation: f.querySelector('input[name="federation"]:checked')?.value || "", tae: f.querySelector('input[name="tae"]:checked')?.value || "int", notes: f.querySelector('[name="notes"]').value.trim() };
     setParam({ coModeles: [...coModeles().filter((x) => x.titre !== titre), d] }); toast(`Modèle « ${titre} » enregistré`);
   };
@@ -7430,6 +7430,23 @@ function confirmSheet(title, body, okLabel, onOk, onCancel = () => {}) {
   $("#cf-ok").onclick = () => { close(); onOk(); };
   setTimeout(() => $("#cf-ok")?.focus(), 30);
 }
+// V.1.10.100 : petite fenêtre pour taper un texte, posée au-dessus de la fenêtre ouverte (remplace prompt(), qui coupe les listes collées en une seule ligne)
+// Renvoie le texte tapé (sans espaces autour), ou null si on annule.
+function demanderTexte({ titre, label, valeur = "", aide = "", lignes = false, ok = "Valider" }) {
+  return new Promise((fin) => {
+    const el = document.createElement("div"); el.className = "sheet-bg av-layer";
+    const champ = lignes ? `<textarea id="dt-v" style="min-height:160px">${esc(valeur)}</textarea>` : `<input type="text" id="dt-v" value="${esc(valeur)}">`;
+    el.innerHTML = `<form class="sheet" role="dialog" aria-label="${esc(titre)}"><h3>${esc(titre)}</h3>
+      <label class="f" for="dt-v">${esc(label)}${champ}</label>${aide ? `<span class="tirline">${esc(aide)}</span>` : ""}
+      <div class="acts"><button type="button" class="btn" data-dt="no">Annuler</button><button class="btn primary">${esc(ok)}</button></div></form>`;
+    const fermer = (v) => { el.remove(); document.removeEventListener("keydown", esc_, true); fin(v); };
+    const esc_ = (e) => { if (e.key === "Escape") { e.stopPropagation(); fermer(null); } };
+    el.addEventListener("click", (e) => { if (e.target === el || e.target.closest('[data-dt="no"]')) fermer(null); });
+    el.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); fermer(el.querySelector("#dt-v").value.trim() || null); });
+    document.addEventListener("keydown", esc_, true); document.body.appendChild(el);
+    setTimeout(() => { const v = el.querySelector("#dt-v"); v?.focus(); if (!lignes) v?.select(); }, 30);
+  });
+}
 // Accès de l'archer (ou de ses parents) à son espace : invitation par code, retrait
 // Aperçu de l'espace archer : mêmes données que celles renvoyées à l'archer par la base (fonction espace_archer)
 async function previewArcher(aid, testWrite = false) {
@@ -7615,9 +7632,9 @@ function formAnnonce(n = null) {
     document.querySelectorAll("#an-mods .chip").forEach((c) => c.setAttribute("aria-pressed", c === b));
     const t = $("#an-t"), i = t.value.indexOf("["); t.focus(); if (i >= 0) t.setSelectionRange(i, t.value.indexOf("]", i) + 1);
   });
-  $("#an-save-mod").addEventListener("click", () => {
+  $("#an-save-mod").addEventListener("click", async () => {
     const titre = $("#an-t").value.trim(), texte = $("#an-x").value.trim(); if (!titre && !texte) { toast("Écris d'abord l'info à garder comme modèle"); return; }
-    const nom = (prompt("Nom du modèle", titre.slice(0, 40)) || "").trim(); if (!nom) return;
+    const nom = await demanderTexte({ titre: "Enregistrer comme modèle", label: "Nom du modèle", valeur: titre.slice(0, 40), ok: "Enregistrer" }); if (!nom) return;
     setParam({ infoModeles: [...mesModeles().filter((m) => m.nom !== nom), { nom, titre, texte, important: $("#sheet-form").important.checked }] }); if ($("#an-mods")) $("#an-mods").innerHTML = chipsHtml(); toast(`Modèle « ${nom} » enregistré`);
   });
   $("#an-del-mod")?.addEventListener("click", () => {
@@ -8765,8 +8782,8 @@ function formAnimation(a = null) {
   invBox.addEventListener("input", (e) => { const d = e.target.dataset.inv; if (!d) return; const [i, k] = d.split("|"); inv[+i][k] = e.target.value; });
   invBox.addEventListener("click", (e) => { const b = e.target.closest("[data-invdel]"); if (b) { inv.splice(+b.dataset.invdel, 1); invDraw(); } });
   $("#an-inv-add").addEventListener("click", () => { inv.push({ id: gid(), prenom: "", nom: "", groupe: inv[inv.length - 1]?.groupe || "" }); invDraw(); invBox.querySelector(`[data-inv="${inv.length - 1}|prenom"]`)?.focus(); });
-  $("#an-inv-coller").addEventListener("click", () => {
-    const t = prompt("Colle la liste : une personne par ligne, « Prénom Nom ; groupe » (le groupe est facultatif)"); if (!t) return;
+  $("#an-inv-coller").addEventListener("click", async () => {
+    const t = await demanderTexte({ titre: "Coller une liste d'invités", label: "Une personne par ligne", aide: "« Prénom Nom ; groupe » (le groupe est facultatif). Ex. Léa Martin ; Enfants", lignes: true, ok: "Ajouter" }); if (!t) return;
     t.split(/\n+/).map((l) => l.trim()).filter(Boolean).forEach((l) => { const [n, g] = l.split(/[;,\t]/).map((x) => (x || "").trim()); const m = n.split(/\s+/); inv.push({ id: gid(), prenom: m.shift() || "", nom: m.join(" "), groupe: g || "" }); });
     invDraw();
   });
@@ -9796,7 +9813,7 @@ function viewData(seul) {
   const nEnt = S.carnets.length;
   const PT = [["general", "Général"], // V.1.10.99 : « Thèmes et apparence » est dans l'appli ADMIN seulement
     ...(APP_ADMIN ? [] : [["clubs", "🏟 Mes clubs"], ["fiches", "🧾 Fiches des archers"]]), ["seances", "Séances"], ["concours", "Concours"], ["archers", "Espace archers"], ["materiel", "Matériel"], ...(window.carnetEncadrants && !ENC() ? [["acces", "Accès"]] : []), ...(APP_ADMIN ? [["donnees", "Données"]] : [["carnets", "Carnets d'entraînement"]])], pt = PT.some(([k]) => k === S.pTab) ? S.pTab : PT.some(([k]) => k === LS.get("ptab", "general")) ? LS.get("ptab", "general") : "general";
-  const part = { general: () => `    ${APP_ADMIN ? versionCard() : `<p class="tirline" style="margin:0">Carnet d'entraînement ${esc(vNom(VER.v))}</p>`}
+  const part = { general: () => `    ${versionCard() /* V.1.10.100 : la carte Version revient pour tous les entraîneurs */}
     <h2 class="sec">Entraîneur</h2>
     <div class="card"><label class="f" for="pr-nom">Ton prénom ou nom (affiché en haut du carnet)<input type="text" id="pr-nom" data-prm="nom" value="${esc(p.nom)}" placeholder="Ex. Cédric" ${ro}></label></div>
     ${monEspaceCard()}
