@@ -1,5 +1,5 @@
 // Service worker : appli disponible hors connexion, et fichiers servis à l'adresse _blob/<id>
-const SHELL = "carnet-shell-v56", FILES = "carnet-fichiers-v1";
+const SHELL = "carnet-shell-v57", FILES = "carnet-fichiers-v1";
 const ASSETS = ["./", "./index.html", "./backend.js", "./archer.js", "./config.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 let auth = null;
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(SHELL).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
@@ -34,6 +34,7 @@ self.addEventListener("fetch", (e) => {
         .catch(() => { clearTimeout(t); local().then((r) => end(r || Response.error())); });
     }));
   } else if (/cdnjs|jsdelivr|fonts\.(googleapis|gstatic)/.test(u.host)) {
-    e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok || r.type === "opaque") caches.open(SHELL).then((c) => c.put(e.request, r.clone())); return r; })));
+    // V.1.10.101 : une ancienne copie sans contrôle (« opaque ») ne sert pas à un outil chargé avec empreinte
+    e.respondWith(caches.match(e.request).then((hit) => (hit && !(hit.type === "opaque" && e.request.mode === "cors") ? hit : null) || fetch(e.request).then((r) => { if (r.ok || r.type === "opaque") caches.open(SHELL).then((c) => c.put(e.request, r.clone())); return r; })));
   }
 });

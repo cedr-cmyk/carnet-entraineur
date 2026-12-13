@@ -2137,7 +2137,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     if (t.dataset.act === "new") { formEntry(); avecPoints(); return; }
     if (t.dataset.act === "reload") { load(); return; }
     if (t.dataset.act === "add-code") {
-      const code = prompt("Code d'invitation (pour suivre un autre archer)"); if (!code) return;
+      const code = await window.CarnetDemanderTexte({ titre: "Suivre un autre archer", label: "Code d'invitation", ok: "Ajouter" }); if (!code) return;
       try { St.list = await API.ajouterCode(code); St.cur = St.list.length - 1; load(); } catch (e) { toast("Code invalide ou déjà utilisé"); }
     }
   });

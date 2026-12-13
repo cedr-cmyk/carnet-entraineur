@@ -24,6 +24,7 @@ Règle : jamais de modification directe sur main sans être passée par l'essai 
 1. `git -C carnet-essai diff <dernier commit essai déjà basculé> HEAD -- index.html` → remplacer les chemins par `source/carnet.html` → `patch -p1 -F0` dans main. Les morceaux du code archer vont dans `archer.js`. Seul le morceau de la ligne de version doit échouer (normal).
 2. Même chose pour `backend.js` (les différences voulues entre essai et main sont la clé de connexion `essai19-auth` et le préfixe de mémoire locale `essai19:` côté essai).
 3. Supprimer `*.rej` / `*.orig`, mettre `VERSION`, monter `sw.js`, copier les nouveaux scripts SQL dans `supabase/`, lancer `python3 source/build.py`.
+3 bis. Depuis la V.1.10.101, `sw.js` de l'essai a aussi changé (anciennes copies « opaques » des outils externes) : reporter cette ligne dans `sw.js` de main.
 4. Vérifier : à partir de la ligne `claude:viewport-fit-sides`, le corps de l'essai et celui de main ne diffèrent QUE par la ligne `CARNET_VERSION`. Vérifier le JS avec `node --check` sur les scripts en ligne.
 5. Commit au nom de `Cédric Dumoulin <dumoulin-consulting@caramail.fr>`, push avec `git -c push.negotiate=true push`.
 6. Côté essai, mettre `site:` à la nouvelle version.
@@ -32,7 +33,8 @@ Règle : jamais de modification directe sur main sans être passée par l'essai 
 ## Supabase
 - Projet `vbahcnyorvyczdctdqyn`. Données dans `docs(owner, col, id, data jsonb)`.
 - Les archers passent par des fonctions RPC `security definer` qui vérifient la table `acces`.
-- Scripts numérotés dans `supabase/` (dernier : `44-saisons-et-fictifs.sql`). Cédric les lance lui-même dès qu'on les lui envoie.
+- Scripts numérotés dans `supabase/` de main (dernier : `45-acces-sans-connexion.sql`, d'abord posé dans `supabase/` de l'essai ; à copier dans main à la bascule). Cédric les lance lui-même dès qu'on les lui envoie.
+- Depuis le script 45, une nouvelle fonction n'est plus appelable sans connexion : ajouter `grant execute on function … to authenticated;` (et `to anon` seulement pour une page publique comme `anim.html` ou `inscription.html`).
 - Tester le SQL dans une transaction annulée (`begin; … rollback;` ou bloc `DO` qui finit par `raise exception`).
 - `est_admin()` : seul le compte de Cédric. Les saisons sont ouvertes par l'admin (table `saisons`), les profils fictifs (`data.demo`) ne changent que par l'admin (trigger `garde_profil_fictif`).
 

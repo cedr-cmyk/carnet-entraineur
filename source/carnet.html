@@ -886,6 +886,13 @@ table.qvq td, table.qvq th { white-space: nowrap; } .qvq-f { display: flex; gap:
 @media (min-width: 900px) { .fete-ban.img img { max-height: 420px; } } /* ordinateur : bannière plus haute (une 1600 × 400 remplit toute la largeur) */
 .fete-ban.img .fete-ban-fond { position: absolute; inset: -24px; z-index: 0; background-size: cover; background-position: center; filter: blur(22px) saturate(1.1) brightness(.85); transform: scale(1.05); }
 .fete-ban-cap { display: block; padding: 8px 14px; font-weight: 700; }
+/* V.1.10.102 : image de la bannière absente : on montre le message */
+.fete-ban-alt { display: none; }
+.fete-ban.img.sans-img { background: radial-gradient(500px 160px at 70% 0, rgba(113,63,18,.7), transparent 70%), #0A0E1F; }
+.fete-ban.img.sans-img img, .fete-ban.img.sans-img .fete-ban-fond { display: none; }
+.fete-ban.img.sans-img .fete-ban-alt { display: block; padding: 14px 16px 24px; }
+/* V.1.10.102 : de la place en bas de page pour que le bouton flottant ne cache pas la dernière ligne */
+body:has(#fab:not([hidden])) main { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 .fete-img { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .fete-img img { width: 120px; height: 40px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
 .fete-up { cursor: pointer; }
 .fete-msg { display: inline-block; margin-top: 6px; padding: 6px 14px; border-radius: 999px; font-weight: 700; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
@@ -1053,6 +1060,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 window.CarnetLineChart = (...a) => lineChart(...a); // graphique partagé avec l'espace archer
 window.CarnetBlasonOpts = (c) => blasonOpts(c);
 window.CarnetDistances = () => DISTANCES;
+window.CarnetDemanderTexte = (o) => demanderTexte(o); // V.1.10.101 : petite fenêtre partagée avec l'espace archer
 window.CarnetTcProgress = (...a) => tcProgress(...a);
 window.CarnetChrono = (store) => openChrono(store);
 window.CarnetChronoNoms = () => CHRONO_DEF.map((c) => c.nom);
@@ -1134,7 +1142,7 @@ function banniereFete(k, cfg, base, avecMsg = true) {
   const f = feteCfg(cfg)[k]; if (!f) return "";
   const msg = avecMsg ? feteMessage(k, new Date(), cfg) : "";
   // une image perso porte déjà son texte (bannière Canva) : pas de message en plus
-  if (f.image?.assetId) { const u = esc((base || "/_blob/") + f.image.assetId); return `<div class="fete-ban img"><span class="fete-ban-fond" style="background-image:url('${u}')" aria-hidden="true"></span><img src="${u}" alt="${esc(feteMessage(k, new Date(), cfg) || feteNom(k, cfg))}" loading="lazy"></div>`; }
+  if (f.image?.assetId) { const u = esc((base || "/_blob/") + f.image.assetId); return `<div class="fete-ban img"><span class="fete-ban-fond" style="background-image:url('${u}')" aria-hidden="true"></span><img src="${u}" alt="${esc(feteMessage(k, new Date(), cfg) || feteNom(k, cfg))}" loading="lazy" onload="this.closest('.fete-ban').classList.remove('sans-img')" onerror="this.closest('.fete-ban').classList.add('sans-img')"><span class="fete-ban-msg fete-ban-alt">${esc(feteMessage(k, new Date(), cfg) || feteNom(k, cfg))}</span></div>`; }
   return `<div class="fete-ban${k.startsWith("t:") ? " perso" : ""}" ${k.startsWith("t:") ? `style="--perso:${esc(f.couleur)}"` : ""}>${msg ? `<span class="fete-ban-msg">${esc(msg)}</span>` : ""}${k.startsWith("t:") ? banniereSvgPerso(f) : banniereSvg(k)}</div>`;
 }
 const mdToday = (d = new Date()) => String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -1735,7 +1743,7 @@ function viewSeances() {
   const past = list.filter((s) => s.date < t).sort((a, b) => (b.date + (b.heure || "")).localeCompare(a.date + (a.heure || "")));
   const shownPast = S.past ? past : past.slice(0, 15);
   let h = clubChips();
-  h += `<div class="bar"><span class="grow"></span><button class="btn" data-act="chrono">⏱ Chrono</button>${S.canWrite && S.clubs.some((c) => creneaux(c).some((k) => JOURS.includes(k.jour))) ? `<button class="btn" data-act="gen-month">Créer les séances d'un mois</button>` : ""}</div>`;
+  if (S.canWrite && S.clubs.some((c) => creneaux(c).some((k) => JOURS.includes(k.jour)))) h += `<div class="bar"><span class="grow"></span><button class="btn" data-act="gen-month">Créer les séances d'un mois</button></div>`;
   if (!list.length) return h + `<div class="empty"><h3>Aucune séance</h3><p>Crée une séance pour pointer les présents et noter ce qui a été travaillé.</p><button class="btn primary" data-act="new-seance">Nouvelle séance</button></div>`;
   h += `<h2 class="sec">Aujourd'hui et à venir</h2>`;
   h += up.length ? `<div class="list">${up.map(seanceRow).join("")}</div>` : `<p class="notice">Aucune séance prévue. Utilise « Nouvelle séance » pour en créer une.</p>`;
@@ -2306,12 +2314,21 @@ function viewQuick() {
 }
 
 // ---------- Feuille de séance imprimable (PDF) ----------
+// V.1.10.101 : empreintes de contrôle des outils chargés depuis d'autres sites : un fichier modifié est refusé
+const SRI_LIBS = {
+  "pdf-lib.min.js": "sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI",
+  "xlsx.full.min.js": "sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT",
+  "qrcode.js": "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k",
+  "pdf.min.js": "sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e",
+  "pdf.worker.min.js": "sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2",
+};
+const sri = (el) => { const h = SRI_LIBS[el.src.split("/").pop()]; if (h) { el.crossOrigin = "anonymous"; el.integrity = h; } return el; };
 const PDFLIB_SRC = ["https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js", "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"];
 let pdflibReady = null;
 function loadPdfLib() {
   if (window.PDFLib) return Promise.resolve();
   if (pdflibReady) return pdflibReady;
-  const load = (src) => new Promise((res, rej) => { const el = document.createElement("script"); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+  const load = (src) => new Promise((res, rej) => { const el = document.createElement("script"); el.src = src; sri(el); el.onload = res; el.onerror = rej; document.head.appendChild(el); });
   pdflibReady = load(PDFLIB_SRC[0]).catch(() => load(PDFLIB_SRC[1])).catch((e) => { pdflibReady = null; throw e; });
   return pdflibReady;
 }
@@ -3106,10 +3123,10 @@ function viewBilanSaison() {
   return back + head + prep + acts + `<div class="bag-deck">${sl.map((x) => x.html).join("")}</div>`;
 }
 // V.1.10.99 : licenciés du club importés (fichier de la fédé ou du club) : seuls les chiffres sont gardés
-const XLSX_SRC = ["https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
+const XLSX_SRC = ["https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"]; // V.1.10.101 : version corrigée (0.18.5 avait des failles)
 let xlsxLib = null;
 const chargerXlsx = () => xlsxLib || (xlsxLib = new Promise((ok, ko) => { if (window.XLSX) return ok(window.XLSX); let i = 0;
-  const essai = () => { if (i >= XLSX_SRC.length) { xlsxLib = null; return ko(new Error("lecteur Excel indisponible")); } const sc = document.createElement("script"); sc.src = XLSX_SRC[i++]; sc.onload = () => ok(window.XLSX); sc.onerror = essai; document.head.appendChild(sc); }; essai(); }));
+  const essai = () => { if (i >= XLSX_SRC.length) { xlsxLib = null; return ko(new Error("lecteur Excel indisponible")); } const sc = document.createElement("script"); sc.src = XLSX_SRC[i++]; sri(sc); sc.onload = () => ok(window.XLSX); sc.onerror = essai; document.head.appendChild(sc); }; essai(); }));
 function csvLignes(txt) {
   const l1 = txt.split(/\r?\n/).find((x) => x.trim()) || "", sep = [";", "\t", ",", "|"].sort((a, b) => l1.split(b).length - l1.split(a).length)[0], rows = [];
   let row = [], cel = "", q = false;
@@ -3528,7 +3545,7 @@ function archerConcours(a) {
 // et la liste des archers ; tout ce qu'il propose passe par un écran de vérification avant d'être enregistré.
 async function pdfToText(buf) {
   await loadPdfJs();
-  const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+  const pdf = await window.pdfjsLib.getDocument({ data: buf, isEvalSupported: false }).promise;
   let out = "";
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i), tc = await page.getTextContent();
@@ -6649,7 +6666,7 @@ function formAnimation(a = null) {
 const jetonAlea = () => { const b = new Uint8Array(18); crypto.getRandomValues(b); return Array.from(b, (x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join(""); };
 const animUrl = (tok, jet) => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + "anim.html?t=" + tok + (jet ? "&e=" + jet : "");
 let qrLib = null;
-const chargerQr = () => qrLib || (qrLib = new Promise((ok, ko) => { if (window.qrcode) return ok(window.qrcode); const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"; sc.onload = () => ok(window.qrcode); sc.onerror = () => { qrLib = null; ko(new Error("qr")); }; document.head.appendChild(sc); }));
+const chargerQr = () => qrLib || (qrLib = new Promise((ok, ko) => { if (window.qrcode) return ok(window.qrcode); const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"; sri(sc); sc.onload = () => ok(window.qrcode); sc.onerror = () => { qrLib = null; ko(new Error("qr")); }; document.head.appendChild(sc); }));
 const qrSvg = (url) => { const q = window.qrcode(0, "M"); q.addData(url); q.make(); return q.createImgTag(6, 2, "QR code"); };
 // V.1.10 (script 31) : formulaire d'inscription des nouveaux archers, par club (lien ou QR code, sans compte), à valider par l'entraîneur
 const inscUrl = (tok) => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + "inscription.html?c=" + tok;
@@ -7259,7 +7276,7 @@ let pdfReady = null;
 function loadPdfJs() {
   if (window.pdfjsLib && window.pdfjsWorker) return Promise.resolve();
   if (pdfReady) return pdfReady;
-  const load = (src) => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  const load = (src) => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; sri(s); s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   const from = (base) => (window.pdfjsLib ? Promise.resolve() : load(base + "pdf.min.js"))
     .then(() => (window.pdfjsWorker ? null : load(base + "pdf.worker.min.js")))
     .then(() => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = base + "pdf.worker.min.js"; });
@@ -7272,7 +7289,7 @@ async function renderPdf(d, box, zoom) {
   if (!box.firstChild) msg("Ouverture de la fiche…");
   try {
     await loadPdfJs();
-    if (!pdfCache[d.assetId]) pdfCache[d.assetId] = fetch(d._url || blobUrl(d)).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((buf) => window.pdfjsLib.getDocument({ data: buf }).promise);
+    if (!pdfCache[d.assetId]) pdfCache[d.assetId] = fetch(d._url || blobUrl(d)).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((buf) => window.pdfjsLib.getDocument({ data: buf, isEvalSupported: false }).promise);
     const pdf = await pdfCache[d.assetId];
     const w = Math.max(240, box.clientWidth - 2) * zoom, dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     const frag = document.createDocumentFragment(), jobs = [];

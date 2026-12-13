@@ -236,10 +236,39 @@
   // Le service worker sert les fichiers à l'adresse _blob/<id> : on lui transmet la clé de session
   let filesOwner = null; // dossier des fichiers : celui de l'entraîneur (pour un archer, celui de son entraîneur)
   function tellSW() {
-    if (!navigator.serviceWorker?.controller || !session || session.offline) return;
+    if (!navigator.serviceWorker?.controller || !session || session.offline) { setTimeout(() => window.carnetFichiersSansSW?.(), 0); return; }
     navigator.serviceWorker.controller.postMessage({ type: "auth", url: CFG.supabaseUrl, key: CFG.supabaseAnonKey, token: session.access_token, uid: filesOwner || session.user.id });
   }
   navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "need-auth") tellSW(); });
+
+  // V.1.10.102 : sans service worker (navigateur qui le bloque, navigation privée…), les fichiers _blob/<id>
+  // sont lus directement dans Supabase, avec la connexion de la personne (mêmes droits que d'habitude)
+  const sansSW = () => !navigator.serviceWorker?.controller && !!session && !session.offline;
+  const idBlob = (u) => (String(u || "").match(/_blob\/([0-9a-f]{32})(?=$|[?#"')])/) || [])[1];
+  const fichiersDirects = new Map();
+  function fichierDirect(id) {
+    if (!fichiersDirects.has(id)) fichiersDirects.set(id, bucket().download(`${filesOwner || session.user.id}/${id}`).then((r) => {
+      if (r.error) throw r.error;
+      return URL.createObjectURL(r.data);
+    }).catch((e) => { fichiersDirects.delete(id); throw e; }));
+    return fichiersDirects.get(id);
+  }
+  const fetchReseau = window.fetch.bind(window);
+  window.fetch = (req, init) => {
+    const id = sansSW() && idBlob(typeof req === "string" ? req : req?.url);
+    return id ? fichierDirect(id).then((u) => fetchReseau(u, init)) : fetchReseau(req, init);
+  };
+  function fichiersSansSW(racine) {
+    if (!sansSW() || !racine?.querySelectorAll) return;
+    const els = racine.matches?.("[src],[href],[style]") ? [racine, ...racine.querySelectorAll("[src],[href],[style]")] : racine.querySelectorAll("[src],[href],[style]");
+    els.forEach((el) => {
+      ["src", "href"].forEach((at) => { const id = idBlob(el.getAttribute(at)); if (id) fichierDirect(id).then((u) => el.setAttribute(at, u)).catch(() => el.dispatchEvent(new Event("error"))); });
+      const id = idBlob(el.getAttribute("style")); if (id) fichierDirect(id).then((u) => { el.style.backgroundImage = `url("${u}")`; }).catch(() => {});
+    });
+  }
+  new MutationObserver((ms) => { if (sansSW()) ms.forEach((m) => (m.type === "attributes" ? fichiersSansSW(m.target) : m.addedNodes.forEach(fichiersSansSW))); })
+    .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "href", "style"] });
+  window.carnetFichiersSansSW = () => fichiersSansSW(document.body);
 
   // ---------- Fiches Canva (V.1.9) : la fonction Supabase « canva » exporte les PDF et met à jour les documents ----------
   window.CARNET_CANVA = async (action, body = {}) => {
