@@ -1,0 +1,47 @@
+# Carnet d'entraînement — Dumoulin Archery
+
+Appli web (PWA) de suivi des entraînements de tir à l'arc, multi-clubs, pour tablette Android et ordinateur.
+Propriétaire : Cédric Dumoulin (entraîneur, fondateur de Dumoulin Consulting / Dumoulin Archery). Tout se fait **en français**.
+
+## Les deux dépôts
+
+| Dépôt | Rôle | Adresse |
+|---|---|---|
+| `cedr-cmyk/carnet-essai` | **Version d'essai** : on y fait TOUJOURS les changements d'abord | https://cedr-cmyk.github.io/carnet-essai/ (ADMIN : `/admin/`) |
+| `cedr-cmyk/carnet-entraineur` | **Version de tous les jours** (main), reçoit les changements validés | https://cedr-cmyk.github.io/carnet-entraineur/ (ADMIN : `/admin/`) |
+
+Règle : jamais de modification directe sur main sans être passée par l'essai et validée par Cédric (« passe-la sur celle de tous les jours »).
+
+### Essai
+- On modifie directement `index.html` (fichier construit, tout en un), `backend.js`, `archer.js`.
+- Ligne de version : `window.CARNET_VERSION = { v: "1.10.xx", date: "AAAA-MM-JJ", site: "<version de main>", test: true }`.
+
+### Main
+- Les sources sont `source/carnet.html` + `archer.js` + `backend.js` ; `python3 source/build.py` construit `index.html` et `build/*`.
+- La version vient du fichier `VERSION`. À chaque bascule, monter le cache du service worker dans `sw.js` (`carnet-shell-vNN`).
+
+## Bascule essai → main (méthode qui marche)
+1. `git -C carnet-essai diff <dernier commit essai déjà basculé> HEAD -- index.html` → remplacer les chemins par `source/carnet.html` → `patch -p1 -F0` dans main. Les morceaux du code archer vont dans `archer.js`. Seul le morceau de la ligne de version doit échouer (normal).
+2. Même chose pour `backend.js` (les différences voulues entre essai et main sont la clé de connexion `essai19-auth` et le préfixe de mémoire locale `essai19:` côté essai).
+3. Supprimer `*.rej` / `*.orig`, mettre `VERSION`, monter `sw.js`, copier les nouveaux scripts SQL dans `supabase/`, lancer `python3 source/build.py`.
+4. Vérifier : à partir de la ligne `claude:viewport-fit-sides`, le corps de l'essai et celui de main ne diffèrent QUE par la ligne `CARNET_VERSION`. Vérifier le JS avec `node --check` sur les scripts en ligne.
+5. Commit au nom de `Cédric Dumoulin <dumoulin-consulting@caramail.fr>`, push avec `git -c push.negotiate=true push`.
+6. Côté essai, mettre `site:` à la nouvelle version.
+7. Rappeler à Cédric la liste des scripts SQL de la nouvelle version (au cas où), et mettre à jour les documents (fiches Canva) qui en parlent.
+
+## Supabase
+- Projet `vbahcnyorvyczdctdqyn`. Données dans `docs(owner, col, id, data jsonb)`.
+- Les archers passent par des fonctions RPC `security definer` qui vérifient la table `acces`.
+- Scripts numérotés dans `supabase/` (dernier : `44-saisons-et-fictifs.sql`). Cédric les lance lui-même dès qu'on les lui envoie.
+- Tester le SQL dans une transaction annulée (`begin; … rollback;` ou bloc `DO` qui finit par `raise exception`).
+- `est_admin()` : seul le compte de Cédric. Les saisons sont ouvertes par l'admin (table `saisons`), les profils fictifs (`data.demo`) ne changent que par l'admin (trigger `garde_profil_fictif`).
+
+## Séparation admin / entraîneur
+- Dans le carnet, le compte de Cédric se comporte comme celui de n'importe quel entraîneur.
+- Tout ce qui est administration (espaces entraîneurs, saisons, profils fictifs, maintenance, comptes, partenaires et badges, noisettes, documents, thèmes et apparence, Canva, Prévenir, données) est dans l'appli **Carnet Dumoulin Archery ADMIN** (`/admin/`, sur ordinateur).
+
+## Habitudes de Cédric
+- Les documents pour les archers ne détaillent pas les options de test : dire seulement qu'elles existent.
+- Le zip Netlify (secours) seulement quand il le demande.
+- Pour les vidéos : livrer seulement la vidéo, le pack Canva seulement sur demande.
+- Réponses courtes, claires, en français, sans jargon technique inutile.
