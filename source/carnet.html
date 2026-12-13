@@ -635,6 +635,28 @@ svg.chart .szl { stroke: var(--line-2, var(--line)); stroke-dasharray: 3 3; }
 .ch-big { font-size: clamp(6rem, 28vw, 20rem); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .ch-ph { font-size: clamp(1.1rem, 3.5vw, 2rem); font-weight: 700; } .ch-vol { font-size: clamp(1rem, 3vw, 1.6rem); opacity: .85; }
 .ch-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; } .ch-acts .btn { min-height: 56px; min-width: 130px; font-size: 1.05rem; } .ch-go { min-width: 220px !important; }
+/* V.1.10.103 : chrono en plein écran (projection, tablette, archers) */
+/* V.1.10.103 : matériel (vues, réservations, bilan) */
+.mat-vues { margin-bottom: 8px; } .mat-resa { color: var(--accent, #b45309); font-weight: 600; white-space: nowrap; }
+.resa-items { max-height: 40vh; overflow: auto; }
+.mat-bilan { margin: 8px 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.mstat { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; }
+.mstat b { font-size: 1.9rem; line-height: 1.1; } .mstat span { font-weight: 600; } .mstat small { color: var(--muted, #64748b); }
+/* V.1.10.103 : accueil personnalisable */
+.acc-flow { display: grid; gap: 14px; grid-template-columns: 1fr; } .acc-b { min-width: 0; } .acc-b > .card, .acc-b > .hub-stats, .acc-b > details { margin: 0; }
+@media (min-width: 900px) { .acc-flow { grid-template-columns: 1fr 1fr; grid-auto-flow: row dense; } .acc-b { grid-column: 1 / -1; } .acc-b.acc-demi { grid-column: auto; } }
+.acc-perso { float: right; } .acc-list .row { align-items: center; }
+.ch-grp { font-size: clamp(1.6rem, 6vw, 4rem); font-weight: 900; letter-spacing: .08em; padding: .1em .5em; border-radius: .4em; background: rgba(255,255,255,.18); }
+.chrono.ch-full { padding: 10px 14px; gap: 6px; }
+.chrono.ch-full .ch-top b, .chrono.ch-full .ch-presets, .chrono.ch-full .ch-form, .chrono.ch-full .ch-help { display: none; }
+.chrono.ch-full .ch-top { opacity: .35; transition: opacity .2s; } .chrono.ch-full .ch-top:hover, .chrono.ch-full .ch-top:focus-within { opacity: 1; }
+.chrono.ch-full .ch-face { min-height: 0; gap: 1vh; }
+.chrono.ch-full .ch-big { font-size: min(48vh, 44vw); }
+.chrono.ch-full[data-col="vert"] { background: #15803D; } .chrono.ch-full[data-col="orange"] { background: #EA580C; } .chrono.ch-full[data-col="rouge"] { background: #B91C1C; }
+.chrono.ch-full .ch-face { overflow: hidden; }
+.chrono.ch-full .ch-ph { font-size: min(6vh, 4.5vw); } .chrono.ch-full .ch-vol { font-size: min(4.5vh, 3.4vw); }
+.chrono.ch-full .ch-grp { font-size: min(9vh, 7vw); }
+.chrono.ch-full .ch-acts { opacity: .5; } .chrono.ch-full .ch-acts:hover, .chrono.ch-full .ch-acts:focus-within { opacity: 1; }
 .ch-form { display: grid; gap: 8px; background: rgba(255,255,255,.06); border-radius: 16px; padding: 12px; } .ch-help { text-align: center; color: rgba(255,255,255,.75); }
 .top-chrono { margin-left: 10px; min-height: 38px; padding: 6px 12px; } .dash-chrono { width: 100%; min-height: 54px; font-size: 1.05rem; margin-bottom: 4px; }
 .ar-root .top-chrono { display: none; } @media (max-width: 520px) { .top-chrono .tc-l { display: none; } .top-chrono { font-size: 1.2rem; padding: 6px 10px; } }
@@ -2968,7 +2990,7 @@ function viewConcoursList() {
 // V.1.10.99 : bilan de la saison pour les AG — l'entraîneur choisit les parties et l'affichage des noms,
 // puis le projette en plein écran (diaporama) ou l'imprime / l'enregistre en PDF (une diapo par page A4 paysage)
 const BAG_SECTIONS = [["couverture", "Couverture"], ["chiffres", "Chiffres clés"], ["effectifs", "Effectifs"], ["entrainements", "Entraînements"], ["concours", "Concours"],
-  ["disciplines", "Disciplines et niveaux"], ["podiums", "Podiums"], ["records", "Records personnels"], ["progressions", "Progressions"], ["mot", "Le mot de l'entraîneur"], ["partenaires", "Nos partenaires"]];
+  ["disciplines", "Disciplines et niveaux"], ["podiums", "Podiums"], ["records", "Records personnels"], ["progressions", "Progressions"], ["materiel", "Matériel du club"], ["mot", "Le mot de l'entraîneur"], ["partenaires", "Nos partenaires"]];
 const BAG_DEF = ["couverture", "chiffres", "effectifs", "entrainements", "concours", "podiums", "records", "progressions", "mot", "partenaires"];
 // V.1.10.99 : période du bilan au choix du club (saison sportive, année civile ou dates libres), logos des partenaires
 const bagCfg = () => { const all = prm().bilansAG || {}, c = all[S.club] || {}, pe = c.periode || {};
@@ -3079,6 +3101,9 @@ function bagSlides(D, cfg) {
       return out; },
     records: () => pages("Records personnels battus", D.recs.map((x) => `<span>🏆</span><b>${esc(nm(x.aid))}</b><em>${esc(recKey(x.c, x.r))} · ${esc(cTitle(x.c))}</em><strong>${x.v} pts</strong>`), `Pas de record enregistré ${perC}.`),
     progressions: () => pages(`Les plus belles progressions <span class="bag-med">${{ extremes: "premier et dernier concours", moyennes: "moyenne du début et de la fin", meilleur: "premier concours et meilleur score" }[cfg.prog]}</span>`, D.prog.slice(0, 14).map((x) => `<span>📈</span><b>${esc(nm(x.aid))}</b><em>${esc(x.k)} · ${String(x.de).replace(".", ",")} → ${String(x.a).replace(".", ",")} pts sur ${x.n} concours</em><strong>${x.d >= 0 ? "+" : ""}${f1(x.pc)} %</strong>`), "Il faut au moins deux concours à la même distance pour mesurer une progression."),
+    materiel: () => { const M = matBilanData(S.club === "all" ? null : S.club, D.P.du, D.P.au); if (!M.total) return [];
+      return `<h3>Matériel du club</h3><div class="bag-2"><div class="bag-tiles bag-tiles-s">${tile(M.total, "matériels", `${M.bon} utilisables`)}${tile(M.prets, "prêts", `${M.emprunteurs} emprunteur${M.emprunteurs > 1 ? "s" : ""}`)}${tile(M.reps, "réparations", M.cout ? M.cout.toLocaleString("fr-FR", { maximumFractionDigits: 0 }) + " €" : "")}${M.resas ? tile(M.resas, "réservations") : ""}</div>
+        <div><h4>Par type</h4>${bars(M.types.map((x) => ({ l: x.l, v: x.n })))}</div></div>`; },
     mot: () => { const t = (cfg.mots[S.club + "_" + D.P.key] || "").trim(); return `<h3>Le mot de l'entraîneur</h3>${t ? `<div class="bag-mot">${t.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>` : `<p class="bag-vide">Écris ton mot dans « Préparer le bilan ».</p>`}`; },
     partenaires: () => (parts.length ? `<h3>Merci à nos partenaires</h3><div class="bag-parts${parts.length > 6 ? " n" : ""}">${parts.map((p) => `<div class="bag-part">${bagLogo(p) ? `<img src="${esc(bagLogo(p))}" alt="">` : ""}${p.nom ? `<span>${esc(p.nom)}</span>` : ""}</div>`).join("")}</div>` : []),
   };
@@ -3860,6 +3885,71 @@ function brancherRemarques() {
     const deja = ta.value.split(/\s*[·\n]\s*/).map((x) => x.trim()).filter(Boolean); if (deja.includes(b.dataset.rq)) { toast("Déjà dans la remarque"); return; }
     ta.value = [...deja, b.dataset.rq].join(" · "); ta.focus(); }));
 }
+// ---------- V.1.10.103 : réservations du matériel ----------
+// une réservation = { id, du, au, archerId | pour (texte), seanceId, note } rangée dans le matériel (m.reservations)
+const matResas = (cid) => S.materiel.filter((m) => !cid || m.clubId === cid).flatMap((m) => (m.reservations || []).map((r) => ({ m, r }))).sort((p, q) => p.r.du.localeCompare(q.r.du) || byNum(p.m, q.m));
+const resaPour = (r) => (r.archerId ? fullName(S.archers.find((a) => a.id === r.archerId) || {}) || "Archer" : r.pour || "") || (r.seanceId ? "Séance" : "—");
+const resaConflit = (m, du, au, sauf) => (m.reservations || []).find((r) => r.id !== sauf && !(au < r.du || du > r.au));
+function viewMatResas(cid) {
+  const today = todayISO(), l = matResas(cid), av = l.filter((x) => x.r.au >= today), pa = l.filter((x) => x.r.au < today).slice(-10).reverse();
+  const ligne = ({ m, r }) => { const se = r.seanceId && S.seances.find((x) => x.id === r.seanceId), enCours = r.du <= today && r.au >= today;
+    return `<div class="row"><span class="date"><span class="d">${dObj(r.du).getDate()}</span><span class="mo">${dObj(r.du).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
+      <span class="main"><span class="t">${esc(matShort(m))}${tailleTxt(m) ? " · " + esc(tailleTxt(m)) : ""}${m.puissance ? " · " + esc(m.puissance) + " lbs" : ""} → ${esc(resaPour(r))}</span>
+      <span class="m">${r.du === r.au ? esc(fmtLong(r.du)) : `du ${esc(fmtLong(r.du))} au ${esc(fmtLong(r.au))}`}${se ? ` · séance ${esc(clubName(se.clubId))}${se.heure ? " " + esc(se.heure) : ""}` : ""}${r.note ? " · " + esc(r.note) : ""}${cid ? "" : " · " + esc(clubName(m.clubId))}${estPrete(m) ? ` · <b>encore prêté à ${esc(pretNom(m))}</b>` : ""}</span></span>
+      ${S.canWrite ? `${enCours && r.au >= today ? `<button class="btn" data-resa-pret="${m.id}|${r.id}">Prêter</button>` : ""}<button class="btn ghost" data-resa-edit="${m.id}|${r.id}">✎</button>` : ""}</div>`; };
+  return `${S.canWrite ? `<div class="bar"><span class="tirline" style="margin:0">Réserve un arc, des branches ou une cible pour une date, une séance ou un archer. Le jour venu, « Prêter » fait le prêt en un geste.</span><span class="grow"></span><button class="btn primary" data-resa-new>+ Réserver</button></div>` : ""}
+    <h2 class="sec">À venir</h2>${av.length ? `<div class="list">${av.map(ligne).join("")}</div>` : `<p class="notice">Aucune réservation à venir.</p>`}
+    ${pa.length ? `<details class="card"><summary><b>Réservations passées</b> <span class="tirline">${pa.length} dernière${pa.length > 1 ? "s" : ""}</span></summary><div class="list">${pa.map(ligne).join("")}</div></details>` : ""}`;
+}
+function formResa(r = null, m0 = null) {
+  const cid = m0?.clubId || (S.club !== "all" && club(S.club) ? S.club : S.clubs[0]?.id), today = todayISO();
+  const items = S.materiel.filter((m) => m.clubId === cid && !["hs"].includes(m.etat)).sort(byNum);
+  const ar = S.archers.filter((a) => (a.clubIds || []).includes(cid) && a.actif !== false && !a.demo).sort(byName);
+  const ses = S.seances.filter((x) => x.clubId === cid && x.date >= today).sort((p, q) => (p.date + (p.heure || "")).localeCompare(q.date + (q.heure || ""))).slice(0, 30);
+  sheet(r ? "Modifier la réservation" : "Réserver du matériel", `
+    ${r ? `<p class="tirline">${esc(matShort(m0))}</p>` : `<div class="f">Matériel à réserver (${esc(clubName(cid))})<div class="checks resa-items">${items.map((m) => `<label><input type="checkbox" name="mat" value="${m.id}"> ${esc(matShort(m))}${tailleTxt(m) ? " · " + esc(tailleTxt(m)) : ""}${m.puissance ? " · " + esc(m.puissance) + " lbs" : ""}${m.etat === "reparer" ? " ⚠" : ""}</label>`).join("") || "<span class='tirline'>Aucun matériel dans ce club.</span>"}</div></div>`}
+    <label class="f">Pour une séance (facultatif)<select name="seanceId" id="resa-se"><option value="">— Aucune —</option>${ses.map((x) => `<option value="${x.id}" data-d="${x.date}" ${r?.seanceId === x.id ? "selected" : ""}>${esc(fmtLong(x.date))}${x.heure ? " · " + esc(x.heure) : ""}${x.theme ? " · " + esc(x.theme) : ""}</option>`).join("")}</select></label>
+    <div class="grid2"><label class="f">Du<input type="date" name="du" id="resa-du" required value="${esc(r?.du || today)}"></label><label class="f">Au<input type="date" name="au" id="resa-au" required value="${esc(r?.au || r?.du || today)}"></label></div>
+    <div class="grid2"><label class="f">Pour l'archer<select name="archerId"><option value="">— Pas un archer précis —</option>${ar.map((a) => `<option value="${a.id}" ${r?.archerId === a.id ? "selected" : ""}>${esc(fullName(a))}</option>`).join("")}</select></label>
+      <label class="f">Ou pour<input type="text" name="pour" maxlength="80" value="${esc(r?.pour || "")}" placeholder="Ex. portes ouvertes, école, initiation"></label></div>
+    <label class="f">Note<input type="text" name="note" maxlength="140" value="${esc(r?.note || "")}"></label>`, {
+    saveLabel: r ? "Enregistrer" : "Réserver",
+    onSave(fd) {
+      const du = fd.get("du"), au = fd.get("au") < du ? du : fd.get("au");
+      const base = { du, au, seanceId: fd.get("seanceId") || "", archerId: fd.get("archerId") || "", pour: fd.get("archerId") ? "" : String(fd.get("pour") || "").trim(), note: String(fd.get("note") || "").trim() };
+      if (!base.archerId && !base.pour && !base.seanceId) { toast("Indique pour qui ou pour quelle séance"); return false; }
+      const cibles = r ? [m0] : fd.getAll("mat").map((id) => S.materiel.find((m) => m.id === id)).filter(Boolean);
+      if (!cibles.length) { toast("Choisis au moins un matériel"); return false; }
+      const pris = cibles.filter((m) => resaConflit(m, du, au, r?.id)); if (pris.length) { toast(`Déjà réservé à ces dates : ${pris.map(matShort).join(", ")}`); return false; }
+      cibles.forEach((m) => { const l = r ? (m.reservations || []).map((x) => (x.id === r.id ? { ...x, ...base } : x)) : [...(m.reservations || []), { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...base }];
+        const up = { reservations: l.filter((x) => x.au >= addDaysISO(todayISO(), -180)), updatedAt: Date.now() }; Object.assign(m, up); patch("materiel", m.id, up); });
+      toast(r ? "Réservation modifiée" : `${cibles.length} matériel${cibles.length > 1 ? "s" : ""} réservé${cibles.length > 1 ? "s" : ""}`); S.matVue = "resa"; render();
+    },
+    onDelete: r ? () => { const up = { reservations: (m0.reservations || []).filter((x) => x.id !== r.id) }; Object.assign(m0, up); patch("materiel", m0.id, up); toast("Réservation supprimée"); render(); } : null,
+    deleteLabel: "Supprimer la réservation",
+  });
+  $("#resa-se")?.addEventListener("change", (e) => { const d = e.target.selectedOptions[0]?.dataset.d; if (d) { $("#resa-du").value = d; $("#resa-au").value = d; } });
+}
+// ---------- V.1.10.103 : bilan du matériel (aussi dans le bilan pour l'AG) ----------
+function matBilanData(cid, du, au) {
+  const L = S.materiel.filter((m) => !cid || m.clubId === cid), dans = (d) => d && d >= du && d <= au;
+  const types = MAT_TYPES.map(([k, , pl]) => { const l = L.filter((m) => mtype(m) === k); return { k, l: pl, n: l.reduce((t, m) => t + (["fleches", "accessoire"].includes(k) ? 1 : 1), 0), etats: Object.fromEntries(ETATS.map(([e]) => [e, l.filter((m) => (m.etat || "bon") === e).length])) }; }).filter((x) => x.n);
+  const H = L.flatMap((m) => (m.historique || []).filter((x) => dans(x.d)).map((x) => ({ ...x, m })));
+  const prets = H.filter((x) => x.t === "pret"), emprunteurs = new Set(prets.map((x) => x.txt.replace(/^Prêté à /, "")));
+  const reps = L.flatMap((m) => (m.reparations || []).filter((r) => dans(r.date)).map((r) => ({ ...r, m }))), cout = reps.reduce((t, r) => t + (parseFloat(String(r.cout || "").replace(",", ".")) || 0), 0);
+  const resas = L.flatMap((m) => (m.reservations || []).filter((r) => !(r.au < du || r.du > au)));
+  return { total: L.length, types, prets: prets.length, emprunteurs: emprunteurs.size, enPret: L.filter(estPrete).length, reps: reps.length, cout, resas: resas.length,
+    hs: L.filter((m) => m.etat === "hs").length, aRep: L.filter((m) => m.etat === "reparer").length, bon: L.filter((m) => ["bon", "surveiller"].includes(m.etat || "bon")).length };
+}
+function viewMatBilan(cid) {
+  const end = S.matSaison || saisonYear(), D = matBilanData(cid, `${end - 1}-09-01`, `${end}-08-31`), eu = (x) => x.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " €";
+  const t = (v, l, sub = "") => `<div class="mstat"><b>${v}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
+  return `<div class="bar"><span class="grow"></span><button class="btn" data-matsai="-1" aria-label="Saison précédente">‹</button><b>Saison ${end - 1}-${end}</b><button class="btn" data-matsai="1" aria-label="Saison suivante" ${end >= saisonMaxEnd() ? "disabled" : ""}>›</button></div>
+    <div class="mat-bilan">${t(D.total, "matériels", `${D.bon} utilisables`)}${t(D.prets, "prêts", `${D.emprunteurs} emprunteur${D.emprunteurs > 1 ? "s" : ""}`)}${t(D.enPret, "prêtés aujourd'hui")}${t(D.resas, "réservations")}${t(D.reps, "réparations", D.cout ? eu(D.cout) : "")}${t(D.aRep + D.hs, "à réparer ou hors service")}</div>
+    <h2 class="sec">Par type et par état</h2><div class="card"><div class="scroll"><table class="vol"><thead><tr><th>Type</th><th>Total</th>${ETATS.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead>
+      <tbody>${D.types.map((x) => `<tr><td class="txt">${esc(x.l)}</td><th>${x.n}</th>${ETATS.map(([e]) => `<td>${x.etats[e] || ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>
+    <span class="tirline">Les prêts, réparations et réservations comptent sur la saison choisie ; l'état est celui d'aujourd'hui. Ce bilan peut aussi être une diapo du bilan pour l'AG (partie « Matériel »).</span>`;
+}
 function viewMateriel() {
   if (!S.clubs.length) return startHere();
   const cid = S.club !== "all" && club(S.club) ? S.club : S.clubs.length === 1 ? S.clubs[0].id : null;
@@ -3869,6 +3959,11 @@ function viewMateriel() {
   const list = all.filter((m) => fe === "all" || (m.etat || "bon") === fe).sort((a, b) => clubName(a.clubId).localeCompare(clubName(b.clubId)) || byMat(a, b));
   const cnt = (k) => all.filter((m) => (m.etat || "bon") === k).length;
   let h = clubChips() + `<div class="head"><span class="m">Matériel prêté par le club${cid ? " · " + esc(clubName(cid)) : ""}</span><h2>Matériel</h2></div>`;
+  // V.1.10.103 : inventaire, réservations et bilan
+  const vue = S.matVue || "inv", nResa = matResas(cid).filter((x) => x.r.au >= todayISO()).length;
+  h += `<div class="chips mat-vues" role="tablist" aria-label="Vue du matériel">${[["inv", "📦 Inventaire"], ["resa", `📅 Réservations${nResa ? ` <span style="opacity:.7">${nResa}</span>` : ""}`], ["bilan", "📊 Bilan"]].map(([k, l]) => `<button class="chip" role="tab" data-matvue="${k}" aria-pressed="${vue === k}">${l}</button>`).join("")}</div>`;
+  if (vue === "resa") return h + viewMatResas(cid);
+  if (vue === "bilan") return h + viewMatBilan(cid);
   if (!inClubT.length) return h + `<div class="empty"><h3>Aucun matériel enregistré</h3><p>Ajoute les arcs d'initiation, les poignées et les branches de compétition que le club prête : numéro, taille, puissance et état. Tu peux en créer plusieurs d'un coup.</p>${S.canWrite ? `<div class="bar"><button class="btn primary" data-act="mat-new">Ajouter du matériel</button><button class="btn" data-act="mat-bulk">Ajouter une série</button></div>` : ""}</div>`;
   h += `<div class="chips" role="group" aria-label="Type de matériel"><button class="chip" data-mattype="all" aria-pressed="${ft === "all"}">Tout <span style="opacity:.7">${inClubT.length}</span></button>
     ${MAT_TYPES.map(([k, , pl]) => `<button class="chip" data-mattype="${k}" aria-pressed="${ft === k}">${pl} <span style="opacity:.7">${inClubT.filter((m) => mtype(m) === k).length}</span></button>`).join("")}</div>
@@ -3885,7 +3980,7 @@ function viewMateriel() {
       return `<tr class="et-row-${m.etat || "bon"}">${cid ? "" : `<td class="txt">${clubPuce(club(m.clubId), { style: ";display:inline-block" })} ${esc(clubName(m.clubId))}</td>`}
         ${showType ? `<td class="txt">${esc(mtLab(k).replace(" de compétition", ""))}</td>` : ""}
         ${S.canWrite ? `<td><button class="btn ghost mat-mod" data-mat="${m.id}" aria-label="Modifier le n°${esc(m.numero)}" title="Modifier">✎ Modifier</button></td>` : ""}
-        <th>${esc(m.numero)}${m.quantite ? ` <small class="tirline" title="Quantité">×${esc(m.quantite)}</small>` : ""}</th><td>${esc(tailleTxt(m)) || "—"}</td><td>${has(k, "puissance") && m.puissance ? esc(m.puissance) + " lbs" : has(k, "spine") && m.spine ? "spine " + esc(m.spine) : "—"}</td><td>${has(k, "main") ? (m.main === "G" ? "Gaucher" : m.main === "D" ? "Droitier" : m.main === "A" ? "Ambidextre" : "—") : "—"}</td>
+        <th>${esc(m.numero)}${m.quantite ? ` <small class="tirline" title="Quantité">×${esc(m.quantite)}</small>` : ""}${(() => { const r = (m.reservations || []).filter((x) => x.au >= todayISO()).sort((p, q) => p.du.localeCompare(q.du))[0]; return r ? ` <small class="mat-resa" title="Réservé">📅 ${esc(dObj(r.du).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}</small>` : ""; })()}</th><td>${esc(tailleTxt(m)) || "—"}</td><td>${has(k, "puissance") && m.puissance ? esc(m.puissance) + " lbs" : has(k, "spine") && m.spine ? "spine " + esc(m.spine) : "—"}</td><td>${has(k, "main") ? (m.main === "G" ? "Gaucher" : m.main === "D" ? "Droitier" : m.main === "A" ? "Ambidextre" : "—") : "—"}</td>
         <td class="txt">${esc([m.nature, m.modele].filter(Boolean).join(" · ")) || "—"}</td>
         <td><select class="etat-sel et-${m.etat || "bon"}" data-matf="${m.id}|etat" ${ro} aria-label="État du n°${esc(m.numero)}">${ETATS.map(([e, l]) => `<option value="${e}" ${(m.etat || "bon") === e ? "selected" : ""}>${l}</option>`).join("")}</select></td>
         <td><select data-matf="${m.id}|archerId" ${ro} aria-label="Prêté à"><option value="">—</option>${m.pretA ? `<option value="__pretA" selected>✏️ ${esc(m.pretA)}</option>` : ""}${ar.map((a) => `<option value="${a.id}" ${!m.pretA && m.archerId === a.id ? "selected" : ""}>${esc(fullName(a))}</option>`).join("")}${!m.pretA && m.archerId && !ar.some((a) => a.id === m.archerId) ? `<option value="${esc(m.archerId)}" selected>${esc(fullName(S.archers.find((a) => a.id === m.archerId) || {}))}</option>` : ""}<option value="__libre">✏️ Autre personne…</option></select></td>
@@ -4763,13 +4858,14 @@ function openChrono(store) {
     const big = el.querySelector(".ch-big"); if (!big || !st) return;
     const l = left(), col = st.phase === "tir" ? (l <= cfg.orange ? "orange" : "vert") : st.phase === "fin" ? "fin" : "rouge";
     el.dataset.col = col; big.textContent = st.phase === "cibles" && !st.dur ? "🏹" : st.phase === "fin" ? "✓" : fmt(l);
-    const g = groupe(st.v, st.w);
+    const g = groupe(st.v, st.w), gb = el.querySelector(".ch-grp");
+    if (gb) { gb.hidden = !g || st.phase === "fin" || st.phase === "cibles"; gb.textContent = g; }
     el.querySelector(".ch-ph").textContent = { prep: `Préparation${g ? " · " + g : ""} — au pas de tir`, tir: `Tir${g ? " · " + g : ""}${l <= cfg.orange ? " — dernières secondes" : ""}`, cibles: "Aux cibles : on va chercher les flèches", fin: "Entraînement terminé" }[st.phase] || "";
     el.querySelector(".ch-vol").textContent = st.phase === "fin" ? `${cfg.volees} volées tirées` : `Volée ${st.v + 1} / ${cfg.volees}`;
   }
   function draw() {
     const run = !!st && st.phase !== "fin";
-    el.innerHTML = `<div class="ch-top"><b>⏱ Chrono</b><span class="grow"></span>${run ? "" : `<button class="btn" data-ch="set">${editing ? "Fermer les réglages" : "Réglages"}</button>`}<button class="btn" data-ch="close" aria-label="Fermer le chrono">✕</button></div>
+    el.innerHTML = `<div class="ch-top"><b>⏱ Chrono</b><span class="grow"></span><button class="btn" data-ch="full" aria-label="${el.classList.contains("ch-full") ? "Quitter le plein écran" : "Plein écran"}">${el.classList.contains("ch-full") ? "⤡ Réduire" : "⛶ Plein écran"}</button>${run ? "" : `<button class="btn" data-ch="set">${editing ? "Fermer les réglages" : "Réglages"}</button>`}<button class="btn" data-ch="close" aria-label="Fermer le chrono">✕</button></div>
       ${run ? "" : `<div class="chips ch-presets">${all().map((c) => `<button class="chip" data-chp="${esc(c.nom)}" aria-pressed="${c.nom === cfg.nom}">${esc(c.nom)}</button>`).join("")}</div>`}
       ${editing && !run ? `<form class="ch-form" id="ch-form">
         <div class="grid4"><label class="f">Préparation (s)<input type="number" min="0" name="prep" value="${cfg.prep}"></label><label class="f">Temps de tir (s)<input type="number" min="5" name="tir" value="${cfg.tir}"></label>
@@ -4780,7 +4876,7 @@ function openChrono(store) {
           <label class="f">Signaux sonores<select name="son"><option value="1" ${cfg.son ? "selected" : ""}>Oui</option><option value="0" ${!cfg.son ? "selected" : ""}>Non</option></select></label></div>
         <div class="bar"><input type="text" name="nom" value="${esc(cfg.nom)}" placeholder="Nom du réglage" style="flex:1;min-width:160px"><button class="btn primary">Enregistrer ce réglage</button>${mine().some((c) => c.nom === cfg.nom) ? `<button type="button" class="btn danger" data-ch="del">Supprimer</button>` : ""}</div>
         <span class="tirline">Les réglages fournis restent toujours disponibles ; un réglage enregistré sous un autre nom s'ajoute à la liste.</span></form>` : ""}
-      <div class="ch-face"><span class="ch-ph">${st ? "" : `${esc(cfg.nom)} · ${cfg.volees} volées · ${fmt(cfg.tir)} s de tir${cfg.vagues > 1 ? " · AB / CD" : ""}`}</span><b class="ch-big">${st ? "" : fmt(cfg.tir)}</b><span class="ch-vol">${st ? "" : "Prêt"}</span></div>
+      <div class="ch-face"><b class="ch-grp" hidden></b><span class="ch-ph">${st ? "" : `${esc(cfg.nom)} · ${cfg.volees} volées · ${fmt(cfg.tir)} s de tir${cfg.vagues > 1 ? " · AB / CD" : ""}`}</span><b class="ch-big">${st ? "" : fmt(cfg.tir)}</b><span class="ch-vol">${st ? "" : "Prêt"}</span></div>
       <div class="ch-acts">${!st || st.phase === "fin" ? `<button class="btn primary ch-go" data-ch="start">${st ? "Recommencer" : "▶ Démarrer"}</button>`
         : `<button class="btn" data-ch="pause">${st.pauseAt ? "▶ Reprendre" : "⏸ Pause"}</button><button class="btn primary ch-go" data-ch="next">${st.phase === "cibles" ? "Volée suivante ▶" : st.phase === "tir" ? "Tout le monde a fini ⏭" : "Commencer le tir ⏭"}</button><button class="btn danger" data-ch="stop">Arrêter</button>`}</div>
       <span class="tirline ch-help">Rouge : préparation (2 signaux). Vert : tir (1 signal), orange pour les dernières secondes. 3 signaux : aux cibles.</span>`;
@@ -4795,7 +4891,8 @@ function openChrono(store) {
     const b = ev.target.closest("[data-ch],[data-chp]"); if (!b) return;
     if (b.dataset.chp) { cfg = { ...all().find((c) => c.nom === b.dataset.chp) }; store.setLast?.(cfg.nom); st = null; draw(); return; }
     const a = b.dataset.ch;
-    if (a === "close") { clearInterval(timer); wake(false); el.remove(); return; }
+    if (a === "close") { clearInterval(timer); wake(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); document.removeEventListener("keydown", chKey); el.remove(); return; }
+    if (a === "full") { plein(!el.classList.contains("ch-full")); return; }
     if (a === "set") { editing = !editing; draw(); return; }
     if (a === "del") { store.save(mine().filter((x) => x.nom !== cfg.nom)); cfg = { ...CHRONO_DEF[0] }; editing = false; draw(); return; }
     if (a === "start") { clearInterval(timer); editing = false; start(); draw(); return; }
@@ -4803,6 +4900,22 @@ function openChrono(store) {
     if (a === "pause") { if (st.pauseAt) { st.paused += performance.now() - st.pauseAt; st.pauseAt = null; } else st.pauseAt = performance.now(); draw(); return; }
     if (a === "stop") { clearInterval(timer); wake(false); st = null; draw(); }
   });
+  // V.1.10.103 : plein écran (tablette, projection au pas de tir, espace archer) ; clavier : Espace = étape suivante, P = pause, F = plein écran
+  function plein(on) {
+    el.classList.toggle("ch-full", on); editing = false;
+    if (on && !document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    draw();
+  }
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && el.classList.contains("ch-full") && document.body.contains(el)) { el.classList.remove("ch-full"); draw(); } });
+  function chKey(e) {
+    if (!document.body.contains(el) || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase(), clic = (n) => { const b = el.querySelector(`[data-ch="${n}"]`); if (b) { e.preventDefault(); b.click(); } };
+    if (k === " " || k === "enter") clic(st && st.phase !== "fin" ? "next" : "start");
+    else if (k === "p") clic("pause");
+    else if (k === "f") { e.preventDefault(); plein(!el.classList.contains("ch-full")); }
+  }
+  document.addEventListener("keydown", chKey);
   draw();
 }
 const coachChronoStore = { list: () => (Array.isArray(prm().chronos) ? prm().chronos : []), save: (l) => setParam({ chronos: l }), last: () => prm().chronoDernier || "", setLast: (n) => setParam({ chronoDernier: n }) };
@@ -5067,6 +5180,23 @@ function resultatsAttenteCard() {
       <span class="main"><span class="t">${esc(cTitle(c))}</span><span class="m">${n ? `${manq} score${manq > 1 ? "s" : ""} manquant${manq > 1 ? "s" : ""} sur ${n} inscrit${n > 1 ? "s" : ""}` : "aucun archer inscrit"} ${cTags(c)}</span></span>
       <button class="btn primary" data-res-import="${c.id}">Importer le PDF</button><button class="btn" data-concours="${c.id}">Saisir</button><button class="btn ghost" data-res-ignore="${c.id}" title="Ne plus le demander pour ce concours">Pas de résultats</button></div>`).join("")}</div></div>`;
 }
+// V.1.10.103 : cartes de l'accueil de l'entraîneur, à choisir et à ranger
+const ACC_CARTES = [["chrono", "⏱ Bouton du chrono"], ["chiffres", "Chiffres du mois (séances, matériel)"], ["scores", "Scores des archers à vérifier"], ["resultats", "Résultats en attente"], ["seances", "Séances à venir"], ["concours", "Prochain concours et derniers résultats"], ["espace", "Espace des archers"], ["exercices", "Exercices attribués pas encore faits"]];
+const accCfg = () => { const a = prm().accueil || {}, all = ACC_CARTES.map(([k]) => k), o = (Array.isArray(a.ordre) ? a.ordre : []).filter((k) => all.includes(k));
+  return { ordre: [...o, ...all.filter((k) => !o.includes(k))], caches: Array.isArray(a.caches) ? a.caches : [] }; };
+function accPerso() {
+  let c = accCfg(); const lab = Object.fromEntries(ACC_CARTES);
+  const corps = () => `<span class="tirline">Coche les cartes à afficher et range-les avec les flèches. Les alertes (demandes, inscriptions, comptes…) restent toujours en haut.</span>
+    <div class="list acc-list">${c.ordre.map((k, i) => `<div class="row"><label class="main" style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-acc-vis="${k}" ${c.caches.includes(k) ? "" : "checked"}><span class="t">${esc(lab[k])}</span></label>
+      <button type="button" class="btn ghost" data-acc-mv="${i}|-1" ${i ? "" : "disabled"} aria-label="Monter ${esc(lab[k])}">↑</button><button type="button" class="btn ghost" data-acc-mv="${i}|1" ${i < c.ordre.length - 1 ? "" : "disabled"} aria-label="Descendre ${esc(lab[k])}">↓</button></div>`).join("")}</div>
+    <button type="button" class="btn ghost" data-acc-def>Revenir à l'accueil d'origine</button>`;
+  sheet("Personnaliser l'accueil", `<div id="acc-sh">${corps()}</div>`, { saveLabel: "Enregistrer", onSave() { setParam({ accueil: { ordre: c.ordre, caches: c.caches } }); toast("Accueil enregistré"); render(); } });
+  const z = $("#acc-sh"); if (!z) return;
+  z.addEventListener("click", (e) => { const m = e.target.closest("[data-acc-mv]"), d = e.target.closest("[data-acc-def]");
+    if (m) { const [i, dir] = m.dataset.accMv.split("|").map(Number), o = c.ordre.slice(), j = i + dir; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; c = { ...c, ordre: o }; z.innerHTML = corps(); }
+    if (d) { c = { ordre: ACC_CARTES.map(([k]) => k), caches: [] }; z.innerHTML = corps(); } });
+  z.addEventListener("change", (e) => { const v = e.target.closest("[data-acc-vis]"); if (!v) return; const k = v.dataset.accVis; c = { ...c, caches: v.checked ? c.caches.filter((x) => x !== k) : [...c.caches, k] }; });
+}
 function viewAccueil() {
   if (!S.clubs.length) return startHere();
   const coA = prm().co || {}, showNext = coA.accProchain !== "non", showRes = coA.accResultats !== "non";
@@ -5094,22 +5224,32 @@ function viewAccueil() {
     return { a: S.archers.find((x) => x.id === aid), r, score: num(r.score), moy, n: prev.length, hist, record: estRecord(aid, lastCo, r) };
   }).sort((p, q) => fullName(p.a).localeCompare(fullName(q.a), "fr")) : [];
   const card = (icon, cls, label, val, sub) => `<div class="hub-stat" data-carte="${icon === "cal" ? "statSeances" : "statMateriel"}"><div class="hub-stat-top"><span>${label}</span><i class="hub-ico ${cls}">${ICON[icon]}</i></div><b class="${cls}">${val}</b><small>${sub}</small></div>`;
-  let h = clubChips() + `<button class="btn primary dash-chrono" data-act="chrono">⏱ Lancer le chrono d'entraînement</button><div class="head"><span class="pill">Tableau de bord</span><h2>${(ENC() ? ENC().nom : prm().nom) ? "Bonjour " + esc(ENC() ? ENC().nom : prm().nom) : "Bonjour"}</h2><span class="m">${esc(fmtLong(today))}</span></div>${(() => { const k = feteActive(); return k ? banniereFete(k, prm().fetes, BLOB_BASE, prm().fetesMessage !== false) : ""; })()}
-    <div class="hub-stats">
+  // V.1.10.103 : accueil personnalisable — l'entraîneur choisit les cartes et leur ordre (parametres : accueil.ordre / accueil.caches)
+  const B = {
+    chrono: () => `<button class="btn primary dash-chrono" data-act="chrono">⏱ Lancer le chrono d'entraînement</button>`,
+    chiffres: () => `<div class="hub-stats">
       ${card("cal", "c-cyan", "Séances du mois", sessM.length, `${upcoming.length ? "prochaine : " + dObj(upcoming[0].date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "aucune prévue"}`)}
       ${ENC() ? "" : card("wrench", aRep ? "c-red" : "c-green", "Matériel à réparer", aRep, `${mat.filter(estPrete).length} prêté${mat.filter(estPrete).length > 1 ? "s" : ""} sur ${mat.length}`)}
-    </div>
-    ${ENC() || !S.canWrite ? "" : scoresArchersCard()}
-    ${ENC() || !S.canWrite ? "" : resultatsAttenteCard()}
-    <div class="hub-grid">
-      <div class="card" data-carte="seances"><div class="hub-bar"><h3 class="hub-h">Séances à venir</h3><button class="btn ghost" data-tab="seances">Tout voir</button></div>
-        ${upcoming.length ? `<div class="list">${upcoming.map(seanceRow).join("")}</div>` : `<p class="notice">Aucune séance prévue. Crée les séances du mois depuis l'onglet Séances.</p>`}</div>
-      ${showNext || showRes ? `<div class="card" data-carte="concours">${showNext ? `<div class="hub-bar"><h3 class="hub-h">Prochain concours</h3><button class="btn ghost" data-tab="concours">Calendrier</button></div>
+    </div>`,
+    scores: () => (ENC() || !S.canWrite ? "" : scoresArchersCard()),
+    resultats: () => (ENC() || !S.canWrite ? "" : resultatsAttenteCard()),
+    seances: () => `<div class="card" data-carte="seances"><div class="hub-bar"><h3 class="hub-h">Séances à venir</h3><button class="btn ghost" data-tab="seances">Tout voir</button></div>
+        ${upcoming.length ? `<div class="list">${upcoming.map(seanceRow).join("")}</div>` : `<p class="notice">Aucune séance prévue. Crée les séances du mois depuis l'onglet Séances.</p>`}</div>`,
+    concours: () => `${showNext || showRes ? `<div class="card" data-carte="concours">${showNext ? `<div class="hub-bar"><h3 class="hub-h">Prochain concours</h3><button class="btn ghost" data-tab="concours">Calendrier</button></div>
         ${nextCo ? `<button class="row" data-concours="${nextCo.id}"><span class="date"><span class="d">${dObj(nextCo.date).getDate()}</span><span class="mo">${dObj(nextCo.date).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span><span class="main"><span class="t">${esc(cTitle(nextCo))}</span><span class="m">${cTags(nextCo)}</span></span><span class="count">${resOf(nextCo).length}<small> inscrit${resOf(nextCo).length > 1 ? "s" : ""}</small></span></button>` : `<p class="notice">Aucun concours à venir.</p>`}` : ""}
         ${showRes ? `<h3 class="hub-h" style="margin-top:6px">${lastCo ? `Derniers résultats · ${esc(cTitle(lastCo))}` : "Derniers résultats"}</h3>
         ${lastCo ? `<span class="tirline">${esc(fmtLong(lastCo.date))} · comparé à la moyenne de ses concours précédents${lastTypes.length ? " du même type" : ""}</span><div class="list">${lastRes.map(dashResRow).join("")}</div><button class="btn ghost" data-concours="${lastCo.id}">Voir le concours ›</button>` : `<p class="notice">Aucun score saisi pour l'instant.</p>`}` : ""}
-      </div>` : ""}
-    </div>
+      </div>` : ""}`,
+    espace: () => (ENC() ? "" : espaceArchersCard(inC)),
+    exercices: () => `${todoL.length ? `<details class="card hub-todo"><summary><i class="hub-ico c-cyan">${ICON.list}</i><b>${todoL.length} exercice${todoL.length > 1 ? "s" : ""} attribué${todoL.length > 1 ? "s" : ""} pas encore fait${todoL.length > 1 ? "s" : ""}</b><span class="grow"></span><span class="hub-chev" aria-hidden="true">›</span></summary>
+      <div class="list">${todoL.map((x) => { const d = docOf(x.documentId), se = S.seances.find((y) => y.id === x.seanceId), a = S.archers.find((y) => y.id === x.archerId);
+        return `<div class="row"><span class="main"><span class="t">${esc(fullName(a))} · ${d ? `<button class="lnk" data-doc="${d.id}">${esc(d.titre || d.nomFichier)}</button>` : "Fiche supprimée"}</span>
+          <span class="m">${se ? `${esc(fmtLong(se.date))} · ${esc(clubName(se.clubId))}` : "Sans séance précise"}${x.remarque ? ` · ${esc(x.remarque.slice(0, 90))}` : ""}</span></span>
+          ${se ? `<button class="btn" data-dash-suivi="${se.id}|${a.id}">Séance ›</button>` : `<button class="btn" data-archer="${a.id}">Fiche ›</button>`}</div>`; }).join("")}</div></details>` : ""}`,
+  };
+  const ac = accCfg(), demi = new Set(["seances", "concours"]);
+  const cartes = ac.ordre.filter((k) => B[k] && !ac.caches.includes(k)).map((k) => { const x = B[k](); return x && x.trim() ? `<div class="acc-b${demi.has(k) ? " acc-demi" : ""}" data-acc="${k}">${x}</div>` : ""; }).join("");
+  let h = clubChips() + `<div class="head">${S.canWrite && !ENC() ? `<button class="btn ghost acc-perso" data-act="acc-perso">✎ Personnaliser</button>` : ""}<span class="pill">Tableau de bord</span><h2>${(ENC() ? ENC().nom : prm().nom) ? "Bonjour " + esc(ENC() ? ENC().nom : prm().nom) : "Bonjour"}</h2><span class="m">${esc(fmtLong(today))}</span></div>${(() => { const k = feteActive(); return k ? banniereFete(k, prm().fetes, BLOB_BASE, prm().fetesMessage !== false) : ""; })()}
     ${ENC() ? "" : (() => { const l = S.archers.filter((x) => !x.archive).flatMap((x) => demandesDe(x).map((d) => [x, d])).sort((p, q) => byName(p[0], q[0]));
       return l.length ? `<div class="card" data-carte="demandes"><div class="hub-bar"><h3 class="hub-h">🙋 Demandes d'accès des archers</h3></div><div class="list">${l.map(([x, [k, lib]]) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(fullName(x))}</span><span class="m">demande ${lib}</span></span>${S.canWrite ? `<button class="btn primary" data-disc-ok="${k}" data-aid="${x.id}">Accepter</button><button class="btn" data-disc-non="${k}" data-aid="${x.id}">Refuser</button>` : ""}</div>`).join("")}</div></div>` : ""; })()}
     ${ENC() || !S.canWrite ? "" : supportCoachCard(true)}
@@ -5117,12 +5257,7 @@ function viewAccueil() {
     ${ENC() || !S.canWrite ? "" : inscriptionsCard()}
     ${ENC() || !S.canWrite ? "" : rgpdCard()}
     ${ENC() || !APP_ADMIN ? "" : retoursCard()}
-    ${ENC() ? "" : espaceArchersCard(inC)}
-    ${todoL.length ? `<details class="card hub-todo"><summary><i class="hub-ico c-cyan">${ICON.list}</i><b>${todoL.length} exercice${todoL.length > 1 ? "s" : ""} attribué${todoL.length > 1 ? "s" : ""} pas encore fait${todoL.length > 1 ? "s" : ""}</b><span class="grow"></span><span class="hub-chev" aria-hidden="true">›</span></summary>
-      <div class="list">${todoL.map((x) => { const d = docOf(x.documentId), se = S.seances.find((y) => y.id === x.seanceId), a = S.archers.find((y) => y.id === x.archerId);
-        return `<div class="row"><span class="main"><span class="t">${esc(fullName(a))} · ${d ? `<button class="lnk" data-doc="${d.id}">${esc(d.titre || d.nomFichier)}</button>` : "Fiche supprimée"}</span>
-          <span class="m">${se ? `${esc(fmtLong(se.date))} · ${esc(clubName(se.clubId))}` : "Sans séance précise"}${x.remarque ? ` · ${esc(x.remarque.slice(0, 90))}` : ""}</span></span>
-          ${se ? `<button class="btn" data-dash-suivi="${se.id}|${a.id}">Séance ›</button>` : `<button class="btn" data-archer="${a.id}">Fiche ›</button>`}</div>`; }).join("")}</div></details>` : ""}`;
+    <div class="acc-flow">${cartes || `<p class="notice">Toutes les cartes de l'accueil sont cachées. Touche « ✎ Personnaliser » pour en remettre.</p>`}</div>`;
   return h;
 }
 
@@ -8489,7 +8624,7 @@ function formSeance(s = null) {
 
 // ---------- Événements ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-fict],[data-bag-prog],[data-fiche-info],[data-fiche-edit],[data-bag-sec],[data-bag-noms],[data-bag-per],[data-bagan],[data-bag-pdel],[data-bag-dum],[data-dc-ins],[data-dc-ret],[data-scp],[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
+  const t = e.target.closest("[data-matvue],[data-matsai],[data-resa-new],[data-resa-edit],[data-resa-pret],[data-fict],[data-bag-prog],[data-fiche-info],[data-fiche-edit],[data-bag-sec],[data-bag-noms],[data-bag-per],[data-bagan],[data-bag-pdel],[data-bag-dum],[data-dc-ins],[data-dc-ret],[data-scp],[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
   if (!t || t.closest("#sheet")) return;
   if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzClick(t); return; }
   if (t.dataset.dashSuivi) { const [sid, aid] = t.dataset.dashSuivi.split("|"); S.seance = sid; S.suivi = aid; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
@@ -8603,6 +8738,12 @@ document.addEventListener("click", (e) => {
   if (t.dataset.mat) { formMat(S.materiel.find((x) => x.id === t.dataset.mat)); return; }
   if (t.dataset.matetat) { S.matEtat = t.dataset.matetat; render(); return; }
   if (t.dataset.mattype) { S.matType = t.dataset.mattype; render(); return; }
+  if (t.dataset.matvue) { S.matVue = t.dataset.matvue; render(); return; }
+  if (t.dataset.matsai) { S.matSaison = (S.matSaison || saisonYear()) + Number(t.dataset.matsai); render(); return; }
+  if (t.dataset.resaNew !== undefined) { formResa(); return; }
+  if (t.dataset.resaEdit) { const [mid, rid] = t.dataset.resaEdit.split("|"); const m = S.materiel.find((x) => x.id === mid); if (m) formResa((m.reservations || []).find((r) => r.id === rid), m); return; }
+  if (t.dataset.resaPret) { const [mid, rid] = t.dataset.resaPret.split("|"), m = S.materiel.find((x) => x.id === mid), r = m && (m.reservations || []).find((x) => x.id === rid);
+    if (m && r) { if (estPrete(m)) { toast(`Le n°${m.numero} est encore prêté à ${pretNom(m)}`); return; } majPret(m, r.archerId || "", r.archerId ? "" : r.pour || "Réservation", {}); const up = { reservations: (m.reservations || []).filter((x) => x.id !== rid) }; Object.assign(m, up); patch("materiel", m.id, up); toast(`${matShort(m)} prêté`); render(); } return; }
   if (t.dataset.rqdel != null && S.canWrite) { const l = remarquesDispo(); const r = l.splice(Number(t.dataset.rqdel), 1)[0]; setRemarques(l); toast(`« ${r} » retirée`); render(); return; }
   if (t.dataset.act === "rq-add" && S.canWrite) { const v = ($("#rq-new")?.value || "").trim().replace(/\s*·\s*/g, " "); if (!v) { toast("Écris la remarque à ajouter"); return; } const l = remarquesDispo(); if (l.some((x) => x.toLowerCase() === v.toLowerCase())) { toast("Elle est déjà dans la liste"); return; } setRemarques([...l, v]); toast(`« ${v} » ajoutée`); render(); return; }
   if (t.dataset.act === "rq-reset" && S.canWrite) { setRemarques([...MAT_REMARQUES]); toast("Liste de départ remise"); render(); return; }
@@ -8833,6 +8974,7 @@ document.addEventListener("click", (e) => {
   if (a === "rg-up" || a === "rg-down") setRegles((rs) => { const i = +t.dataset.rgI, j = a === "rg-up" ? i - 1 : i + 1; if (rs[j]) [rs[i], rs[j]] = [rs[j], rs[i]]; });
   if (a === "avatar") { const ar = S.archers.find((x) => x.id === S.archer); if (ar) avatarPicker(ar, (v) => { ar.avatar = v; patch("archers", ar.id, { avatar: v }); toast("Avatar enregistré"); render(); }); }
   if (a === "chrono") openChrono(coachChronoStore);
+  if (a === "acc-perso") { accPerso(); return; }
   if (a === "new-partage") formPartage();
   if (a === "rep-cocher") {
     const s = S.seances.find((x) => x.id === S.seance); if (!s) return;
