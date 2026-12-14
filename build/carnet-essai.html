@@ -652,6 +652,12 @@ svg.chart .szl { stroke: var(--line-2, var(--line)); stroke-dasharray: 3 3; }
 .chrono.ch-proj { justify-content: center; }
 .proj-remote { position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 55; display: flex; gap: 6px; align-items: center; background: #0B1F3A; color: #fff; padding: 8px 10px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
 .proj-remote .btn { min-height: 38px; padding: 4px 12px; } .proj-remote span { font-variant-numeric: tabular-nums; min-width: 52px; text-align: center; }
+/* V.1.10.106 : cibles lisibles, fiche des règles par jeu */
+.an-cbl { display: grid; gap: 6px; } .an-cbrow { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; }
+.an-cbn { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; } .an-cbn small { color: var(--muted, #94a3b8); font-size: .8rem; }
+.an-cbrow select { flex: 0 0 auto; width: auto; min-width: 120px; max-width: 45%; }
+.an-jeux { display: grid; gap: 6px; } .an-jeur { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .an-jeun { flex: 1 1 180px; display: flex; gap: 8px; align-items: center; min-width: 0; }
+.an-jeur select { flex: 0 1 220px; width: auto; min-width: 140px; } .an-jeur .btn { min-height: 38px; padding: 4px 10px; }
 /* V.1.10.103 : matériel (vues, réservations, bilan) */
 .mat-vues { margin-bottom: 8px; } .mat-resa { color: var(--accent, #b45309); font-weight: 600; white-space: nowrap; }
 .resa-items { max-height: 40vh; overflow: auto; }
@@ -1093,7 +1099,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.105.11", date: "2026-12-14", site: "1.10.104", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.106.12", date: "2026-12-14", site: "1.10.105", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -9038,7 +9044,8 @@ function formAnimation(a = null, copie = null) {
     <div class="grid2"><label class="f" for="an-npe">Archers par équipe<input type="number" inputmode="numeric" min="1" max="50" id="an-npe" name="parEquipe" value="${esc(dft.parEquipe ?? "")}" placeholder="Ex. 4"></label>
       <label class="f" for="an-nfl">Flèches par archer et par jeu<input type="number" inputmode="numeric" min="1" max="99" id="an-nfl" name="fleches" value="${esc(dft.fleches ?? "")}" placeholder="Ex. 6"></label></div>
     <label class="f" for="an-club">Club<select id="an-club" name="clubId"><option value="">Tous les clubs</option>${clubOptions(a?.clubId ?? copie?.clubId ?? (S.club !== "all" ? S.club : ""))}</select></label>
-    <div class="f">Jeux<div class="checks">${jeuxOpts.map((j) => `<label><input type="checkbox" name="jeu" value="${j.id}" ${choisis.has(j.id) ? "checked" : ""}>${esc(j.nom)}</label>`).join("") || `<span class="tirline">Crée d'abord tes jeux dans « Mes jeux ».</span>`}</div></div>
+    <div class="f">Jeux <span class="tirline">(à droite, la fiche des règles de chaque jeu : elle est aussi gardée dans « Mes jeux »)</span><div class="an-jeux">${jeuxOpts.map((j) => { const rd = lib.find((x) => x.id === j.id)?.regleDoc ?? j.regleDoc ?? "", sid = "jrd-" + j.id.replace(/[^\w-]/g, "");
+      return `<div class="an-jeur"><label class="an-jeun"><input type="checkbox" name="jeu" value="${j.id}" ${choisis.has(j.id) ? "checked" : ""}> ${esc(j.nom)}</label><select id="${sid}" name="jrd|${j.id}" aria-label="Fiche des règles de ${esc(j.nom)}">${docOptions(rd)}</select>${S.assets && S.canWrite ? `<button type="button" class="btn" data-regle-depot="${sid}" aria-label="Déposer la fiche des règles de ${esc(j.nom)}" title="Déposer un PDF ou une image">📎</button><input type="file" hidden id="${sid}-file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*"><span class="tirline" id="${sid}-st"></span>` : ""}</div>`; }).join("") || `<span class="tirline">Crée d'abord tes jeux dans « Mes jeux ».</span>`}</div></div>
     <div class="f">Archers participants <span class="tirline"><button type="button" class="btn" id="an-tous">Tout cocher</button></span><div class="checks" id="an-ars"></div></div>
     <div class="f">Invités sans l'appli <span class="tirline">(public, famille, scolaires… : pas ajoutés à ta liste d'archers)</span>
       <div id="an-inv" class="an-inv"></div>
@@ -9052,7 +9059,10 @@ function formAnimation(a = null, copie = null) {
     onSave(fd) {
       const nom = fd.get("nom").trim(); if (!nom) { toast("Donne un nom à l'animation"); return false; }
       // un jeu déjà choisi garde ses points ; sa règle suit « Mes jeux »
-      const ids = fd.getAll("jeu"), jeux = ids.map((id) => { const old = (src?.jeux || []).find((j) => j.id === id), l = lib.find((j) => j.id === id);
+      // V.1.10.106 : fiche des règles choisie pour chaque jeu, gardée aussi dans « Mes jeux »
+      let libMaj = false; const lib2 = animJeux().map((j) => { const v = fd.get("jrd|" + j.id); if (v === null || v === (j.regleDoc || "")) return j; libMaj = true; return { ...j, regleDoc: v }; });
+      if (libMaj) { setParam({ animJeux: lib2 }); lib2.forEach((j) => { const k = lib.findIndex((x) => x.id === j.id); if (k >= 0) lib[k] = j; }); }
+      const ids = fd.getAll("jeu"), jeux = ids.map((id) => { const old = (src?.jeux || []).find((j) => j.id === id), l = lib.find((j) => j.id === id) || ((v) => v === null ? null : { ...(src?.jeux || []).find((j) => j.id === id), regleDoc: v })(fd.get("jrd|" + id));
         return old ? { ...old, ...(l ? { regle: l.regle || "", regleDoc: l.regleDoc || "" } : {}) } : l ? JSON.parse(JSON.stringify(l)) : null; }).filter(Boolean);
       const fr = a ? S.animations.find((x) => x.id === a.id) || a : null; // version à jour (QR, inscriptions arrivées pendant que le formulaire était ouvert)
       const garde = fr ? (({ id, ...r }) => r)(JSON.parse(JSON.stringify(fr))) : {};
@@ -9065,7 +9075,7 @@ function formAnimation(a = null, copie = null) {
     },
     onDelete: a ? () => { remove("animations", a.id); S.anim = null; toast("Animation supprimée"); render(); } : null, deleteLabel: "Supprimer l'animation",
   });
-  brancherRegleDepot("an-regd");
+  brancherRegleDepot("an-regd"); document.querySelectorAll(".an-jeur [data-regle-depot]").forEach((b) => brancherRegleDepot(b.dataset.regleDepot));
   // invités : une ligne par personne (prénom, nom, groupe)
   let inv = JSON.parse(JSON.stringify(a?.invites || [])); const invOrig = new Set(inv.map((g) => g.id));
   const invBox = $("#an-inv"), gid = () => "g" + Math.random().toString(36).slice(2, 10);
@@ -9231,7 +9241,7 @@ function formCibles(a) {
     $("#cb-box").innerHTML = `${cb.length ? cb.map((c, i) => { const mb = ars.filter((x) => aff[x.id] === i);
       return `<div class="an-eqf"><div class="bar"><b>${esc(c.nom)}</b><span class="tirline" style="margin:0">${mb.length} personne${mb.length > 1 ? "s" : ""}</span><span class="grow"></span><button type="button" class="btn ghost" data-cbdel="${i}" aria-label="Supprimer ${esc(c.nom)}">✕</button></div>
         <label class="f">Marqueur (la personne qui aura le QR)<select data-cbmq="${i}"><option value="">—</option>${mb.map((x) => `<option value="${x.id}" ${c.marqueurId === x.id ? "selected" : ""}>${esc(fullName(x))}</option>`).join("")}</select></label></div>`; }).join("") : `<p class="tirline">Pas encore de cible.</p>`}
-      <div class="list">${ars.map((x) => `<div class="row"><span class="main"><span class="t">${esc(fullName(x))}</span><span class="m">${esc(animGroupe(x))}</span></span><select data-cbar="${x.id}" aria-label="Cible de ${esc(fullName(x))}"><option value="">—</option>${cb.map((c, i) => `<option value="${i}" ${aff[x.id] === i ? "selected" : ""}>${esc(c.nom)}</option>`).join("")}</select></div>`).join("")}</div>`;
+      <div class="f" style="margin-top:10px">Qui tire sur quelle cible</div><div class="an-cbl">${ars.map((x) => `<div class="an-cbrow"><span class="an-cbn"><b>${esc(fullName(x))}</b>${animGroupe(x) ? `<small>${esc(animGroupe(x))}</small>` : ""}</span><select data-cbar="${x.id}" aria-label="Cible de ${esc(fullName(x))}"><option value="">—</option>${cb.map((c, i) => `<option value="${i}" ${aff[x.id] === i ? "selected" : ""}>${esc(c.nom)}</option>`).join("")}</select></div>`).join("")}</div>`;
   };
   sheet("Cibles", `<p class="tirline">Sans équipe, mets chaque participant sur une cible : la personne qui a le QR de la cible compte les flèches de tous ceux qui y tirent. Les QR se trouvent dans « 🔗 Lien et QR ».</p>
     <div class="bar"><label class="f" style="margin:0" for="cb-n">Nombre de cibles<input type="number" id="cb-n" min="1" max="60" value="${cb.length || Math.max(1, Math.ceil(ars.length / 4))}" style="width:90px"></label>
