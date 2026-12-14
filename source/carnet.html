@@ -6279,6 +6279,8 @@ const ANIM_JEUX_DEF = [
 // Règles : en image ou PDF de préférence ; les textes recopiés au début (V.1.9) sont retirés d'office
 const ANIM_REGLES_ANCIENNES = ["Les chiffres qui sont indiqués dans les zones peuvent rajouter des points ou vous en faire perdre… même si c'est peut-être juste pour vous perturber que je dis ça.", "Le principe est le même que pour le bonhomme de neige.\nSauf que là, c'est multiplier ou diviser.", "Le sapin en lui-même rapporte un certain nombre de points.\nToutes les flèches dans le pied du sapin vous feront gagner ___ points.\nL'étoile qui scintille au-dessus vous rapporte ??? points.\nLa très belle guirlande ne rapporte pas grand-chose…\nLes boules de Noël, là vous aurez droit à… ERREUR 404"];
 const txtRegle = (t) => (!t || t === ANIM_REGLES_ANC || ANIM_REGLES_ANCIENNES.includes(t) ? "" : t);
+// V.1.10.107 : la règle d'un jeu (texte et fiche) suit « Mes jeux » si l'animation n'en a pas
+const jeuRegle = (j) => { const L = animJeux().find((x) => x.id === j.id); return { regle: txtRegle(j.regle) || txtRegle(L?.regle || ""), doc: j.regleDoc || L?.regleDoc || "" }; };
 const animJeux = () => (prm().animJeux || ANIM_JEUX_DEF).map((j) => (j.regle === undefined || ANIM_REGLES_ANCIENNES.includes(j.regle) ? { ...j, regle: "" } : j));
 // Règles générales proposées pour une nouvelle animation (reprises de la dernière animation s'il y en a une)
 const ANIM_REGLES_ANC = "Trois archers par équipe.\nChaque équipe tire un total de 9 flèches.\nArc d'initiation pour tout le monde.\nLes tirs s'effectuent à 25 m ou 10 m.\nLes cordons sont positifs.\nSeul l'animateur aura autorité en la matière.\nAucune corruption ne sera permise, de quelque sorte qu'elle soit…";
@@ -6729,7 +6731,16 @@ function animInscriptionQr(a) {
     <p class="tirline">Les invités scannent ce QR code pour demander leur inscription au club. Tu valides ensuite leur demande dans l'onglet Archers.</p><p><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a></p></div>`, { saveLabel: "Fermer", onSave() {} });
   chargerQr().then(() => { const z = $("#an-insc-qr"); if (z) z.innerHTML = qrSvg(url); }).catch(() => { const z = $("#an-insc-qr"); if (z) z.textContent = "QR indisponible : utilise le lien."; });
 }
+// V.1.10.107 : les animations reprennent la règle et la fiche de leurs jeux dans « Mes jeux » (c'est ce que lisent les archers)
+function jeuxSuivreLib() {
+  if (!S.canWrite) return; const L = animJeux();
+  S.animations.forEach((n) => { let ch = false;
+    const jeux = (n.jeux || []).map((j) => { const l = L.find((x) => x.id === j.id); if (!l) return j; const rd = l.regleDoc || "", rg = l.regle || "";
+      if ((j.regleDoc || "") === rd && (j.regle || "") === rg) return j; ch = true; return { ...j, regleDoc: rd, regle: rg }; });
+    if (ch) animEnregistrer(n, { ...sansId(n), jeux, updatedAt: Date.now() }); });
+}
 function viewAnimations() {
+  if (!S.jeuxSync && S.canWrite && S.animations.length) { S.jeuxSync = true; setTimeout(jeuxSuivreLib, 400); }
   if (S.anim && animCur()) return viewAnimation(animCur());
   const list = S.animations.filter((a) => S.club === "all" || !a.clubId || a.clubId === S.club).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   let h = clubChips() + `<div class="bar"><h2 class="sec" style="margin:0">Animations</h2><span class="grow"></span>${prm().animCode ? `<button class="btn" data-act="${ptsVus() ? "anim-verrou" : "anim-ouvrir"}">${ptsVus() ? "🔓 Points visibles" : "🔒 Points cachés"}</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-jeux">Mes jeux (${animJeux().length})</button><button class="btn primary" data-act="anim-new">+ Nouvelle animation</button>` : ""}</div>`;
@@ -6782,7 +6793,7 @@ function viewAnimation(a) {
   }
   const j = jeux.find((x) => x.id === vue);
   h += `<p class="tirline">${(j.zones || []).map((z) => vu ? `${esc(z.nom)} ${fmtPts(Number(z.points) || 0)}` : esc(z.nom)).join(" · ")}${vu ? "" : " · 🔒 points cachés"}</p>`;
-  if (txtRegle(j.regle) || j.regleDoc) h += `<details class="an-reg"><summary>Règle : ${esc(j.nom)}</summary>${regleHtml(txtRegle(j.regle), j.regleDoc)}</details>`;
+  { const R = jeuRegle(j); if (R.regle || R.doc) h += `<details class="an-reg" open><summary>Règle : ${esc(j.nom)}</summary>${regleHtml(R.regle, R.doc)}</details>`; }
   const r = cls ? animRangs(ars.filter((x) => animCompte(a, x.id, j.id)), (x) => animScore(a, x.id, j.id)) : [];
   const rang = Object.fromEntries(r.map((o) => [o.x.id, o.rang]));
   const detail = (c) => (c || []).map((n, i) => n ? `${esc(j.zones[i]?.nom || "")} ×${n}` : "").filter(Boolean).join(" · ") || "Aucune flèche dans les zones";
@@ -6865,7 +6876,7 @@ function animPourArcher(n, aid) {
   const mon = eqs.find((e) => e.chefId === aid) || (autorise ? eqs.find((e) => e.membres.includes(aid)) : null), court = (x) => [x.prenom, x.nom ? x.nom[0] + "." : ""].filter(Boolean).join(" ");
   return { id: n.id, nom: n.nom, date: n.date, lieu: n.lieu, classement: n.classement !== false, partage: !!n.partage, saisie: n.saisieChefs !== false, fleches: n.fleches || null,
     regles: txtRegle(n.regles), reglesAsset: S.documents.find((d) => d.id === n.reglesDoc)?.assetId || null, reglesType: S.documents.find((d) => d.id === n.reglesDoc)?.contentType || null,
-    jeux: (n.jeux || []).map((j) => ({ id: j.id, nom: j.nom, zones: (j.zones || []).map((z) => ({ nom: z.nom })), regle: txtRegle(j.regle), regleAsset: S.documents.find((d) => d.id === j.regleDoc)?.assetId || null, regleType: S.documents.find((d) => d.id === j.regleDoc)?.contentType || null })),
+    jeux: (n.jeux || []).map((j) => ({ id: j.id, nom: j.nom, zones: (j.zones || []).map((z) => ({ nom: z.nom })), regle: jeuRegle(j).regle, regleAsset: S.documents.find((d) => d.id === jeuRegle(j).doc)?.assetId || null, regleType: S.documents.find((d) => d.id === jeuRegle(j).doc)?.contentType || null })),
     equipes: eqs.map((e) => ({ id: e.id, nom: e.nom, chefId: e.chefId, membres: e.membres })),
     participants: (n.participants || []).filter((pid) => n.partage || mon?.membres.includes(pid)).map((pid) => animPers(n, pid)).filter(Boolean)
       .map((x) => ({ id: x.id, moi: x.id === aid, nom: court(x), scores: n.partage ? Object.fromEntries((n.jeux || []).map((j) => [j.id, animScore(n, x.id, j.id)])) : {} })),
@@ -7240,7 +7251,7 @@ function formJeu(j = null) {
       const lib = animJeux().slice(), id = j?.id || "j" + Date.now().toString(36), i = lib.findIndex((x) => x.id === id);
       const jj = { id, nom, zones, regle: String(fd.get("regle") || "").trim(), regleDoc: fd.get("regleDoc") || "" };
       if (i >= 0) lib[i] = jj; else lib.push(jj);
-      setParam({ animJeux: lib }); toast(j ? "Jeu enregistré" : "Jeu créé"); setTimeout(listeJeux, 30);
+      setParam({ animJeux: lib }); toast(j ? "Jeu enregistré" : "Jeu créé"); setTimeout(listeJeux, 30); setTimeout(jeuxSuivreLib, 300);
     },
     onDelete: j ? () => { setParam({ animJeux: animJeux().filter((x) => x.id !== j.id) }); toast("Jeu supprimé"); setTimeout(listeJeux, 30); } : null, deleteLabel: "Supprimer le jeu",
   });
