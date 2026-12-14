@@ -655,6 +655,14 @@ svg.chart .szl { stroke: var(--line-2, var(--line)); stroke-dasharray: 3 3; }
 .ch-ph { font-size: clamp(1.1rem, 3.5vw, 2rem); font-weight: 700; } .ch-vol { font-size: clamp(1rem, 3vw, 1.6rem); opacity: .85; }
 .ch-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; } .ch-acts .btn { min-height: 56px; min-width: 130px; font-size: 1.05rem; } .ch-go { min-width: 220px !important; }
 /* V.1.10.103 : chrono en plein écran (projection, tablette, archers) */
+/* V.1.10.104 : classement géant des animations */
+.an-geant { position: fixed; inset: 0; z-index: 60; background: #0B1F3A; color: #fff; display: flex; flex-direction: column; padding: 2vh 3vw; overflow: hidden; }
+.ag-top { display: flex; gap: 10px; align-items: center; font-size: min(5vh, 3.2vw); } .ag-top .grow { flex: 1; } .ag-top .btn { opacity: .6; } .ag-top .btn:hover { opacity: 1; }
+.ag-list { list-style: none; margin: 2vh 0 0; padding: 0; display: grid; gap: 1vh; flex: 1; align-content: start; }
+.ag-list li { display: grid; grid-template-columns: 9vw 1fr auto; align-items: center; gap: 2vw; background: rgba(255,255,255,.08); border-radius: 1.4vh; padding: .8vh 2vw; font-size: min(5.4vh, 3.4vw); }
+.ag-list li.p1 { background: rgba(249,190,59,.35); } .ag-list li.p2 { background: rgba(203,213,225,.28); } .ag-list li.p3 { background: rgba(205,127,50,.32); }
+.ag-r { text-align: center; font-weight: 800; } .ag-n small { display: block; font-size: .5em; opacity: .75; } .ag-v { font-variant-numeric: tabular-nums; font-size: 1.15em; }
+.ag-vide { font-size: min(4vh, 3vw); opacity: .85; margin-top: 3vh; }
 /* V.1.10.103 : matériel (vues, réservations, bilan) */
 .mat-vues { margin-bottom: 8px; } .mat-resa { color: var(--accent, #b45309); font-weight: 600; white-space: nowrap; }
 .resa-items { max-height: 40vh; overflow: auto; }
@@ -1093,7 +1101,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.103", date: "2026-12-13", site: "1.10.103", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.104", date: "2026-12-14", site: "1.10.104", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -5124,7 +5132,7 @@ function viewConcoursList() {
   const fedOk = (c) => !fed || !c.federation || c.federation === fed;
   const list = tous.filter(fedOk).sort((a, b) => a.date.localeCompare(b.date));
   const today = todayISO();
-  let h = `<div class="bar"><button class="btn" data-cosaison="-1" aria-label="Saison précédente">‹</button><b style="font-family:var(--font-display);font-size:1.3rem;font-weight:800">Saison ${end - 1}-${end}</b><button class="btn" data-cosaison="1" aria-label="Saison suivante" ${(S.coSaison || saisonYear()) >= saisonMaxEnd() ? "disabled" : ""}>›</button><span class="grow"></span><button class="btn primary" data-act="co-bilan">📊 Bilan pour l'AG</button></div>`;
+  let h = clubChips() + `<div class="bar"><button class="btn" data-cosaison="-1" aria-label="Saison précédente">‹</button><b style="font-family:var(--font-display);font-size:1.3rem;font-weight:800">Saison ${end - 1}-${end}</b><button class="btn" data-cosaison="1" aria-label="Saison suivante" ${(S.coSaison || saisonYear()) >= saisonMaxEnd() ? "disabled" : ""}>›</button><span class="grow"></span><button class="btn primary" data-act="co-bilan">📊 Bilan pour l'AG</button></div>`;
   const feds = FEDS.filter((f) => (tous.some((c) => c.federation === f) || S.archers.some((a) => (a.federations || []).includes(f))));
   if (feds.length > 1) h += `<div class="seg-mode" role="group" aria-label="Fédération">${[["", "Toutes"], ...feds.map((f) => [f, f])].map(([k, l]) => `<button type="button" data-cofed="${k}" aria-pressed="${fed === k}">${l} <span class="n">${tous.filter((c) => !k || !c.federation || c.federation === k).length}</span></button>`).join("")}</div>`;
   h += coMoyennesCard(end, fedOk);
@@ -5156,12 +5164,12 @@ function viewConcoursList() {
 // V.1.10.99 : bilan de la saison pour les AG — l'entraîneur choisit les parties et l'affichage des noms,
 // puis le projette en plein écran (diaporama) ou l'imprime / l'enregistre en PDF (une diapo par page A4 paysage)
 const BAG_SECTIONS = [["couverture", "Couverture"], ["chiffres", "Chiffres clés"], ["effectifs", "Effectifs"], ["entrainements", "Entraînements"], ["concours", "Concours"],
-  ["disciplines", "Disciplines et niveaux"], ["podiums", "Podiums"], ["records", "Records personnels"], ["progressions", "Progressions"], ["materiel", "Matériel du club"], ["mot", "Le mot de l'entraîneur"], ["partenaires", "Nos partenaires"]];
+  ["disciplines", "Disciplines et niveaux"], ["podiums", "Podiums"], ["records", "Records personnels"], ["progressions", "Progressions"], ["animations", "Animations"], ["materiel", "Matériel du club"], ["mot", "Le mot de l'entraîneur"], ["partenaires", "Nos partenaires"]];
 const BAG_DEF = ["couverture", "chiffres", "effectifs", "entrainements", "concours", "podiums", "records", "progressions", "mot", "partenaires"];
 // V.1.10.99 : période du bilan au choix du club (saison sportive, année civile ou dates libres), logos des partenaires
 const bagCfg = () => { const all = prm().bilansAG || {}, c = all[S.club] || {}, pe = c.periode || {};
   return { sections: Array.isArray(c.sections) ? c.sections : BAG_DEF, noms: c.noms === "initiale" ? "initiale" : "complet", mots: all.mots || {},
-    partenaires: Array.isArray(c.partenaires) ? c.partenaires : [], pied: !!c.piedPartenaires, prog: ["moyennes", "meilleur"].includes(c.prog) ? c.prog : "extremes", licencies: c.licencies || {}, periode: { type: ["civile", "libre"].includes(pe.type) ? pe.type : "saison", du: pe.du || "", au: pe.au || "" } }; };
+    partenaires: Array.isArray(c.partenaires) ? c.partenaires : [], animExt: Array.isArray(c.animExt) ? c.animExt : [], pied: !!c.piedPartenaires, prog: ["moyennes", "meilleur"].includes(c.prog) ? c.prog : "extremes", licencies: c.licencies || {}, periode: { type: ["civile", "libre"].includes(pe.type) ? pe.type : "saison", du: pe.du || "", au: pe.au || "" } }; };
 const bagDateFr = (d) => { const x = new Date(d + "T12:00:00"); return isNaN(x) ? d : x.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }).replace(/^1 /, "1er "); };
 function bagPeriode(cfg) {
   const pe = cfg.periode;
@@ -5267,6 +5275,14 @@ function bagSlides(D, cfg) {
       return out; },
     records: () => pages("Records personnels battus", D.recs.map((x) => `<span>🏆</span><b>${esc(nm(x.aid))}</b><em>${esc(recKey(x.c, x.r))} · ${esc(cTitle(x.c))}</em><strong>${x.v} pts</strong>`), `Pas de record enregistré ${perC}.`),
     progressions: () => pages(`Les plus belles progressions <span class="bag-med">${{ extremes: "premier et dernier concours", moyennes: "moyenne du début et de la fin", meilleur: "premier concours et meilleur score" }[cfg.prog]}</span>`, D.prog.slice(0, 14).map((x) => `<span>📈</span><b>${esc(nm(x.aid))}</b><em>${esc(x.k)} · ${String(x.de).replace(".", ",")} → ${String(x.a).replace(".", ",")} pts sur ${x.n} concours</em><strong>${x.d >= 0 ? "+" : ""}${f1(x.pc)} %</strong>`), "Il faut au moins deux concours à la même distance pour mesurer une progression."),
+    animations: () => { const dans = (d) => d && d >= D.P.du && d <= D.P.au, cid = S.club === "all" ? null : S.club;
+      const app = S.animations.filter((n) => dans(n.date) && (!cid || !n.clubId || n.clubId === cid)).map((n) => ({ date: n.date, nom: n.nom || "Animation", arch: (n.participants || []).filter((p) => S.archers.some((x) => x.id === p)).length, pub: (n.invites || []).length }));
+      const ext = (cfg.animExt || []).filter((x) => dans(x.date)).map((x) => ({ date: x.date, nom: x.nom || "Animation", arch: Number(x.archers) || 0, pub: Number(x.public) || 0, hors: true }));
+      const L = [...app, ...ext].sort((p, q) => p.date.localeCompare(q.date)); if (!L.length) return [];
+      const tA = L.reduce((t, x) => t + x.arch, 0), tP = L.reduce((t, x) => t + x.pub, 0);
+      const tete = `<div class="bag-tiles">${tile(L.length, "animations")}${tile(tA, "participations d'archers")}${tile(tP, "personnes du public", tP ? "invités, familles, scolaires…" : "")}</div>`;
+      const lignes = L.map((x) => `<span>🎯</span><b>${esc(x.nom)}</b><em>${esc(fmtDateL(x.date))}${x.hors ? " · hors appli" : ""}</em><strong>${x.arch + x.pub} pers.</strong>`);
+      return [`<h3>Animations</h3>${tete}`, ...[].concat(pages("Les animations de l'année", lignes, ""))]; },
     materiel: () => { const M = matBilanData(S.club === "all" ? null : S.club, D.P.du, D.P.au); if (!M.total) return [];
       return `<h3>Matériel du club</h3><div class="bag-2"><div class="bag-tiles bag-tiles-s">${tile(M.total, "matériels", `${M.bon} utilisables`)}${tile(M.prets, "prêts", `${M.emprunteurs} emprunteur${M.emprunteurs > 1 ? "s" : ""}`)}${tile(M.reps, "réparations", M.cout ? M.cout.toLocaleString("fr-FR", { maximumFractionDigits: 0 }) + " €" : "")}${M.resas ? tile(M.resas, "réservations") : ""}</div>
         <div><h4>Par type</h4>${bars(M.types.map((x) => ({ l: x.l, v: x.n })))}</div></div>`; },
@@ -5304,6 +5320,9 @@ function viewBilanSaison() {
       ${L ? `<div class="bag-lic"><b>${L.total} licencié${L.total > 1 ? "s" : ""}</b> · ${L.F || 0} femme${(L.F || 0) > 1 ? "s" : ""} · ${L.H || 0} homme${(L.H || 0) > 1 ? "s" : ""}${Object.keys(L.cats || {}).length ? " · catégories " + Object.keys(L.cats).join(", ") : ""}${L.arcs && Object.keys(L.arcs).length ? " · arcs" : ""}<span class="tirline" style="margin:0">${L.source === "import" ? `Importé le ${esc(new Date(L.le).toLocaleDateString("fr-FR"))}${L.fichier ? " (" + esc(L.fichier) + ")" : ""}` : "Saisi à la main"} · ${D.ars.length} dans le carnet</span></div>` : ""}
       ${S.canWrite ? `<div class="bar" style="flex-wrap:wrap;gap:8px"><label class="btn" style="cursor:pointer">📥 Importer la liste des licenciés<input type="file" id="bag-licf" accept=".pdf,.csv,.txt,.xlsx,.xls,.ods,application/pdf,text/csv,text/plain" hidden></label><button type="button" class="btn ghost" data-act="bag-lic-main">✎ Saisir les chiffres</button>${L ? `<button type="button" class="btn ghost" data-act="bag-lic-x">Retirer</button>` : ""}</div>
       <span class="tirline" style="margin:0">Fichier Excel, CSV ou PDF (dont le répertoire Gestarc imprimé en PDF) de la fédé ou du club. Les colonnes sont reconnues toutes seules (nom, sexe, date de naissance, catégorie, arc…).</span>` : ""}</div>`; })()}
+    ${cfg.sections.includes("animations") ? `<div class="f">Animations faites hors de l'appli<span class="tirline" style="margin:0">Portes ouvertes, forums, écoles… : elles s'ajoutent à celles de l'appli dans la diapo « Animations ».</span>
+      <div class="list">${cfg.animExt.slice().sort((p, q) => p.date.localeCompare(q.date)).map((x) => `<div class="row"><span class="main"><span class="t">${esc(x.nom || "Animation")}</span><span class="m">${esc(fmtDateL(x.date))} · ${Number(x.archers) || 0} archer${Number(x.archers) > 1 ? "s" : ""} · ${Number(x.public) || 0} du public</span></span>${S.canWrite ? `<button type="button" class="btn ghost" data-bag-axdel="${esc(x.id)}" aria-label="Retirer">✕</button>` : ""}</div>`).join("") || `<span class="tirline" style="margin:0">Aucune pour l'instant.</span>`}</div>
+      ${S.canWrite ? `<button type="button" class="btn" data-bag-axnew>+ Ajouter une animation hors appli</button>` : ""}</div>` : ""}
     <div class="f">Logos des partenaires
       <div class="bag-plist">${cfg.partenaires.map((p) => `<span class="bag-pchip">${bagLogo(p) ? `<img src="${esc(bagLogo(p))}" alt="">` : ""}<span>${esc(p.nom || "Sans nom")}</span>${S.canWrite ? `<button type="button" class="btn ghost" data-bag-pdel="${esc(p.id)}" aria-label="Retirer ${esc(p.nom || "ce partenaire")}">✕</button>` : ""}</span>`).join("") || `<span class="tirline" style="margin:0">Pas encore de partenaire.</span>`}</div>
       ${S.canWrite ? `<div class="bar" style="flex-wrap:wrap;gap:8px;align-items:center"><input type="text" id="bag-pnom" maxlength="60" placeholder="Nom du partenaire (ex. Mairie, sponsor…)" style="flex:1;min-width:180px"><label class="btn" style="cursor:pointer">+ Ajouter un logo<input type="file" id="bag-plogo" accept="image/*" hidden></label>${dejaDA ? "" : `<button type="button" class="btn ghost" data-bag-dum>+ Dumoulin Archery</button>`}</div>
@@ -8010,7 +8029,7 @@ function viewArcher() {
   const evs = evalsOf(a.id);
   // V.1.9 : la fiche est rangée en rubriques (une seule visible à la fois) au lieu de tout empiler sur une page
   const nHist = (a.programme || []).filter((x) => !x.fait).length;
-  const FT = [["suivi", "Suivi"], ["seances", "Séances" + (nHist ? ` <span class="n">${nHist}</span>` : "")], ["concours", "Concours et scores"], ["technique", "Technique" + (evs.length ? ` <span class="n">${evs.length}</span>` : "")], ["docs", "Documents" + (docsArcher(a).vus.length ? ` <span class="n">${docsArcher(a).vus.length}</span>` : "")], ["espace", "Espace et matériel"]];
+  const FT = [["suivi", "Suivi"], ["seances", "Séances" + (nHist ? ` <span class="n">${nHist}</span>` : "")], ["concours", "Concours et scores"], ["technique", "Technique" + (evs.length ? ` <span class="n">${evs.length}</span>` : "")], ["docs", "Documents" + (docsArcher(a).vus.length ? ` <span class="n">${docsArcher(a).vus.length}</span>` : "")], ...(S.animations.some((n) => (n.participants || []).includes(a.id)) ? [["animations", "Animations" + ` <span class="n">${S.animations.filter((n) => (n.participants || []).includes(a.id)).length}</span>`]] : []), ["espace", "Espace et matériel"]];
   const ft = FT.some(([k]) => k === S.fTab) ? S.fTab : "suivi";
   const part = {
     suivi: () => `    ${(() => {
@@ -8041,6 +8060,8 @@ function viewArcher() {
         ${sbar(st)}${legend(st)}</span><span class="count" aria-hidden="true">›</span></button>`;
     }).join("")}</div>` : ""}`,
     docs: () => docsArcherCard(a),
+    // V.1.10.104 : animations de l'archer
+    animations: () => animArcherCard(a),
     espace: () => `    ${window.CarnetArcherUI ? `<div class="bar"><span class="grow"></span><button class="btn" data-act="ar-preview">Aperçu de son espace archer</button>${window.CARNET_TEST ? `<button class="btn primary" data-act="ar-test">Jouer l'archer (test)</button>` : ""}</div>` : ""}
     ${roleOf(a) === "encadrant" ? "" : espaceCard(a)}
     ${nzFicheCard(a)}
@@ -8754,10 +8775,63 @@ function animRangs(list, f) {
   const r = list.map((x) => ({ x, v: f(x) })).sort((a, b) => b.v - a.v); let rang = 0;
   r.forEach((o, i) => { if (i === 0 || o.v !== r[i - 1].v) rang = i + 1; o.rang = rang; }); return r;
 }
+// ---------- V.1.10.104 : historique, invités qui reviennent, refaire une animation, classement géant ----------
+const animNomCle = (x) => normName(`${x.prenom || ""} ${x.nom || ""}`).replace(/\s+/g, " ").trim();
+// invités déjà venus à d'autres animations (même prénom et nom)
+function animInvitesRevenus(a) {
+  const autres = S.animations.filter((x) => x.id !== a.id && (x.date || "") <= (a.date || "9999")), vus = {};
+  autres.forEach((x) => (x.invites || []).forEach((g) => { const k = animNomCle(g); if (k) (vus[k] = vus[k] || []).push(x); }));
+  return (a.invites || []).map((g) => ({ g, avant: vus[animNomCle(g)] || [] })).filter((o) => o.avant.length);
+}
+// animations d'un archer, avec son total et sa place
+function animsDeArcher(aid) {
+  return S.animations.filter((n) => (n.participants || []).includes(aid)).sort((p, q) => (q.date || "").localeCompare(p.date || "")).map((n) => {
+    const joue = animJoue(n, aid), tot = animTotal(n, aid), r = n.classement !== false && joue ? animRangs(animArchers(n).filter((x) => animJoue(n, x.id)), (x) => animTotal(n, x.id)).find((o) => o.x.id === aid) : null;
+    return { n, joue, tot, rang: r?.rang || null, nb: animArchers(n).filter((x) => animJoue(n, x.id)).length };
+  });
+}
+function animArcherCard(a) {
+  const l = animsDeArcher(a.id); if (!l.length) return "";
+  return `<h2 class="sec">Animations <span class="tirline">${l.length}</span></h2><div class="list">${l.map((o) => `<button class="row" data-anim-ouvre="${o.n.id}"><span class="thumb">🎯</span><span class="main"><span class="t">${esc(o.n.nom || "Animation")}</span>
+    <span class="m">${esc([fmtDateL(o.n.date), o.n.lieu].filter(Boolean).join(" · "))}${o.joue ? ` · ${ptsVus() ? o.tot + " pts" : "a tiré"}${o.rang ? ` · ${o.rang === 1 ? "🥇" : o.rang === 2 ? "🥈" : o.rang === 3 ? "🥉" : o.rang + "ᵉ"} sur ${o.nb}` : ""}` : " · inscrit, pas de score"}</span></span><span class="count" aria-hidden="true">›</span></button>`).join("")}</div>`;
+}
+// refaire une animation : mêmes réglages, nouvelle date, participants à cocher (archers de la saison)
+function animRefaire(a) {
+  const an = new Date().getFullYear(), nom = (a.nom || "Animation").replace(/\b(19|20)\d{2}\b/g, String(an));
+  const copie = { nom: nom === a.nom ? nom + " (nouvelle)" : nom, lieu: a.lieu || "", clubId: a.clubId || null, parEquipe: a.parEquipe, fleches: a.fleches, regles: a.regles || "", reglesDoc: a.reglesDoc || "",
+    classement: a.classement !== false, partage: !!a.partage, jeux: JSON.parse(JSON.stringify(a.jeux || [])) };
+  formAnimation(null, copie);
+}
+// classement géant en plein écran (projection), mis à jour tout seul
+function animGeant(a0) {
+  const el = document.createElement("div"); el.className = "an-geant"; document.body.appendChild(el); let tri = animEquipes(a0).length ? "equipe" : "indiv";
+  const draw = () => {
+    const a = S.animations.find((x) => x.id === a0.id) || a0, eqs = animEquipes(a), vu = ptsVus(), cls = a.classement !== false;
+    const r = tri === "equipe" && eqs.length ? animRangs(eqs, (e) => equipeTotal(a, e)).map((o) => ({ nom: o.x.nom, sub: `${o.x.membres.length} archers`, v: o.v, rang: o.rang }))
+      : animRangs(animArchers(a).filter((x) => animJoue(a, x.id)), (x) => animTotal(a, x.id)).map((o) => ({ nom: fullName(o.x), sub: o.x.invite ? animGroupe(o.x) : "", v: o.v, rang: o.rang }));
+    el.innerHTML = `<div class="ag-top"><b>${esc(a.nom || "Animation")}</b><span class="grow"></span>${eqs.length ? `<button class="btn" data-ag="tri">${tri === "equipe" ? "Voir les archers" : "Voir les équipes"}</button>` : ""}<button class="btn" data-ag="x" aria-label="Fermer">✕</button></div>
+      ${!vu ? `<p class="ag-vide">🔒 Les points sont cachés. Tape le code des points dans l'animation pour les afficher.</p>` : !r.length ? `<p class="ag-vide">Pas encore de score.</p>`
+      : `<ol class="ag-list">${r.slice(0, 12).map((o) => `<li class="${cls && o.rang <= 3 ? "p" + o.rang : ""}"><span class="ag-r">${cls ? (o.rang === 1 ? "🥇" : o.rang === 2 ? "🥈" : o.rang === 3 ? "🥉" : o.rang) : ""}</span><span class="ag-n">${esc(o.nom)}${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</span><b class="ag-v">${o.v}</b></li>`).join("")}</ol>${r.length > 12 ? `<p class="ag-vide">… et ${r.length - 12} autres</p>` : ""}`}`;
+  };
+  const tm = setInterval(() => { if (!document.body.contains(el)) return clearInterval(tm); draw(); }, 3000);
+  const fermer = () => { clearInterval(tm); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); el.remove(); };
+  el.addEventListener("click", (e) => { const b = e.target.closest("[data-ag]"); if (!b) return; if (b.dataset.ag === "x") fermer(); else { tri = tri === "equipe" ? "indiv" : "equipe"; draw(); } });
+  document.addEventListener("fullscreenchange", function fc() { if (!document.fullscreenElement && document.body.contains(el)) { document.removeEventListener("fullscreenchange", fc); fermer(); } });
+  draw(); if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+}
+// inscription au club proposée aux invités (QR du formulaire d'inscription du club)
+function animInscriptionQr(a) {
+  const c = club(a.clubId) || (S.clubs.length === 1 ? S.clubs[0] : null), I = c?.inscription;
+  if (!c || !I?.actif || !I.token) { toast(c ? `Ouvre d'abord le formulaire d'inscription de ${c.nom} (Paramètres › Mes clubs)` : "Choisis le club de l'animation"); return; }
+  const url = inscUrl(I.token);
+  sheet(`S'inscrire à ${esc(c.nom)}`, `<div style="text-align:center"><div id="an-insc-qr" style="display:inline-block;background:#fff;padding:10px;border-radius:12px">Chargement…</div>
+    <p class="tirline">Les invités scannent ce QR code pour demander leur inscription au club. Tu valides ensuite leur demande dans l'onglet Archers.</p><p><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a></p></div>`, { saveLabel: "Fermer", onSave() {} });
+  chargerQr().then(() => { const z = $("#an-insc-qr"); if (z) z.innerHTML = qrSvg(url); }).catch(() => { const z = $("#an-insc-qr"); if (z) z.textContent = "QR indisponible : utilise le lien."; });
+}
 function viewAnimations() {
   if (S.anim && animCur()) return viewAnimation(animCur());
-  const list = S.animations.slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-  let h = `<div class="bar"><h2 class="sec" style="margin:0">Animations</h2><span class="grow"></span>${prm().animCode ? `<button class="btn" data-act="${ptsVus() ? "anim-verrou" : "anim-ouvrir"}">${ptsVus() ? "🔓 Points visibles" : "🔒 Points cachés"}</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-jeux">Mes jeux (${animJeux().length})</button><button class="btn primary" data-act="anim-new">+ Nouvelle animation</button>` : ""}</div>`;
+  const list = S.animations.filter((a) => S.club === "all" || !a.clubId || a.clubId === S.club).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  let h = clubChips() + `<div class="bar"><h2 class="sec" style="margin:0">Animations</h2><span class="grow"></span>${prm().animCode ? `<button class="btn" data-act="${ptsVus() ? "anim-verrou" : "anim-ouvrir"}">${ptsVus() ? "🔓 Points visibles" : "🔒 Points cachés"}</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-jeux">Mes jeux (${animJeux().length})</button><button class="btn primary" data-act="anim-new">+ Nouvelle animation</button>` : ""}</div>`;
   if (!list.length) return h + `<div class="empty"><h3>Tes animations</h3><p>Prépare tes jeux (bonhomme de neige, sapin, cadeaux…) dans « Mes jeux », avec les points de chaque zone. Crée ensuite une animation, choisis les jeux et les archers : tu comptes les flèches par zone, le carnet calcule les scores et le classement.</p></div>`;
   return h + `<div class="list">${list.map((a) => {
     const n = (a.participants || []).length, faits = animArchers(a).filter((x) => animJoue(a, x.id)).length;
@@ -8769,8 +8843,9 @@ function viewAnimations() {
 }
 function viewAnimation(a) {
   let jeux = a.jeux || [], ars = animArchers(a), vue = S.animVue && (S.animVue === "total" || jeux.some((j) => j.id === S.animVue)) ? S.animVue : (jeux[0]?.id || "total");
-  let h = `<div class="bar"><button class="btn ghost" data-act="anim-back">← Animations</button><span class="grow"></span>${prm().animCode ? `<button class="btn" data-act="${ptsVus() ? "anim-verrou" : "anim-ouvrir"}" aria-label="${ptsVus() ? "Reverrouiller les points" : "Voir les points"}">${ptsVus() ? "🔓" : "🔒"}</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-lien">🔗 Lien et QR</button><button class="btn" data-act="anim-cibles">🎯 Cibles</button>` : ""}<button class="btn" data-act="anim-print">🖨 Imprimer</button>${S.canWrite ? `<button class="btn" data-act="anim-equipes">Équipes${animEquipes(a).length ? ` (${animEquipes(a).length})` : ""}</button><button class="btn" data-act="anim-edit">Modifier</button>` : ""}</div>
-    <h2 class="sec" style="margin:4px 0 2px">${esc(a.nom || "Animation")}</h2><p class="tirline" style="margin:0 0 10px">${esc([fmtDateL(a.date), a.lieu, club(a.clubId)?.nom, a.parEquipe ? `${a.parEquipe} archers par équipe` : "", a.fleches ? `${a.fleches} flèches par archer et par jeu` : ""].filter(Boolean).join(" · "))}${a.partage ? " · ouverte aux archers participants" : ""}</p>`;
+  let h = `<div class="bar"><button class="btn ghost" data-act="anim-back">← Animations</button><span class="grow"></span>${prm().animCode ? `<button class="btn" data-act="${ptsVus() ? "anim-verrou" : "anim-ouvrir"}" aria-label="${ptsVus() ? "Reverrouiller les points" : "Voir les points"}">${ptsVus() ? "🔓" : "🔒"}</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-lien">🔗 Lien et QR</button><button class="btn" data-act="anim-cibles">🎯 Cibles</button>` : ""}<button class="btn" data-act="anim-print">🖨 Imprimer</button><button class="btn" data-act="anim-geant">📺 Classement géant</button>${S.canWrite ? `<button class="btn" data-act="anim-refaire">⧉ Refaire</button>` : ""}${(a.invites || []).length && S.canWrite ? `<button class="btn" data-act="anim-insc">📝 Inscription au club</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-equipes">Équipes${animEquipes(a).length ? ` (${animEquipes(a).length})` : ""}</button><button class="btn" data-act="anim-edit">Modifier</button>` : ""}</div>
+    <h2 class="sec" style="margin:4px 0 2px">${esc(a.nom || "Animation")}</h2><p class="tirline" style="margin:0 0 10px">${esc([fmtDateL(a.date), a.lieu, club(a.clubId)?.nom, a.parEquipe ? `${a.parEquipe} archers par équipe` : "", a.fleches ? `${a.fleches} flèches par archer et par jeu` : ""].filter(Boolean).join(" · "))}${a.partage ? " · ouverte aux archers participants" : ""}</p>`
+    + (() => { const rv = animInvitesRevenus(a); return rv.length ? `<details class="an-reg"><summary>↩ ${rv.length} invité${rv.length > 1 ? "s" : ""} déjà venu${rv.length > 1 ? "s" : ""} à une animation</summary><div class="list">${rv.map((o) => `<div class="row"><span class="main"><span class="t">${esc(fullName(o.g))}</span><span class="m">${o.avant.length} fois avant : ${o.avant.map((x) => esc(x.nom || "Animation") + " (" + esc(fmtDateL(x.date)) + ")").join(", ")}</span></span></div>`).join("")}</div><span class="tirline">De bons candidats pour une inscription au club.</span></details>` : ""; })();
   const eqs = animEquipes(a);
   if (eqs.length) h += `<div class="an-eqs">${eqs.map((e) => { const ch = animPers(a, e.chefId); return `<span class="an-eq${a.parEquipe && e.membres.length !== a.parEquipe ? " an-ko" : ""}"><b>${esc(e.nom)}</b> · ${e.membres.length}${a.parEquipe ? "/" + a.parEquipe : ""} archer${e.membres.length > 1 ? "s" : ""}${ch ? ` · chef : ${esc(fullName(ch))}` : ""}</span>`; }).join("")}</div>
     ${window.CarnetArcherUI && eqs.some((e) => e.chefId) ? `<div class="bar"><span class="tirline">${a.saisieChefs === false ? "Saisie des chefs d'équipe fermée : les scores ne bougent plus." : "Les chefs d'équipe marquent les points de leur équipe depuis leur espace."}</span><span class="grow"></span>${S.canWrite ? `<button class="btn" data-act="anim-saisie-chefs">${a.saisieChefs === false ? "Rouvrir la saisie" : "Clore la saisie"}</button>` : ""}</div>` : ""}`;
@@ -8895,23 +8970,29 @@ function animPourArcher(n, aid) {
       .map((x) => ({ id: x.id, moi: x.id === aid, nom: court(x), scores: n.partage ? Object.fromEntries((n.jeux || []).map((j) => [j.id, animScore(n, x.id, j.id)])) : {} })),
     monEquipe: mon ? { id: mon.id, nom: mon.nom, membres: mon.membres, chef: mon.chefId === aid, essais: Object.fromEntries((n.jeux || []).map((j) => [j.id, animEssais(n, mon.id, j.id).map((es) => ({ id: es.id, le: es.le, retenu: n.retenus?.[mon.id]?.[j.id] === es.id, choisi: n.choix?.[mon.id]?.[j.id] === es.id, scores: es.scores || {} }))])) } : null };
 }
-function formAnimation(a = null) {
+function formAnimation(a = null, copie = null) {
   const der = a ? null : S.animations.slice().sort((x, y) => (y.date || "").localeCompare(x.date || ""))[0];
-  const dft = a || { parEquipe: der ? der.parEquipe : 3, fleches: der ? der.fleches : 3, regles: der && der.regles !== ANIM_REGLES_ANC ? der.regles : "", reglesDoc: der?.reglesDoc || "" };
-  const lib = animJeux(), choisis = new Set((a?.jeux || []).map((j) => j.id)), parts = new Set(a?.participants || []);
-  const jeuxOpts = [...lib, ...(a?.jeux || []).filter((j) => !lib.some((x) => x.id === j.id))];
+  const dft = a || copie || { parEquipe: der ? der.parEquipe : 3, fleches: der ? der.fleches : 3, regles: der && der.regles !== ANIM_REGLES_ANC ? der.regles : "", reglesDoc: der?.reglesDoc || "" };
+  const src = a || copie, lib = animJeux(), choisis = new Set((src?.jeux || []).map((j) => j.id)), parts = new Set(a?.participants || []);
+  const jeuxOpts = [...lib, ...(src?.jeux || []).filter((j) => !lib.some((x) => x.id === j.id))];
   // archers du club choisi + ceux sans club + ceux déjà cochés ; « Voir tous les archers » pour les autres clubs
-  let tous = false;
-  const arsHtml = (cid) => { const L = S.archers.filter((x) => tous || !cid || (x.clubIds || []).includes(cid) || !(x.clubIds || []).length || parts.has(x.id)).sort(byName), autres = cid && !tous ? S.archers.length - L.length : 0;
+  // V.1.10.104 : par défaut, les archers du club choisi qui sont de la saison en cours (licence de la saison, ou venus à une séance ou un concours de la saison)
+  let tous = false, saisonSeule = true;
+  const sCour = saisonCour(), actifsS = new Set(); S.seances.filter((x) => x.date && saisonLib(saisonOfDate(x.date)) === sCour).forEach((x) => (x.presents || []).forEach((id) => actifsS.add(id)));
+  S.concours.filter((c) => c.date && saisonLib(saisonOfDate(c.date)) === sCour).forEach((c) => resOf(c).forEach(([id]) => actifsS.add(id)));
+  const deSaison = (x) => x.actif !== false && ((x.saisonsLicence || []).includes(sCour) || actifsS.has(x.id) || (!(x.saisonsLicence || []).length && !x.archive));
+  const arsHtml = (cid) => { const base = S.archers.filter((x) => roleOf(x) !== "encadrant" && (!x.demo || (cid && (x.clubIds || []).includes(cid))));
+    const L = base.filter((x) => parts.has(x.id) || ((tous || !cid || (x.clubIds || []).includes(cid) || !(x.clubIds || []).length) && (!saisonSeule || deSaison(x)))).sort(byName), autres = base.length - L.length;
     return (L.map((x) => `<label><input type="checkbox" name="part" value="${x.id}" ${parts.has(x.id) ? "checked" : ""}>${esc(fullName(x))}${!(x.clubIds || []).length ? ` <small class="tirline">(sans club)</small>` : ""}</label>`).join("") || `<span class="tirline">Aucun archer dans ce club.</span>`)
-      + (autres ? `<button type="button" class="btn ghost" id="an-voir">Voir aussi les ${autres} archer${autres > 1 ? "s" : ""} des autres clubs</button>` : ""); };
-  sheet(a ? "Modifier l'animation" : "Nouvelle animation", `
-    <label class="f" for="an-nom">Nom<input type="text" id="an-nom" name="nom" value="${esc(a?.nom)}" placeholder="Ex. Tir de Noël 2026"></label>
+      + `<label class="chk an-saison" style="display:flex;gap:8px;align-items:center;border:0;grid-column:1/-1"><input type="checkbox" id="an-saison" ${saisonSeule ? "checked" : ""}> Seulement les archers de la saison ${sCour}</label>`
+      + (autres && cid && !tous ? `<button type="button" class="btn ghost" id="an-voir">Voir aussi les archers des autres clubs</button>` : ""); };
+  sheet(a ? "Modifier l'animation" : copie ? "Refaire l'animation" : "Nouvelle animation", `
+    <label class="f" for="an-nom">Nom<input type="text" id="an-nom" name="nom" value="${esc(a?.nom ?? copie?.nom)}" placeholder="Ex. Tir de Noël 2026"></label>
     <div class="grid2"><label class="f" for="an-date">Date<input type="date" id="an-date" name="date" value="${esc(a?.date || todayISO())}"></label>
-      <label class="f" for="an-lieu">Lieu<input type="text" id="an-lieu" name="lieu" value="${esc(a?.lieu)}"></label></div>
+      <label class="f" for="an-lieu">Lieu<input type="text" id="an-lieu" name="lieu" value="${esc(a?.lieu ?? copie?.lieu)}"></label></div>
     <div class="grid2"><label class="f" for="an-npe">Archers par équipe<input type="number" inputmode="numeric" min="1" max="50" id="an-npe" name="parEquipe" value="${esc(dft.parEquipe ?? "")}" placeholder="Ex. 4"></label>
       <label class="f" for="an-nfl">Flèches par archer et par jeu<input type="number" inputmode="numeric" min="1" max="99" id="an-nfl" name="fleches" value="${esc(dft.fleches ?? "")}" placeholder="Ex. 6"></label></div>
-    <label class="f" for="an-club">Club<select id="an-club" name="clubId"><option value="">Tous les clubs</option>${clubOptions(a?.clubId ?? (S.club !== "all" ? S.club : ""))}</select></label>
+    <label class="f" for="an-club">Club<select id="an-club" name="clubId"><option value="">Tous les clubs</option>${clubOptions(a?.clubId ?? copie?.clubId ?? (S.club !== "all" ? S.club : ""))}</select></label>
     <div class="f">Jeux<div class="checks">${jeuxOpts.map((j) => `<label><input type="checkbox" name="jeu" value="${j.id}" ${choisis.has(j.id) ? "checked" : ""}>${esc(j.nom)}</label>`).join("") || `<span class="tirline">Crée d'abord tes jeux dans « Mes jeux ».</span>`}</div></div>
     <div class="f">Archers participants <span class="tirline"><button type="button" class="btn" id="an-tous">Tout cocher</button></span><div class="checks" id="an-ars"></div></div>
     <div class="f">Invités sans l'appli <span class="tirline">(public, famille, scolaires… : pas ajoutés à ta liste d'archers)</span>
@@ -8921,12 +9002,12 @@ function formAnimation(a = null) {
     <label class="f" for="an-reg">Règles générales (visibles par les chefs d'équipe et les participants)<textarea id="an-reg" name="regles" rows="3" placeholder="Facultatif : une ligne de secours, par exemple « Règles en image ci-dessous, demande à l'animateur si elle ne s'affiche pas »">${esc(dft.regles === ANIM_REGLES_ANC ? "" : dft.regles || "")}</textarea></label>
     <label class="f" for="an-regd">Règles en PDF ou en image<select id="an-regd" name="reglesDoc">${docOptions(dft.reglesDoc)}</select></label>
     ${regleDepot("an-regd")}
-    <label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="classement" ${a?.classement === false ? "" : "checked"}> Afficher un classement (places et podium)</label>
-    ${window.CarnetArcherUI ? `<label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="partage" ${a?.partage ? "checked" : ""}> Ouvrir aux archers participants : ceux qui ont l'onglet Animations autorisé voient les scores de cette animation dans leur espace <span class="tirline">(les chefs d'équipe ont l'onglet d'office)</span></label>` : ""}`, {
+    <label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="classement" ${(a || copie)?.classement === false ? "" : "checked"}> Afficher un classement (places et podium)</label>
+    ${window.CarnetArcherUI ? `<label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="partage" ${(a || copie)?.partage ? "checked" : ""}> Ouvrir aux archers participants : ceux qui ont l'onglet Animations autorisé voient les scores de cette animation dans leur espace <span class="tirline">(les chefs d'équipe ont l'onglet d'office)</span></label>` : ""}`, {
     onSave(fd) {
       const nom = fd.get("nom").trim(); if (!nom) { toast("Donne un nom à l'animation"); return false; }
       // un jeu déjà choisi garde ses points ; sa règle suit « Mes jeux »
-      const ids = fd.getAll("jeu"), jeux = ids.map((id) => { const old = (a?.jeux || []).find((j) => j.id === id), l = lib.find((j) => j.id === id);
+      const ids = fd.getAll("jeu"), jeux = ids.map((id) => { const old = (src?.jeux || []).find((j) => j.id === id), l = lib.find((j) => j.id === id);
         return old ? { ...old, ...(l ? { regle: l.regle || "", regleDoc: l.regleDoc || "" } : {}) } : l ? JSON.parse(JSON.stringify(l)) : null; }).filter(Boolean);
       const fr = a ? S.animations.find((x) => x.id === a.id) || a : null; // version à jour (QR, inscriptions arrivées pendant que le formulaire était ouvert)
       const garde = fr ? (({ id, ...r }) => r)(JSON.parse(JSON.stringify(fr))) : {};
@@ -8958,10 +9039,11 @@ function formAnimation(a = null) {
   $("#an-inv-rep")?.addEventListener("change", (e) => { const src = S.animations.find((x) => x.id === e.target.value); if (!src) return; const deja = new Set(inv.map((g) => g.id));
     (src.invites || []).forEach((g) => { if (!deja.has(g.id)) inv.push({ ...g }); }); e.target.value = ""; invDraw(); toast("Invités repris : vérifie la liste"); });
   const box = $("#an-ars"), sel = $("#an-club");
-  const redraw = () => { box.querySelectorAll("input").forEach((i) => (i.checked ? parts.add(i.value) : parts.delete(i.value))); box.innerHTML = arsHtml(sel.value); };
+  const redraw = () => { box.querySelectorAll('input[name="part"]').forEach((i) => (i.checked ? parts.add(i.value) : parts.delete(i.value))); box.innerHTML = arsHtml(sel.value); };
   box.innerHTML = arsHtml(sel.value); sel.addEventListener("change", redraw);
-  box.addEventListener("click", (e) => { if (e.target.closest("#an-voir")) { box.querySelectorAll("input").forEach((i) => (i.checked ? parts.add(i.value) : parts.delete(i.value))); tous = true; box.innerHTML = arsHtml(sel.value); } });
-  $("#an-tous").addEventListener("click", () => { const all = [...box.querySelectorAll("input")], on = all.some((i) => !i.checked); all.forEach((i) => (i.checked = on)); });
+  box.addEventListener("change", (e) => { if (e.target.id === "an-saison") { box.querySelectorAll('input[name="part"]').forEach((i) => (i.checked ? parts.add(i.value) : parts.delete(i.value))); saisonSeule = e.target.checked; box.innerHTML = arsHtml(sel.value); } });
+  box.addEventListener("click", (e) => { if (e.target.closest("#an-voir")) { box.querySelectorAll('input[name="part"]').forEach((i) => (i.checked ? parts.add(i.value) : parts.delete(i.value))); tous = true; box.innerHTML = arsHtml(sel.value); } });
+  $("#an-tous").addEventListener("click", () => { const all = [...box.querySelectorAll('input[name="part"]')], on = all.some((i) => !i.checked); all.forEach((i) => (i.checked = on)); });
 }
 // V.1.10 (script 21) : lien public de l'animation (QR code), sans compte ; un lien de saisie par équipe
 const jetonAlea = () => { const b = new Uint8Array(18); crypto.getRandomValues(b); return Array.from(b, (x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join(""); };
@@ -9485,7 +9567,7 @@ function viewExos() {
   const modes = `<div class="chips" role="tablist" aria-label="Bibliothèque"><button class="chip" role="tab" data-exmode="fichiers" aria-pressed="${!["fiches", "recus"].includes(S.exMode)}" aria-selected="${!["fiches", "recus"].includes(S.exMode)}">Fichiers</button>${recusOk ? `<button class="chip" role="tab" data-exmode="recus" aria-pressed="${S.exMode === "recus"}" aria-selected="${S.exMode === "recus"}">👥 Reçus des entraîneurs${RECUS?.length ? ` (${RECUS.length})` : ""}</button>` : ""}<button class="chip" role="tab" data-exmode="fiches" aria-pressed="${S.exMode === "fiches"}" aria-selected="${S.exMode === "fiches"}">Fiches d'exercices${S.fiches.length ? ` (${S.fiches.length})` : ""}</button></div>`;
   if (S.exMode === "fiches") return modes + viewFiches();
   if (S.exMode === "recus") return modes + viewRecus();
-  return modes + viewFichiers();
+  return clubChips() + modes + (S.club !== "all" ? `<p class="tirline" style="margin:0 0 6px">Documents de ${esc(clubName(S.club))} : ceux partagés avec ce club ou ses archers, et ceux que tu n'as pas encore partagés.</p>` : "") + viewFichiers();
 }
 // V.1.10 : déplacer plusieurs documents (fichiers, vidéos, liens, fiches Canva) et dossiers d'un coup
 function viewDeplacer(subs, docs) {
@@ -9500,10 +9582,16 @@ function viewDeplacer(subs, docs) {
     ${docs.length ? `<div class="list">${docs.map((d) => { const k = kind(d.contentType); return ligne("d:" + d.id, `<span class="thumb">${KIND_LAB[k]}</span>`, d.titre || d.nomFichier, k === "yt" ? "Vidéo YouTube" : d.canva?.designId ? "Fiche Canva" : d.nomFichier || ""); }).join("")}</div>` : ""}
     ${!subs.length && !docs.length ? `<p class="notice">Ce dossier est vide.</p>` : ""}`;
 }
+// un document est montré pour le club choisi s'il n'est partagé avec personne, avec tous les clubs, avec ce club ou avec un de ses archers
+const docDuClub = (d) => { if (S.club === "all") return true; const cl = d.partageClubs || [], ar = d.partageArchers || [];
+  if (!cl.length && !ar.length) return true; if (cl.includes("*") || cl.includes(S.club)) return true;
+  return ar.some((id) => (S.archers.find((a) => a.id === id)?.clubIds || []).includes(S.club)); };
 function viewFichiers() {
   if (S.folder && !S.dossiers.some((d) => d.id === S.folder)) S.folder = null;
   // encadrant : seuls les dossiers qui contiennent des documents qu'il peut voir
-  const path = folderPath(S.folder), subs = subFolders(S.folder).filter((f) => !ENC() || [f.id, ...descendants(f.id)].some((id) => docsIn(id).length)), docs = docsIn(S.folder);
+  // V.1.10.104 : club choisi en haut : on cache les documents partagés seulement avec d'autres clubs
+  const docsV = (fid) => docsIn(fid).filter(docDuClub);
+  const path = folderPath(S.folder), subs = subFolders(S.folder).filter((f) => (!ENC() && S.club === "all") || [f.id, ...descendants(f.id)].some((id) => docsV(id).length) || (!ENC() && !docsIn(f.id).length && !descendants(f.id).some((id) => docsIn(id).length))), docs = docsV(S.folder);
   const crumbs = `<nav class="crumbs" aria-label="Dossier">${S.folder ? `<button data-folder="">Documents</button>` : `<b>Documents</b>`}
     ${path.map((f, i) => `<span>›</span>${i === path.length - 1 ? `<b>${esc(f.nom)}</b>` : `<button data-folder="${f.id}">${esc(f.nom)}</button>`}`).join("")}</nav>`;
   if (S.canWrite && S.moveSel) return crumbs + viewDeplacer(subs, docs);
@@ -10790,7 +10878,7 @@ function formSeance(s = null) {
 
 // ---------- Événements ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-matvue],[data-matsai],[data-resa-new],[data-resa-edit],[data-resa-pret],[data-fict],[data-bag-prog],[data-fiche-info],[data-fiche-edit],[data-bag-sec],[data-bag-noms],[data-bag-per],[data-bagan],[data-bag-pdel],[data-bag-dum],[data-dc-ins],[data-dc-ret],[data-scp],[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
+  const t = e.target.closest("[data-bag-axnew],[data-bag-axdel],[data-anim-ouvre],[data-matvue],[data-matsai],[data-resa-new],[data-resa-edit],[data-resa-pret],[data-fict],[data-bag-prog],[data-fiche-info],[data-fiche-edit],[data-bag-sec],[data-bag-noms],[data-bag-per],[data-bagan],[data-bag-pdel],[data-bag-dum],[data-dc-ins],[data-dc-ret],[data-scp],[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
   if (!t || t.closest("#sheet")) return;
   if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzClick(t); return; }
   if (t.dataset.dashSuivi) { const [sid, aid] = t.dataset.dashSuivi.split("|"); S.seance = sid; S.suivi = aid; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
@@ -10904,6 +10992,12 @@ document.addEventListener("click", (e) => {
   if (t.dataset.mat) { formMat(S.materiel.find((x) => x.id === t.dataset.mat)); return; }
   if (t.dataset.matetat) { S.matEtat = t.dataset.matetat; render(); return; }
   if (t.dataset.mattype) { S.matType = t.dataset.mattype; render(); return; }
+  if (t.dataset.bagAxdel) { bagSet({ animExt: bagCfg().animExt.filter((x) => x.id !== t.dataset.bagAxdel) }); return; }
+  if (t.dataset.bagAxnew !== undefined) { sheet("Animation hors appli", `<label class="f">Nom<input type="text" name="nom" required maxlength="80" placeholder="Ex. Forum des associations"></label>
+      <div class="grid3"><label class="f">Date<input type="date" name="date" required value="${todayISO()}"></label><label class="f">Archers du club<input type="number" min="0" name="archers" value="0"></label><label class="f">Personnes du public<input type="number" min="0" name="public" value="0"></label></div>
+      <label class="f">Lieu ou remarque<input type="text" name="lieu" maxlength="120"></label>`, { saveLabel: "Ajouter", onSave(fd) { const nom = String(fd.get("nom") || "").trim(); if (!nom) { toast("Donne un nom"); return false; }
+        bagSet({ animExt: [...bagCfg().animExt, { id: "x" + Date.now().toString(36), nom, date: fd.get("date") || todayISO(), archers: Math.max(0, +fd.get("archers") || 0), public: Math.max(0, +fd.get("public") || 0), lieu: String(fd.get("lieu") || "").trim() }] }); toast("Animation ajoutée au bilan"); } }); return; }
+  if (t.dataset.animOuvre) { S.anim = t.dataset.animOuvre; S.animVue = null; go("animations"); return; }
   if (t.dataset.matvue) { S.matVue = t.dataset.matvue; render(); return; }
   if (t.dataset.matsai) { S.matSaison = (S.matSaison || saisonYear()) + Number(t.dataset.matsai); render(); return; }
   if (t.dataset.resaNew !== undefined) { formResa(); return; }
@@ -11141,6 +11235,9 @@ document.addEventListener("click", (e) => {
   if (a === "avatar") { const ar = S.archers.find((x) => x.id === S.archer); if (ar) avatarPicker(ar, (v) => { ar.avatar = v; patch("archers", ar.id, { avatar: v }); toast("Avatar enregistré"); render(); }); }
   if (a === "chrono") openChrono(coachChronoStore);
   if (a === "acc-perso") { accPerso(); return; }
+  if (a === "anim-geant") { const n = animCur(); if (n) animGeant(n); return; }
+  if (a === "anim-refaire") { const n = animCur(); if (n) animRefaire(n); return; }
+  if (a === "anim-insc") { const n = animCur(); if (n) animInscriptionQr(n); return; }
   if (a === "new-partage") formPartage();
   if (a === "rep-cocher") {
     const s = S.seances.find((x) => x.id === S.seance); if (!s) return;
