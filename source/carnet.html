@@ -644,6 +644,14 @@ svg.chart .szl { stroke: var(--line-2, var(--line)); stroke-dasharray: 3 3; }
 .ag-list li.p1 { background: rgba(249,190,59,.35); } .ag-list li.p2 { background: rgba(203,213,225,.28); } .ag-list li.p3 { background: rgba(205,127,50,.32); }
 .ag-r { text-align: center; font-weight: 800; } .ag-n small { display: block; font-size: .5em; opacity: .75; } .ag-v { font-variant-numeric: tabular-nums; font-size: 1.15em; }
 .ag-vide { font-size: min(4vh, 3vw); opacity: .85; margin-top: 3vh; }
+/* V.1.10.105 : projection dans une autre fenêtre (chrono réduit, télécommande du bilan) */
+.chrono.ch-mini { inset: auto 12px calc(12px + env(safe-area-inset-bottom)) auto; width: min(320px, calc(100vw - 24px)); border-radius: 18px; padding: 10px 12px; gap: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.45); overflow: hidden; }
+.chrono.ch-mini .ch-top b, .chrono.ch-mini .ch-help { display: none; } .chrono.ch-mini .ch-top .btn { min-height: 34px; padding: 4px 10px; font-size: .85rem; }
+.chrono.ch-mini .ch-face { min-height: 0; gap: 2px; } .chrono.ch-mini .ch-big { font-size: 3.4rem; } .chrono.ch-mini .ch-ph { font-size: .9rem; } .chrono.ch-mini .ch-vol { font-size: .85rem; } .chrono.ch-mini .ch-grp { font-size: 1rem; }
+.chrono.ch-mini .ch-acts { gap: 6px; } .chrono.ch-mini .ch-acts .btn { min-height: 42px; min-width: 0; font-size: .9rem; padding: 6px 10px; } .chrono.ch-mini .ch-go { min-width: 0 !important; }
+.chrono.ch-proj { justify-content: center; }
+.proj-remote { position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 55; display: flex; gap: 6px; align-items: center; background: #0B1F3A; color: #fff; padding: 8px 10px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.proj-remote .btn { min-height: 38px; padding: 4px 12px; } .proj-remote span { font-variant-numeric: tabular-nums; min-width: 52px; text-align: center; }
 /* V.1.10.103 : matériel (vues, réservations, bilan) */
 .mat-vues { margin-bottom: 8px; } .mat-resa { color: var(--accent, #b45309); font-weight: 600; white-space: nowrap; }
 .resa-items { max-height: 40vh; overflow: auto; }
@@ -3303,12 +3311,25 @@ const bagSet = (obj) => { const cur = (prm().bilansAG || {})[S.club] || {}; S.ba
   if (obj.partenaires?.length && !(cur.partenaires || []).length && Array.isArray(cur.sections) && !cur.sections.includes("partenaires")) obj.sections = [...cur.sections, "partenaires"]; setParam({ bilansAG: { [S.club]: { ...cur, ...obj } } }); render(); };
 function bagShow(i0 = 0) {
   const cfg = bagCfg(), sl = bagSlides(bagData(bagPeriode(cfg)), cfg); if (!sl.length) return;
-  let i = i0; const el = document.createElement("div"); el.className = "bag-show"; el.tabIndex = -1;
-  const draw = () => { el.innerHTML = `${sl[i].html}<div class="bag-nav"><button data-bn="-1" aria-label="Diapo précédente">‹</button><span>${i + 1} / ${sl.length}</span><button data-bn="1" aria-label="Diapo suivante">›</button><button data-bn="x" aria-label="Fermer">✕</button></div>`; };
-  const close = () => { document.removeEventListener("keydown", key); document.documentElement.style.overflow = ""; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); el.remove(); };
+  let i = i0, fini = false, rem = null;
+  const P = projOuvrir("bilan", "Bilan pour l'AG", { onClick: (e) => clic(e, P.w), onKey: (e) => key(e), onClose: () => close() });
+  const el = (P ? P.w.document : document).createElement("div"); el.className = "bag-show"; el.tabIndex = -1;
+  const draw = () => { el.innerHTML = `${sl[i].html}<div class="bag-nav"><button data-bn="-1" aria-label="Diapo précédente">‹</button><span>${i + 1} / ${sl.length}</span><button data-bn="1" aria-label="Diapo suivante">›</button><button data-bn="x" aria-label="Fermer">✕</button></div>`;
+    if (rem) rem.querySelector("span").textContent = `${i + 1} / ${sl.length}`; };
+  function close() { if (fini) return; fini = true;
+    if (P) { rem?.remove(); P.fermer(); return; }
+    document.removeEventListener("keydown", key); document.documentElement.style.overflow = ""; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); el.remove(); }
   const go = (d) => { i = Math.max(0, Math.min(sl.length - 1, i + d)); draw(); };
-  const key = (e) => { if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); go(1); } else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); go(-1); } else if (e.key === "Escape") close(); };
-  el.addEventListener("click", (e) => { const b = e.target.closest("[data-bn]"); if (b) { b.dataset.bn === "x" ? close() : go(Number(b.dataset.bn)); return; } go(e.clientX < window.innerWidth / 3 ? -1 : 1); });
+  function key(e) { if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); go(1); } else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); go(-1); } else if (e.key === "Escape") close(); }
+  function clic(e, w = window) { const b = e.target.closest("[data-bn]"); if (b) { b.dataset.bn === "x" ? close() : go(Number(b.dataset.bn)); return; } go(e.clientX < w.innerWidth / 3 ? -1 : 1); }
+  if (P) {
+    // la projection est dans l'autre fenêtre ; ici, une petite télécommande qui ne gêne pas l'appli
+    P.root.appendChild(el); rem = document.createElement("div"); rem.className = "proj-remote";
+    rem.innerHTML = `<b>📺 Bilan AG</b><button class="btn" data-pr="-1" aria-label="Diapo précédente">‹</button><span></span><button class="btn" data-pr="1" aria-label="Diapo suivante">›</button><button class="btn" data-pr="x" aria-label="Arrêter la projection">✕</button>`;
+    rem.addEventListener("click", (e) => { const b = e.target.closest("[data-pr]"); if (!b) return; b.dataset.pr === "x" ? close() : go(Number(b.dataset.pr)); });
+    document.body.appendChild(rem); draw(); return;
+  }
+  el.addEventListener("click", (e) => clic(e));
   document.addEventListener("keydown", key); document.documentElement.style.overflow = "hidden"; document.body.appendChild(el); draw(); el.focus();
   if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
   document.addEventListener("fullscreenchange", function fc() { if (!document.fullscreenElement && document.body.contains(el)) { document.removeEventListener("fullscreenchange", fc); close(); } });
@@ -4837,6 +4858,33 @@ function avatarPicker(a, onPick) {
   });
   draw();
 }
+// ---------- V.1.10.105 : fenêtre de projection (vidéoprojecteur) séparée, pour garder l'appli libre ----------
+// Sur tablette (écran dupliqué), on garde le plein écran dans l'appli.
+const projTactile = () => matchMedia("(pointer: coarse)").matches && !matchMedia("(pointer: fine)").matches;
+const PROJ = {};
+function projOuvrir(cle, titre, { onClick, onKey, onClose } = {}) {
+  if (projTactile()) return null;
+  let w = PROJ[cle]?.w && !PROJ[cle].w.closed ? PROJ[cle].w : null;
+  if (!w) { try { w = window.open("", "carnet-proj-" + cle, "popup,width=1280,height=720"); } catch (e) { w = null; } }
+  if (!w) return null;
+  const id = Date.now() + Math.random(), d = w.document; PROJ[cle] = { w, id };
+  d.open(); d.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(titre)} · projection</title>${[...document.querySelectorAll("style")].map((x) => x.outerHTML).join("")}
+    <style>html,body{margin:0;height:100%;background:#0B1F3A;overflow:hidden}.proj-fs{position:fixed;right:12px;top:12px;z-index:100000;opacity:.25}.proj-fs:hover{opacity:1}:fullscreen .proj-fs{display:none}</style></head><body><div id="proj"></div><button class="btn proj-fs" id="proj-fs">⛶ Plein écran (F)</button></body></html>`); d.close();
+  [...document.documentElement.attributes].forEach((a) => { if (a.name !== "style") d.documentElement.setAttribute(a.name, a.value); });
+  const fs = () => { if (d.fullscreenElement) d.exitFullscreen().catch(() => {}); else d.documentElement.requestFullscreen?.().catch(() => {}); };
+  d.getElementById("proj-fs").addEventListener("click", fs);
+  d.addEventListener("click", (e) => { if (!e.target.closest("#proj-fs")) onClick?.(e); });
+  d.addEventListener("keydown", (e) => { if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey) { e.preventDefault(); fs(); return; } onKey?.(e); });
+  const tm = setInterval(() => { if (PROJ[cle]?.id !== id) return clearInterval(tm); if (w.closed) { clearInterval(tm); delete PROJ[cle]; onClose?.(); } }, 700);
+  projPlacer(w); try { w.focus(); } catch (e) {}
+  toast("Ouvert dans une autre fenêtre : glisse-la sur l'écran du vidéoprojecteur, puis touche F pour le plein écran");
+  return { w, root: d.getElementById("proj"), fermer: () => { clearInterval(tm); if (PROJ[cle]?.id === id) delete PROJ[cle]; try { w.close(); } catch (e) {} } };
+}
+// si l'ordinateur a deux écrans et que le navigateur le permet, la fenêtre va toute seule sur l'autre écran
+async function projPlacer(w) {
+  try { if (!window.getScreenDetails) return; const sd = await window.getScreenDetails(), autre = sd.screens.find((x) => x !== sd.currentScreen); if (!autre || w.closed) return;
+    w.moveTo(autre.availLeft, autre.availTop); w.resizeTo(autre.availWidth, autre.availHeight); } catch (e) { /* autorisation refusée : on glisse la fenêtre à la main */ }
+}
 // ---------- Chrono d'entraînement (feux et signaux comme en concours, réglages personnalisés) ----------
 const CHRONO_DEF = [
   { nom: "Salle · 3 flèches", prep: 10, tir: 120, orange: 30, volees: 10, vagues: 1, alterner: false, pause: 0, son: true },
@@ -4848,7 +4896,12 @@ const CHRONO_DEF = [
 // store : { list() → réglages perso, save(liste) }
 function openChrono(store) {
   const mine = () => store.list() || [], all = () => [...CHRONO_DEF, ...mine()];
-  let cfg = { ...(all().find((c) => c.nom === store.last?.()) || CHRONO_DEF[0]) }, st = null, timer = null, ac = null, lock = null, editing = false;
+  let cfg = { ...(all().find((c) => c.nom === store.last?.()) || CHRONO_DEF[0]) }, st = null, timer = null, ac = null, lock = null, editing = false, proj = null, projEl = null;
+  // V.1.10.105 : projection dans une autre fenêtre ; ici le chrono se réduit en petite carte
+  const mirror = () => { if (!projEl) return; if (el.dataset.col) projEl.dataset.col = el.dataset.col; else delete projEl.dataset.col; const f = el.querySelector(".ch-face"); if (f) projEl.innerHTML = f.outerHTML; };
+  const projeter = () => { if (proj) { proj.fermer(); proj = projEl = null; el.classList.remove("ch-mini"); draw(); return; }
+    proj = projOuvrir("chrono", "Chrono", { onKey: (e) => chKeyDo(e), onClose: () => { proj = projEl = null; el.classList.remove("ch-mini"); draw(); } }); if (!proj) { plein(true); return; }
+    projEl = proj.w.document.createElement("div"); projEl.className = "chrono ch-full ch-proj"; proj.root.appendChild(projEl); editing = false; el.classList.add("ch-mini"); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); el.classList.remove("ch-full"); draw(); };
   const el = document.createElement("div"); el.className = "chrono"; document.body.appendChild(el);
   const beep = (n) => {
     if (!cfg.son) return;
@@ -4881,11 +4934,13 @@ function openChrono(store) {
     if (gb) { gb.hidden = !g || st.phase === "fin" || st.phase === "cibles"; gb.textContent = g; }
     el.querySelector(".ch-ph").textContent = { prep: `Préparation${g ? " · " + g : ""} — au pas de tir`, tir: `Tir${g ? " · " + g : ""}${l <= cfg.orange ? " — dernières secondes" : ""}`, cibles: "Aux cibles : on va chercher les flèches", fin: "Entraînement terminé" }[st.phase] || "";
     el.querySelector(".ch-vol").textContent = st.phase === "fin" ? `${cfg.volees} volées tirées` : `Volée ${st.v + 1} / ${cfg.volees}`;
+    mirror();
   }
   function draw() {
     const run = !!st && st.phase !== "fin";
-    el.innerHTML = `<div class="ch-top"><b>⏱ Chrono</b><span class="grow"></span><button class="btn" data-ch="full" aria-label="${el.classList.contains("ch-full") ? "Quitter le plein écran" : "Plein écran"}">${el.classList.contains("ch-full") ? "⤡ Réduire" : "⛶ Plein écran"}</button>${run ? "" : `<button class="btn" data-ch="set">${editing ? "Fermer les réglages" : "Réglages"}</button>`}<button class="btn" data-ch="close" aria-label="Fermer le chrono">✕</button></div>
-      ${run ? "" : `<div class="chips ch-presets">${all().map((c) => `<button class="chip" data-chp="${esc(c.nom)}" aria-pressed="${c.nom === cfg.nom}">${esc(c.nom)}</button>`).join("")}</div>`}
+    const mini = el.classList.contains("ch-mini");
+    el.innerHTML = `<div class="ch-top"><b>⏱ Chrono</b><span class="grow"></span>${projTactile() ? "" : `<button class="btn" data-ch="proj" aria-label="${proj ? "Arrêter la projection" : "Projeter dans une autre fenêtre"}">${proj ? "📺 Arrêter" : "📺 Projeter"}</button>`}${mini ? "" : `<button class="btn" data-ch="full" aria-label="${el.classList.contains("ch-full") ? "Quitter le plein écran" : "Plein écran"}">${el.classList.contains("ch-full") ? "⤡ Réduire" : "⛶ Plein écran"}</button>`}${run || mini ? "" : `<button class="btn" data-ch="set">${editing ? "Fermer les réglages" : "Réglages"}</button>`}<button class="btn" data-ch="close" aria-label="Fermer le chrono">✕</button></div>
+      ${run || mini ? "" : `<div class="chips ch-presets">${all().map((c) => `<button class="chip" data-chp="${esc(c.nom)}" aria-pressed="${c.nom === cfg.nom}">${esc(c.nom)}</button>`).join("")}</div>`}
       ${editing && !run ? `<form class="ch-form" id="ch-form">
         <div class="grid4"><label class="f">Préparation (s)<input type="number" min="0" name="prep" value="${cfg.prep}"></label><label class="f">Temps de tir (s)<input type="number" min="5" name="tir" value="${cfg.tir}"></label>
           <label class="f">Orange à (s restantes)<input type="number" min="0" name="orange" value="${cfg.orange}"></label><label class="f">Volées<input type="number" min="1" max="60" name="volees" value="${cfg.volees}"></label></div>
@@ -4899,7 +4954,7 @@ function openChrono(store) {
       <div class="ch-acts">${!st || st.phase === "fin" ? `<button class="btn primary ch-go" data-ch="start">${st ? "Recommencer" : "▶ Démarrer"}</button>`
         : `<button class="btn" data-ch="pause">${st.pauseAt ? "▶ Reprendre" : "⏸ Pause"}</button><button class="btn primary ch-go" data-ch="next">${st.phase === "cibles" ? "Volée suivante ▶" : st.phase === "tir" ? "Tout le monde a fini ⏭" : "Commencer le tir ⏭"}</button><button class="btn danger" data-ch="stop">Arrêter</button>`}</div>
       <span class="tirline ch-help">Rouge : préparation (2 signaux). Vert : tir (1 signal), orange pour les dernières secondes. 3 signaux : aux cibles.</span>`;
-    paint();
+    paint(); mirror();
     const f = el.querySelector("#ch-form");
     if (f) f.addEventListener("submit", (ev) => { ev.preventDefault(); const fd = new FormData(f), n = (fd.get("nom") || "").trim() || "Mon réglage";
       const c = { nom: n, prep: +fd.get("prep") || 0, tir: Math.max(5, +fd.get("tir") || 120), orange: Math.max(0, +fd.get("orange") || 0), volees: Math.max(1, Math.min(60, +fd.get("volees") || 1)), vagues: +fd.get("vagues") === 2 ? 2 : 1, alterner: fd.get("alterner") === "1", pause: +fd.get("pause") || 0, son: fd.get("son") === "1" };
@@ -4910,7 +4965,8 @@ function openChrono(store) {
     const b = ev.target.closest("[data-ch],[data-chp]"); if (!b) return;
     if (b.dataset.chp) { cfg = { ...all().find((c) => c.nom === b.dataset.chp) }; store.setLast?.(cfg.nom); st = null; draw(); return; }
     const a = b.dataset.ch;
-    if (a === "close") { clearInterval(timer); wake(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); document.removeEventListener("keydown", chKey); el.remove(); return; }
+    if (a === "proj") { projeter(); return; }
+    if (a === "close") { proj?.fermer(); proj = projEl = null; clearInterval(timer); wake(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); document.removeEventListener("keydown", chKey); el.remove(); return; }
     if (a === "full") { plein(!el.classList.contains("ch-full")); return; }
     if (a === "set") { editing = !editing; draw(); return; }
     if (a === "del") { store.save(mine().filter((x) => x.nom !== cfg.nom)); cfg = { ...CHRONO_DEF[0] }; editing = false; draw(); return; }
@@ -4927,12 +4983,13 @@ function openChrono(store) {
     draw();
   }
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && el.classList.contains("ch-full") && document.body.contains(el)) { el.classList.remove("ch-full"); draw(); } });
-  function chKey(e) {
+  function chKey(e) { if (el.classList.contains("ch-mini")) return; chKeyDo(e); }
+  function chKeyDo(e) {
     if (!document.body.contains(el) || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     const k = e.key.toLowerCase(), clic = (n) => { const b = el.querySelector(`[data-ch="${n}"]`); if (b) { e.preventDefault(); b.click(); } };
     if (k === " " || k === "enter") clic(st && st.phase !== "fin" ? "next" : "start");
     else if (k === "p") clic("pause");
-    else if (k === "f") { e.preventDefault(); plein(!el.classList.contains("ch-full")); }
+    else if (k === "f" && !proj) { e.preventDefault(); plein(!el.classList.contains("ch-full")); }
   }
   document.addEventListener("keydown", chKey);
   draw();
@@ -6638,7 +6695,10 @@ function animRefaire(a) {
 }
 // classement géant en plein écran (projection), mis à jour tout seul
 function animGeant(a0) {
-  const el = document.createElement("div"); el.className = "an-geant"; document.body.appendChild(el); let tri = animEquipes(a0).length ? "equipe" : "indiv";
+  let tri = animEquipes(a0).length ? "equipe" : "indiv", tm = null, fini = false;
+  const clic = (e) => { const b = e.target.closest("[data-ag]"); if (!b) return; if (b.dataset.ag === "x") fermer(); else { tri = tri === "equipe" ? "indiv" : "equipe"; draw(); } };
+  const P = projOuvrir("geant", "Classement — " + (a0.nom || "Animation"), { onClick: clic, onKey: (e) => { if (e.key === "Escape") fermer(); }, onClose: () => fermer() });
+  const el = (P ? P.w.document : document).createElement("div"); el.className = "an-geant";
   const draw = () => {
     const a = S.animations.find((x) => x.id === a0.id) || a0, eqs = animEquipes(a), vu = ptsVus(), cls = a.classement !== false;
     const r = tri === "equipe" && eqs.length ? animRangs(eqs, (e) => equipeTotal(a, e)).map((o) => ({ nom: o.x.nom, sub: `${o.x.membres.length} archers`, v: o.v, rang: o.rang }))
@@ -6647,9 +6707,10 @@ function animGeant(a0) {
       ${!vu ? `<p class="ag-vide">🔒 Les points sont cachés. Tape le code des points dans l'animation pour les afficher.</p>` : !r.length ? `<p class="ag-vide">Pas encore de score.</p>`
       : `<ol class="ag-list">${r.slice(0, 12).map((o) => `<li class="${cls && o.rang <= 3 ? "p" + o.rang : ""}"><span class="ag-r">${cls ? (o.rang === 1 ? "🥇" : o.rang === 2 ? "🥈" : o.rang === 3 ? "🥉" : o.rang) : ""}</span><span class="ag-n">${esc(o.nom)}${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</span><b class="ag-v">${o.v}</b></li>`).join("")}</ol>${r.length > 12 ? `<p class="ag-vide">… et ${r.length - 12} autres</p>` : ""}`}`;
   };
-  const tm = setInterval(() => { if (!document.body.contains(el)) return clearInterval(tm); draw(); }, 3000);
-  const fermer = () => { clearInterval(tm); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); el.remove(); };
-  el.addEventListener("click", (e) => { const b = e.target.closest("[data-ag]"); if (!b) return; if (b.dataset.ag === "x") fermer(); else { tri = tri === "equipe" ? "indiv" : "equipe"; draw(); } });
+  function fermer() { if (fini) return; fini = true; clearInterval(tm); if (P) { P.fermer(); return; } if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); el.remove(); }
+  tm = setInterval(() => { if (fini) return clearInterval(tm); draw(); }, 3000);
+  if (P) { P.root.appendChild(el); draw(); return; }
+  document.body.appendChild(el); el.addEventListener("click", clic);
   document.addEventListener("fullscreenchange", function fc() { if (!document.fullscreenElement && document.body.contains(el)) { document.removeEventListener("fullscreenchange", fc); fermer(); } });
   draw(); if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
 }
