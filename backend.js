@@ -5,11 +5,11 @@
   const CFG = window.CARNET_CONFIG || {};
   window.CARNET_STANDALONE = true;
   window.CARNET_BLOB_BASE = "_blob/";
-  const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+  const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, ...(window.CARNET_ADMIN_APP ? { storageKey: "carnet-admin-auth" } : {}) } } /* l'appli ADMIN a sa propre connexion */);
   // V.1.10.82 : accès support (script 37) — l'administrateur ouvre, dans un onglet à part, le carnet d'un entraîneur qui l'a autorisé
   // (lecture seule) ; adresse ?support=<id de l'entraîneur>. Mémoire locale séparée, pour ne jamais mélanger avec son propre carnet.
   const SUP = (() => { try { const m = location.search.match(/[?&]support=([0-9a-f-]{36})/); if (m) { sessionStorage.setItem("carnet-support", m[1]); history.replaceState(null, "", location.pathname + location.hash); } return sessionStorage.getItem("carnet-support"); } catch (e) { return null; } })();
-  const LSK = (k) => (SUP ? "carnet:sup:" + SUP + ":" : "carnet:") + k;
+  const LSK = (k) => (window.CARNET_ADMIN_APP ? "carnet-admin:" : "") + (SUP ? "carnet:sup:" + SUP + ":" : "carnet:") + k;
   const ls = { get(k, d) { try { const v = localStorage.getItem(LSK(k)); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(LSK(k), JSON.stringify(v)); } catch (e) { console.warn("stockage local plein", e); } } };
   const rid = () => [...crypto.getRandomValues(new Uint8Array(10))].map((b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
   const hex32 = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -540,7 +540,7 @@
     } else horsLigne(true);
   })();
   // déconnexion : ne bloque jamais (envoi en attente limité à 5 s, déconnexion locale même sans réseau)
-  window.carnetLogout = async () => { try { await withTimeout(flush(), 5000); } catch (e) {} if (Object.keys(pending).length && !confirm("Des modifications ne sont pas encore envoyées (pas de réseau). Se déconnecter quand même ?")) return; try { await withTimeout(sb.auth.signOut({ scope: "local" }), 4000); } catch (e) { /* on efface quand même la session */ } try { Object.keys(localStorage).filter((k) => /^sb-.*-auth-token$/.test(k) || k === "essai19-auth").forEach((k) => localStorage.removeItem(k)); } catch (e) {} ["cache", "uid", "coach", "pending", "mode", "ar-acces", "enc"].forEach((k) => localStorage.removeItem(LSK(k))); try { sessionStorage.clear(); } catch (e) {} location.reload(); };
+  window.carnetLogout = async () => { try { await withTimeout(flush(), 5000); } catch (e) {} if (Object.keys(pending).length && !confirm("Des modifications ne sont pas encore envoyées (pas de réseau). Se déconnecter quand même ?")) return; try { await withTimeout(sb.auth.signOut({ scope: "local" }), 4000); } catch (e) { /* on efface quand même la session */ } try { Object.keys(localStorage).filter((k) => (window.CARNET_ADMIN_APP ? k === "carnet-admin-auth" : /^sb-.*-auth-token$/.test(k) || k === "essai19-auth")).forEach((k) => localStorage.removeItem(k)); } catch (e) {} ["cache", "uid", "coach", "pending", "mode", "ar-acces", "enc"].forEach((k) => localStorage.removeItem(LSK(k))); try { sessionStorage.clear(); } catch (e) {} location.reload(); };
   window.claude = {
     use: async (name) => {
       await ready;

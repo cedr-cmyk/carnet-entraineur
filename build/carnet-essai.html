@@ -1099,7 +1099,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.107.13", date: "2026-12-14", site: "1.10.106", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.108.14", date: "2026-12-17", site: "1.10.107", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -3570,12 +3570,14 @@ const TABS = [["accueil", "Accueil"], ["seances", "Séances"], ["archers", "Arch
 // Même code et mêmes données que le carnet, ouvert depuis admin/ : seulement l'administration, avec son nom et son logo.
 // Le carnet, lui, n'a plus ces parties (onglet Admin, Partenaires, Noisettes, réglage des badges, comptes, Canva).
 const APP_ADMIN = !!window.CARNET_ADMIN_APP;
+// V.1.10.108 : l'appli ADMIN a sa propre adresse (une seule, branchée sur la version de tous les jours)
+const ADMIN_HOME = window.CARNET_ADMIN_HOME || "https://cedr-cmyk.github.io/carnet-admin-DUMOULIN-ARCHERY/";
 const ADMIN_TABS = [["admin", "Tableau de bord"], ["retours", "★ Partenaires et badges"], ["noisettes", "🌰 Noisettes"], ["comptes", "👤 Comptes"], ["docsadm", "📄 Documents"], ["themes", "🖌 Thèmes et apparence"], ["canva", "🎨 Canva"], ["prevenir", "📣 Prévenir"], ["donnees", "💾 Données"]];
 let admMarque = false;
 function marqueAdmin() {
   if (!APP_ADMIN || admMarque) return; const b = document.querySelector(".brand"); if (!b) return; admMarque = true;
   document.documentElement.dataset.app = "admin"; styleAdmin();
-  b.querySelector(".logo")?.replaceWith(Object.assign(document.createElement("img"), { src: "admin/icon-192.png", alt: "", width: 38, height: 38, style: "border-radius:10px;background:#fff;flex:none" }));
+  b.querySelector(".logo")?.replaceWith(Object.assign(document.createElement("img"), { src: ADMIN_HOME + "icon-192.png", alt: "", width: 38, height: 38, style: "border-radius:10px;background:#fff;flex:none" }));
   const h = b.querySelector("h1"); if (h) h.innerHTML = "Carnet Dumoulin Archery <em>ADMIN</em>";
   b.querySelector('[data-act="chrono"]')?.remove();
   const tb = document.createElement("button"); tb.type = "button"; tb.className = "btn top-chrono adm-theme";
@@ -3632,7 +3634,7 @@ function styleAdmin() {
   if (!APP_ADMIN || document.getElementById("admin-style")) return;
   const st = document.createElement("style"); st.id = "admin-style"; st.textContent = ADMIN_CSS; document.head.appendChild(st);
 }
-const urlCarnet = (q = "") => location.origin + location.pathname.replace(/admin\/?$/, "") + q;
+const urlCarnet = (q = "") => (APP_ADMIN ? new URL("./", document.baseURI).href : location.origin + location.pathname.replace(/admin\/?$/, "")) + q;
 function viewThemesAdmin() {
   const ro = S.canWrite ? "" : "disabled", lie = (monAcces || []).length;
   if (monAcces === null && window.carnetAcces?.moi) { monAcces = []; chargerMonAcces(); }
@@ -10140,7 +10142,7 @@ function viewData(seul) {
     <div class="card"><label class="f" for="pr-nom">Ton prénom ou nom (affiché en haut du carnet)<input type="text" id="pr-nom" data-prm="nom" value="${esc(p.nom)}" placeholder="Ex. Cédric" ${ro}></label></div>
     ${monEspaceCard()}
     ${supportCoachCard(false)}
-    ${APP_ADMIN && adminOrdi() ? `<h2 class="sec">Administration</h2><div class="card"><span class="tirline" style="margin:0">Espaces entraîneurs, maintenance, partenaires et badges, noisettes, comptes, documents pour les entraîneurs et Canva sont dans l'appli <b>Carnet Dumoulin Archery ADMIN</b>, sur ordinateur.</span><div class="bar"><a class="btn primary" href="admin/" target="_blank" rel="noopener">🛡 Ouvrir Carnet Dumoulin Archery ADMIN</a></div></div>` : ""}
+    ${APP_ADMIN && adminOrdi() ? `<h2 class="sec">Administration</h2><div class="card"><span class="tirline" style="margin:0">Espaces entraîneurs, maintenance, partenaires et badges, noisettes, comptes, documents pour les entraîneurs et Canva sont dans l'appli <b>Carnet Dumoulin Archery ADMIN</b>, sur ordinateur.</span><div class="bar"><a class="btn primary" href="${ADMIN_HOME}" target="_blank" rel="noopener">🛡 Ouvrir Carnet Dumoulin Archery ADMIN</a></div></div>` : ""}
     ${ENC() || !APP_ADMIN ? "" : prevenirCard()}
     ${window.carnetLogout ? `<div class="card"><div class="bar"><span class="tirline">Connecté à ton compte du carnet sur cet appareil.</span><span class="grow"></span><button class="btn" data-act="logout">Se déconnecter</button></div></div>` : ""}
     <h2 class="sec">Affichage sur cet appareil</h2>
