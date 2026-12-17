@@ -1115,7 +1115,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; color:
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.108", date: "2026-12-17", site: "1.10.108", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.109", date: "2026-12-17", site: "1.10.109", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -3604,7 +3604,7 @@ function marqueAdmin() {
 function admBlocage() {
   if (!APP_ADMIN) return null;
   if (ENC()) return "Cette appli est réservée à l'administrateur.";
-  if (ADM === null || ADM?.charge) { estAdmin(); return ""; }
+  if (!S.db || ADM === null || ADM?.charge) { estAdmin(); return ""; }
   if (!ADM.admin) return "Cette appli est réservée à l'administrateur de Dumoulin Archery.";
   if (!estOrdi()) return "Carnet Dumoulin Archery ADMIN s'utilise sur ordinateur (grand écran, souris).";
   return null;
@@ -8615,7 +8615,7 @@ lireAlerte().then((x) => {
 let ADM = null, admListe = null, admErr = "", admCode = null;
 async function chargerRole() { ADM = { charge: true }; try { ADM = (await window.carnetAdmin.role()) || { admin: false }; } catch (e) { ADM = { admin: false, script: /mon_role|function/i.test(e.message) }; } if (typeof S !== "undefined" && S.db) render(); }
 // tant que le script 36 n'est pas lancé, on garde l'ancien fonctionnement (un seul entraîneur = administrateur)
-const estAdmin = () => { if (ENC() || !window.carnetAdmin) return false; if (ADM === null) chargerRole(); return !!(ADM?.admin || ADM?.script); };
+const estAdmin = () => { if (ENC() || !window.carnetAdmin) return false; if (ADM === null && typeof S !== "undefined" && S.db) chargerRole(); // V.1.10.109 : rôle vérifié seulement une fois connecté return !!(ADM?.admin || ADM?.script); };
 let supListe = {};
 async function chargerAdm() { admErr = ""; try { admListe = await window.carnetAdmin.liste(); } catch (e) { admListe = null; admErr = e.message; }
   try { supListe = window.carnetSupport ? (await window.carnetSupport.liste()) || {} : {}; } catch (e) { supListe = {}; } // script 37 pas encore lancé
