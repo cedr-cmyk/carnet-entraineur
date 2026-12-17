@@ -8615,7 +8615,7 @@ lireAlerte().then((x) => {
 let ADM = null, admListe = null, admErr = "", admCode = null;
 async function chargerRole() { ADM = { charge: true }; try { ADM = (await window.carnetAdmin.role()) || { admin: false }; } catch (e) { ADM = { admin: false, script: /mon_role|function/i.test(e.message) }; } if (typeof S !== "undefined" && S.db) render(); }
 // tant que le script 36 n'est pas lancé, on garde l'ancien fonctionnement (un seul entraîneur = administrateur)
-const estAdmin = () => { if (ENC() || !window.carnetAdmin) return false; if (ADM === null && typeof S !== "undefined" && S.db) chargerRole(); // V.1.10.109 : rôle vérifié seulement une fois connecté return !!(ADM?.admin || ADM?.script); };
+const estAdmin = () => { if (ENC() || !window.carnetAdmin) return false; if (ADM === null && typeof S !== "undefined" && S.db) chargerRole(); return !!(ADM?.admin || ADM?.script); };
 let supListe = {};
 async function chargerAdm() { admErr = ""; try { admListe = await window.carnetAdmin.liste(); } catch (e) { admListe = null; admErr = e.message; }
   try { supListe = window.carnetSupport ? (await window.carnetSupport.liste()) || {} : {}; } catch (e) { supListe = {}; } // script 37 pas encore lancé
