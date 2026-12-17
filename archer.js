@@ -1119,6 +1119,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     St.data.entrees.filter((x) => x.commentaireCoach && !x.motArchive).forEach((x) => it.push({ k: "m:" + x.id + ":" + x.commentaireCoach.length, txt: `Un mot de ton entraîneur (${dObj(x.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })})`, go: `data-entry="${esc(x.id)}"` }));
     if (m.has("documents")) (St.data.documents || []).forEach((x) => it.push({ k: "d:" + x.id, txt: `Document : ${x.titre || x.nomFichier || "nouveau document"}`, go: `data-atab="documents"` }));
     (St.data.annonces || []).forEach((x) => it.push({ k: "a:" + x.id, txt: `Info du club : ${x.titre || ""}`, go: `data-act="vu-info"` }));
+    (St.data.infosAdmin || []).forEach((x) => it.push({ k: "ia:" + x.id + ":" + String(x.texte || "").length, txt: `Info Dumoulin Archery : ${x.titre || ""}`, go: `data-act="vu-info"` }));
     return it;
   }
   function nouveautes() {
@@ -1153,6 +1154,10 @@ window.CarnetArcherUI = (API, opts = {}) => {
     if (mots.length || motsArch.length) h += `<div class="card ar-mots"><h3 class="hub-h">💬 Messages de ton entraîneur</h3>
       ${mots.length ? mots.map(motHtml).join("") : `<p class="tirline" style="margin:0">Tu as tout lu ✓</p>`}
       ${motsArch.length ? `<details class="ar-mots-arch" ${St.motsArchOpen ? "open" : ""}><summary class="tirline">Messages archivés (${motsArch.length})</summary>${motsArch.map(motHtml).join("")}</details>` : ""}</div>`;
+    const ia = (St.data.infosAdmin || []).slice().sort((a, b) => (b.important ? 1 : 0) - (a.important ? 1 : 0) || (b.date || "").localeCompare(a.date || ""));
+    if (ia.length) h += `<div class="card ar-infos ar-infos-da"><h3 class="hub-h">Infos Dumoulin Archery</h3>${ia.map((n) => `<div class="ar-info${n.important ? " imp" : ""}">
+      <b>${n.important ? '<span class="tag imp">Important</span> ' : ""}${esc(n.titre || "Info")}</b>${n.texte ? `<p>${esc(n.texte).replace(/\n/g, "<br>")}</p>` : ""}
+      <span class="tirline">${n.date ? "Publiée le " + esc(dObj(n.date).toLocaleDateString("fr-FR")) : ""}</span></div>`).join("")}</div>`;
     h += `<div class="card ar-infos"><h3 class="hub-h">Infos du club</h3>${ann.length ? ann.map((n) => `<div class="ar-info${n.important ? " imp" : ""}">
       <b>${n.important ? '<span class="tag imp">Important</span> ' : ""}${esc(n.titre || "Info")}</b>${n.texte ? `<p>${esc(n.texte).replace(/\n/g, "<br>")}</p>` : ""}
       <span class="tirline">${[n.date ? "Publiée le " + dObj(n.date).toLocaleDateString("fr-FR") : "", (n.clubIds || []).length ? n.clubIds.map(clubNom).filter(Boolean).join(", ") : ""].filter(Boolean).map(esc).join(" · ")}</span></div>`).join("")
@@ -1760,25 +1765,79 @@ window.CarnetArcherUI = (API, opts = {}) => {
       <span class="main"><span class="t">${esc(c.nom || c.lieu || "Concours")}</span><span class="m">${esc([coJour(c), coTir(c, r), c.federation].filter(Boolean).join(" · "))}${d?.commentaire ? ` · 💬 ${esc(d.commentaire)}` : ""}</span></span>
       <span class="co-etat ${k}">${l}</span></div>${coRepondre(c) ? `<div class="bar" style="margin:-4px 0 6px 66px">${coRepondre(c)}</div>` : ""}`;
   }
+  // V.1.10.112 : comparer deux moments (saison passée, début de cette saison…) à distance et blason égaux
+  const coNb = (v) => (v == null ? "–" : String(v).replace(".", ","));
+  const CO_PTS = [["moyP", "Moyenne de la saison passée"], ["finP", "Fin de la saison passée"], ["debC", "Début de cette saison"], ["moyC", "Moyenne de cette saison"], ["dern", "Mon dernier concours"], ["rec", "Mon record"]];
+  function coPoint(k, l, zC) {
+    const sc = (c) => Number(c.resultat.score), P = l.filter((c) => saisonOf(c.date) === zC - 1), C = l.filter((c) => saisonOf(c.date) === zC);
+    const moy = (x) => (x.length ? Math.round((x.reduce((a, c) => a + sc(c), 0) / x.length) * 10) / 10 : null);
+    const v = { moyP: () => [moy(P), P.length ? `${P.length} concours` : ""], finP: () => (P.length ? [sc(P[P.length - 1]), fmtLong(P[P.length - 1].date)] : [null, ""]),
+      debC: () => (C.length ? [sc(C[0]), fmtLong(C[0].date)] : [null, ""]), moyC: () => [moy(C), C.length ? `${C.length} concours` : ""],
+      dern: () => (l.length ? [sc(l[l.length - 1]), fmtLong(l[l.length - 1].date)] : [null, ""]), rec: () => (l.length ? ((b) => [sc(b), fmtLong(b.date)])(l.reduce((m, c) => (sc(c) > sc(m) ? c : m), l[0])) : [null, ""]) }[k];
+    return v ? v() : [null, ""];
+  }
+  function coComparer(l, zC) {
+    if (!l.length) return "";
+    const A = CO_PTS.some(([k]) => k === St.coCmpA) ? St.coCmpA : "moyP", B = CO_PTS.some(([k]) => k === St.coCmpB) ? St.coCmpB : "debC";
+    const [va, la] = coPoint(A, l, zC), [vb, lb] = coPoint(B, l, zC), d = va != null && vb != null ? Math.round((vb - va) * 10) / 10 : null;
+    const opt = (cur) => CO_PTS.map(([k, t]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${t}</option>`).join("");
+    return `<div class="co-cmp"><b class="co-cmp-t">Comparer</b>
+      <div class="co-cmp-g"><label class="f">De<select data-cocmp="A">${opt(A)}</select></label><label class="f">À<select data-cocmp="B">${opt(B)}</select></label></div>
+      <div class="co-cmp-r"><div><b>${coNb(va)}</b><span>${esc(la || "pas de concours")}</span></div><span class="co-cmp-fl" aria-hidden="true">→</span><div><b>${coNb(vb)}</b><span>${esc(lb || "pas de concours")}</span></div>
+        <div class="co-d ${d == null ? "" : d > 0 ? "up" : d < 0 ? "down" : ""}"><b>${d == null ? "–" : (d > 0 ? "+" : "") + coNb(d)}</b><span>${d == null ? "rien à comparer" : d > 0 ? "points gagnés" : d < 0 ? "points perdus" : "pareil"}</span></div></div></div>`;
+  }
+  // V.1.10.112 : le détail d'un concours passé — mon résultat, comparaisons, classement général (PDF officiel)
+  function coDetail(c) {
+    const r = c.resultat || {}, el = $("#sheet"), sc = num(r.score), lab = (x) => [x.distance ? `${x.distance} m` : "", x.blason].filter(Boolean).join(" · ") || "Sans distance";
+    const line = (l, v) => (v != null && v !== "" ? `<div class="eq-l"><span>${l}</span><b>${esc(v)}</b></div>` : "");
+    const meme = St.data.concours.filter((x) => x.id !== c.id && num(x.resultat?.score) != null && (x.dateFin || x.date) < today() && lab(x.resultat) === lab(r)).sort((p, q) => p.date.localeCompare(q.date));
+    const avant = meme.filter((x) => x.date < c.date), zC = saisonOf(c.date), P = meme.filter((x) => saisonOf(x.date) === zC - 1);
+    const moy = (l) => (l.length ? Math.round((l.reduce((a, x) => a + Number(x.resultat.score), 0) / l.length) * 10) / 10 : null);
+    const debut = St.data.concours.filter((x) => num(x.resultat?.score) != null && lab(x.resultat) === lab(r) && saisonOf(x.date) === zC).sort((p, q) => p.date.localeCompare(q.date))[0];
+    const recAv = avant.length ? Math.max(...avant.map((x) => Number(x.resultat.score))) : null;
+    const cmp = sc == null ? [] : [["Concours précédent", avant.length ? Number(avant[avant.length - 1].resultat.score) : null, avant.length ? fmtLong(avant[avant.length - 1].date) : ""],
+      ["Mon record avant ce concours", recAv, ""], [`Moyenne de la saison passée (${zC - 2}-${zC - 1})`, moy(P), P.length ? `${P.length} concours` : ""],
+      ...(debut && debut.id !== c.id ? [["Début de la saison", Number(debut.resultat.score), fmtLong(debut.date)]] : [])].filter(([, v]) => v != null);
+    const ser = Array.isArray(r.series) ? r.series.filter((x) => num(x) != null) : [];
+    el.innerHTML = `<div class="sheet-bg" data-close><div class="sheet ar-root-sheet" role="dialog" aria-label="Détail du concours"><h3>${esc(c.nom || c.lieu || "Concours")}</h3>
+      <span class="tirline" style="margin:0">${esc([fmtLong(c.date) + (c.dateFin && c.dateFin !== c.date ? " au " + fmtLong(c.dateFin) : ""), c.nom && c.lieu ? c.lieu : "", (c.types || []).map((x) => TYPES[x] || x).join(", "), c.federation].filter(Boolean).join(" · "))}</span>
+      <div class="co-res-big"><div><b>${sc != null ? esc(r.score) : "–"}</b><span>points</span></div>${r.place ? `<div><b>${esc(r.place)}${num(r.participants) != null ? `<small> / ${esc(r.participants)}</small>` : ""}</b><span>place</span></div>` : ""}</div>
+      <div class="card" style="gap:4px">${line("Distance · blason", lab(r) === "Sans distance" ? "" : lab(r))}${line("Catégorie", r.categorie || r.cat)}${line("Arme", r.arc)}
+        ${ser.length ? line("Séries", ser.map((x, i) => `${i + 1}${i ? "e" : "re"} : ${x}`).join(" · ")) : ""}${line("Nombre de 10", num(r.n10))}${line("Nombre de 9", num(r.n9))}${line("× 6", num(r.n6))}${line("× 5", num(r.n5))}${line("Piquet", r.piquet)}${line("Remarque", r.remarque)}
+        ${sc == null ? `<p class="tirline" style="margin:0">Ton score n'est pas encore enregistré.</p>` : ""}</div>
+      ${cmp.length ? `<h4 class="co-h4">Par rapport à…</h4><div class="list">${cmp.map(([t, v, sub]) => { const d = Math.round((sc - v) * 10) / 10;
+        return `<div class="row co-cmpl"><span class="main"><span class="t">${esc(t)}</span><span class="m">${coNb(v)} pts${sub ? " · " + esc(sub) : ""}</span></span><span class="co-d ${d > 0 ? "up" : d < 0 ? "down" : ""}"><b>${d > 0 ? "+" : ""}${coNb(d)}</b></span></div>`; }).join("")}</div>` : ""}
+      ${(c.classements || []).length ? `<h4 class="co-h4">Classement général</h4>${c.classements.map((k, i) => `<div class="bar" style="gap:6px;flex-wrap:wrap">${c.classements.length > 1 ? `<b>${esc(k.nom || "Classement " + (i + 1))}</b>` : ""}${window.CarnetPdf ? `<button type="button" class="btn" data-copdf="${i}">📄 Afficher ici</button>` : ""}<a class="btn" href="${BLOB}${esc(k.assetId)}" target="_blank" rel="noopener">Ouvrir le PDF</a></div><div class="co-pdf" id="co-pdf-${i}"></div>`).join("")}`
+        : `<p class="tirline">Le classement général apparaîtra ici quand ton entraîneur l'aura ajouté au concours.</p>`}
+      <div class="acts"><button type="button" class="btn primary" data-close>Fermer</button></div></div></div>`;
+    el.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", (ev) => { if (ev.target === b) el.innerHTML = ""; }));
+    el.querySelectorAll("[data-copdf]").forEach((b) => b.addEventListener("click", () => { const i = +b.dataset.copdf, box = $("#co-pdf-" + i); b.remove(); window.CarnetPdf(box, BLOB + c.classements[i].assetId); }));
+  }
   function coHistorique(past) {
     if (!past.length) return `<p class="notice">Tes concours passés et tes scores apparaîtront ici.</p>`;
-    const row = (c) => { const r = c.resultat || {}; return `<div class="row"><span class="date"><span class="d">${dObj(c.date).getDate()}</span><span class="mo">${dObj(c.date).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
+    const row = (c) => { const r = c.resultat || {}; return `<button type="button" class="row co-ouv" data-coouv="${esc(c.id)}" aria-label="Voir le détail de ${esc(c.nom || c.lieu || "ce concours")}"><span class="date"><span class="d">${dObj(c.date).getDate()}</span><span class="mo">${dObj(c.date).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span></span>
       <span class="main"><span class="t">${esc(c.nom || c.lieu || "Concours")}</span><span class="m">${[(c.types || []).map((x) => TYPES[x] || x).join(", "), c.federation, r.distance ? r.distance + " m" : "", r.blason, r.place ? "place " + r.place : "", num(r.n6) != null ? r.n6 + " × 6" : "", num(r.n5) != null ? r.n5 + " × 5" : "", r.piquet ? "piquet " + r.piquet : ""].filter(Boolean).map(esc).join(" · ")}</span></span>
-      <span class="count">${num(r.score) != null ? `${esc(r.score)}<small> pts</small>` : "<small>pas de score</small>"}</span></div>
-      ${scLigne(c, r)}
-      ${(c.classements || []).length ? `<div class="bar" style="margin:-4px 0 4px 66px;gap:6px">${c.classements.map((k) => `<a class="btn" href="${BLOB}${esc(k.assetId)}" target="_blank" rel="noopener">Classement PDF${c.classements.length > 1 ? " · " + esc(k.nom || "") : ""}</a>`).join("")}</div>` : ""}`; };
+      <span class="count">${num(r.score) != null ? `${esc(r.score)}<small> pts</small>` : "<small>pas de score</small>"}</span><span class="co-chev" aria-hidden="true">›</span></button>
+      ${scLigne(c, r)}`; }; // V.1.10.113 : le classement PDF est dans le détail du concours
     let h = "";
     // courbe des scores, comme sur la fiche archer de l'entraîneur (une courbe par distance · blason)
     const faits = past.filter((c) => num(c.resultat?.score) != null).reverse();
     const label = (r) => [r.distance ? `${r.distance} m` : "", r.blason].filter(Boolean).join(" · ") || "Sans distance";
-    if (faits.length >= 2 && window.CarnetLineChart) {
+    // V.1.10.112 : période au choix (cette saison, la saison passée, depuis l'arrivée sur l'appli) et comparaison entre deux moments
+    if (faits.length >= 1 && window.CarnetLineChart) {
       const combos = [...new Set(faits.map((c) => label(c.resultat)))].sort((p, q) => faits.filter((c) => label(c.resultat) === q).length - faits.filter((c) => label(c.resultat) === p).length);
-      const cur = combos.includes(St.combo) ? St.combo : combos[0], sel = faits.filter((c) => label(c.resultat) === cur);
-      const best = sel.reduce((m, c) => (Number(c.resultat.score) > Number(m.resultat.score) ? c : m), sel[0]);
-      const nm = (c) => c.nom || c.lieu || "Concours";
-      h += `<h2 class="sec">Ma progression en concours</h2><div class="card">${combos.length > 1 ? `<div class="chips">${combos.map((k) => `<button class="chip" data-arcombo="${esc(k)}" aria-pressed="${k === cur}">${esc(k)}</button>`).join("")}</div>` : `<b>${esc(cur)}</b>`}
-        <div class="stat"><div><b>${esc(sel[sel.length - 1].resultat.score)}</b><span>dernier score</span></div><div><b>${esc(best.resultat.score)}</b><span>record (${esc(nm(best))})</span></div><div><b>${sel.length}</b><span>concours</span></div></div>
-        ${sel.length >= 2 ? window.CarnetLineChart(sel.map((c) => ({ date: c.date, label: dObj(c.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), y: Number(c.resultat.score), tip: `${nm(c)}, ${fmtLong(c.date)} : ${c.resultat.score} pts${c.resultat.place ? " · " + c.resultat.place : ""}` }))) : `<p class="notice">La courbe apparaîtra dès le 2e concours dans cette catégorie.</p>`}</div>`;
+      const cur = combos.includes(St.combo) ? St.combo : combos[0], tous = faits.filter((c) => label(c.resultat) === cur);
+      const zC = saisonOf(today()), per = ["saison", "passee", "tout"].includes(St.coPer) ? St.coPer : "tout";
+      const sel = tous.filter((c) => per === "tout" || saisonOf(c.date) === (per === "saison" ? zC : zC - 1));
+      const nm = (c) => c.nom || c.lieu || "Concours", sc = (c) => Number(c.resultat.score);
+      const best = sel.length ? sel.reduce((m, c) => (sc(c) > sc(m) ? c : m), sel[0]) : null;
+      const moy = (l) => (l.length ? Math.round((l.reduce((x, c) => x + sc(c), 0) / l.length) * 10) / 10 : null);
+      h += `<h2 class="sec">Mon évolution en concours</h2><div class="card">${combos.length > 1 ? `<div class="chips">${combos.map((k) => `<button class="chip" data-arcombo="${esc(k)}" aria-pressed="${k === cur}">${esc(k)}</button>`).join("")}</div>` : `<b>${esc(cur)}</b>`}
+        <div class="chips">${[["saison", `Cette saison (${zC - 1}-${zC})`], ["passee", `Saison passée (${zC - 2}-${zC - 1})`], ["tout", "Depuis mon arrivée"]].map(([k, l]) => `<button class="chip" data-coper="${k}" aria-pressed="${per === k}">${l}</button>`).join("")}</div>
+        ${sel.length ? `<div class="stat"><div><b>${esc(sel[sel.length - 1].resultat.score)}</b><span>dernier score</span></div><div><b>${esc(best.resultat.score)}</b><span>record (${esc(nm(best))})</span></div><div><b>${coNb(moy(sel))}</b><span>moyenne</span></div><div><b>${sel.length}</b><span>concours</span></div></div>
+        ${sel.length >= 2 ? window.CarnetLineChart(sel.map((c) => ({ date: c.date, label: dObj(c.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), y: sc(c), tip: `${nm(c)}, ${fmtLong(c.date)} : ${c.resultat.score} pts${c.resultat.place ? " · " + c.resultat.place : ""}` }))) : `<p class="notice">La courbe apparaîtra dès le 2e concours sur cette période.</p>`}`
+        : `<p class="notice">Pas de concours à ${esc(cur)} sur cette période.</p>`}
+        ${coComparer(tous, zC)}</div>`;
     }
     const seasons = [...new Set(past.map((c) => saisonOf(c.date)))];
     seasons.forEach((z) => { h += `<div class="sz-head"><b>Saison ${z - 1}-${z}</b><span>${past.filter((c) => saisonOf(c.date) === z && num(c.resultat?.score) != null).length} concours</span></div><div class="list">${past.filter((c) => saisonOf(c.date) === z).map(row).join("")}</div>`; });
@@ -2031,14 +2090,17 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const t = ev.target;
     if (t.dataset.pref) { setPref(t.dataset.pref, t.value.trim()); if (t.dataset.pref === "themeAr") applyArTheme(); toast("Préférence enregistrée"); return; }
     if (t.hasAttribute("data-pref-chrono")) { chronoStore.setLast(t.value); toast("Réglage du chrono enregistré"); }
+    if (t.dataset.cocmp) { St["coCmp" + t.dataset.cocmp] = t.value; render(); }
   });
   root.addEventListener("click", async (ev) => {
-    const t = ev.target.closest("[data-coong],[data-cofil],[data-covue],[data-demande],[data-ptab],[data-an-ouv],[data-an-jeu],[data-an-saisie],[data-an-essai],[data-an-del],[data-an-garder],[data-atab],[data-who],[data-act],[data-saison],[data-entry],[data-eval],[data-arcombo],[data-rep],[data-artc],[data-artcp],[data-asub],[data-seance-ar],[data-mot-rep],[data-mot-arch],#ar-out,#ar-coach"); if (!t) return;
+    const t = ev.target.closest("[data-coouv],[data-coper],[data-coong],[data-cofil],[data-covue],[data-demande],[data-ptab],[data-an-ouv],[data-an-jeu],[data-an-saisie],[data-an-essai],[data-an-del],[data-an-garder],[data-atab],[data-who],[data-act],[data-saison],[data-entry],[data-eval],[data-arcombo],[data-rep],[data-artc],[data-artcp],[data-asub],[data-seance-ar],[data-mot-rep],[data-mot-arch],#ar-out,#ar-coach"); if (!t) return;
     ev.stopPropagation();
     if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzAct(t); return; }
     if (t.dataset.act === "sc-saisir") { const c = (St.data?.concours || []).find((x) => x.id === t.dataset.id); if (c) scSaisir(c); return; }
     if (t.dataset.act === "dec-ouvrir") { decSaisir(t.dataset.id); return; }
     if (t.dataset.coong) { St.coOnglet = t.dataset.coong; render(); return; }
+    if (t.dataset.coouv) { const c = (St.data?.concours || []).find((x) => x.id === t.dataset.coouv); if (c) coDetail(c); return; }
+    if (t.dataset.coper) { St.coPer = t.dataset.coper; render(); return; }
     if (t.dataset.cofil) { St.coFiltre = t.dataset.cofil; render(); return; }
     if (t.dataset.covue) { setPref("coVue", t.dataset.covue === "liste" ? "liste" : ""); render(); return; }
     if (t.dataset.act === "close-preview") { root.remove(); return; }

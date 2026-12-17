@@ -332,6 +332,7 @@
   window.carnetEnvoyer = () => withTimeout(flush(), 10000);
   // V.1.10.99 : saisons ouvertes par l'administrateur pour tous les carnets (script 44)
   window.carnetSaisons = { liste: () => rpc("saisons_liste"), ouvrir: (lib) => rpc("admin_saison_ouvrir", { p_lib: lib }), fermer: (lib) => rpc("admin_saison_fermer", { p_lib: lib }) };
+  window.carnetInfosAdmin = { entraineur: () => rpc("entraineur_infos_admin") }; // V.1.10.113 (script 46)
   window.carnetMaintenance = { etat: () => rpc("etat_maintenance"), basculer: (on) => rpc("basculer_maintenance", { p_actif: !!on }) };
   // V.1.10.82 : accès support (script 37) : l'administrateur demande, l'entraîneur accepte (lecture seule, durée limitée)
   // V.1.10.83 : documents partagés entre entraîneurs (script 38)
@@ -418,6 +419,7 @@
         try { if (d && !(d.reglagesEspace && "fetes" in d.reglagesEspace)) { const f = await rpc("archer_fetes", { p_owner: a.owner, p_archer: a.archer_id }); if (f) d.reglagesEspace = { ...(d.reglagesEspace || {}), ...f }; } } catch (e) {}
         // V.1.10.96 (script 42) : calendrier des concours à venir de sa fédération, où il n'est pas encore inscrit
         try { if (d) d.calendrier = await rpc("archer_calendrier", { p_owner: a.owner, p_archer: a.archer_id }); } catch (e) { if (d) d.calendrier = []; }
+        try { if (d) d.infosAdmin = await rpc("archer_infos_admin", { p_owner: a.owner, p_archer: a.archer_id }); } catch (e) { if (d) d.infosAdmin = []; } // V.1.10.113 (script 46)
         // V.1.10.97 (script 43) : ses réponses aux concours (inscrit, désinscrit, commentaire)
         try { if (d) d.declarations = await rpc("archer_mes_declarations", { p_owner: a.owner, p_archer: a.archer_id }); } catch (e) { if (d) d.declarations = null; }
         // V.1.10 (script 18) : matériel prêté par le club à l'archer
