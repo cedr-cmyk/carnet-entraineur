@@ -7,8 +7,8 @@ Propriétaire : Cédric Dumoulin (entraîneur, fondateur de Dumoulin Consulting 
 
 | Dépôt | Rôle | Adresse |
 |---|---|---|
-| `cedr-cmyk/carnet-essai` | **Version d'essai** : on y fait TOUJOURS les changements d'abord | https://cedr-cmyk.github.io/carnet-essai/ (ADMIN : `/admin/`) |
-| `cedr-cmyk/carnet-entraineur` | **Version de tous les jours** (main), reçoit les changements validés | https://cedr-cmyk.github.io/carnet-entraineur/ (ADMIN : `/admin/`) |
+| `cedr-cmyk/carnet-essai` | **Version d'essai** : on y fait TOUJOURS les changements d'abord | https://cedr-cmyk.github.io/carnet-essai/ (pas d'ADMIN) |
+| `cedr-cmyk/carnet-entraineur` | **Version de tous les jours** (main), reçoit les changements validés | https://cedr-cmyk.github.io/carnet-entraineur/ (`/admin/` renvoie vers la nouvelle adresse) |
 
 Règle : jamais de modification directe sur main sans être passée par l'essai et validée par Cédric (« passe-la sur celle de tous les jours »).
 
@@ -40,7 +40,7 @@ Règle : jamais de modification directe sur main sans être passée par l'essai 
 
 ## Séparation admin / entraîneur
 - Dans le carnet, le compte de Cédric se comporte comme celui de n'importe quel entraîneur.
-- Tout ce qui est administration (espaces entraîneurs, saisons, profils fictifs, maintenance, comptes, partenaires et badges, noisettes, documents, thèmes et apparence, Canva, Prévenir, données) est dans l'appli **Carnet Dumoulin Archery ADMIN** (`/admin/`, sur ordinateur).
+- Tout ce qui est administration (espaces entraîneurs, saisons, profils fictifs, maintenance, comptes, partenaires et badges, noisettes, documents, thèmes et apparence, Canva, Prévenir, données) est dans l'appli **Carnet Dumoulin Archery ADMIN**, sur ordinateur, à sa propre adresse : https://cedr-cmyk.github.io/carnet-admin-DUMOULIN-ARCHERY/ (dépôt `cedr-cmyk/carnet-admin-DUMOULIN-ARCHERY`, une simple page qui charge le code de main en mode admin, avec sa propre connexion `carnet-admin-auth`). Une seule ADMIN : pas de version d'essai (depuis la V.1.10.108). Une modification de l'ADMIN n'est donc visible qu'une fois passée sur main.
 
 ## Habitudes de Cédric
 - Les documents pour les archers ne détaillent pas les options de test : dire seulement qu'elles existent.
