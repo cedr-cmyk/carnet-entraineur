@@ -1183,6 +1183,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 /* V.1.10.116 : sur téléphone, barre d'onglets en bas de l'écran (sous le pouce) ; le ☰ du haut montre le nom de l'onglet ouvert et donne les autres.
    Entraîneur : Accueil · Séances · Concours · Plus. Archer : Accueil · Entraînement · Tir compté (au milieu, en grand) · Concours · Paramètres. */
 .bas-nav { display: none; }
+.ar-dernier { display: none; }
 .tm-nom { display: none; }
 @media (max-width: 640px) {
   .bas-nav { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; align-items: flex-end; justify-content: space-around;
@@ -1207,24 +1208,25 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
   body:has(> .bas-nav) main, .ar-root:has(> .bas-nav) main { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
   body:has(> .bas-nav) .fab { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
   body:has(> .bas-nav) .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-  .top.tabs-repli .tm-nom { display: inline; font-weight: 700; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
-  .top.tabs-repli .tabs-menu { width: auto; padding: 0 12px 0 9px; gap: 6px; grid-auto-flow: column; }
-  .top.tabs-repli .brand > h1 { display: none; }
-  .ar-root .top.tabs-repli .brand > .sub { display: none; }
-  /* V.1.10.117 : espace archer sur téléphone, photo + nom + badges en haut à gauche, le bouton « ☰ onglet » sur la ligne en dessous */
-  .ar-root .top.tabs-repli .brand { flex-wrap: wrap; row-gap: 8px; }
-  .ar-root .top.tabs-repli .brand::after { content: ""; flex: 0 0 100%; order: 1; }
-  .ar-root .top.tabs-repli .brand > .tabs-menu { order: 2; }
-  .ar-root .top.tabs-repli .ar-nom { flex: 1 1 0; justify-items: start; }
+  /* V.1.10.119 : sur téléphone, seule la barre du bas sert à changer d'onglet (plus de ☰ ni d'onglets en haut) ; « Plus » ouvre les autres */
+  header.top .tabs, header.top .tabs-menu { display: none !important; }
+  header.top .top-in { padding-bottom: 10px; }
+  .ar-root .top .brand > .sub { display: none; }
+  .ar-root .ar-nom { justify-items: start; }
+  /* accueil archer : le gros bouton « tir compté » fait doublon avec le rond du bas ; à la place, le dernier tir (ou le tir en cours) */
+  .ar-quick > [data-act="tc-new"] { display: none; }
+  .ar-quick { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .ar-quick:not(:has(> :not([data-act="tc-new"]))) { display: none; }
+  .ar-dernier { display: grid; }
   @media (max-width: 430px) { .bn-long { display: none; } .bn-court { display: inline; } }
   @media (max-width: 380px) {
     .bas-nav { padding-left: 2px; padding-right: 2px; }
-    .bas-nav .tab, .bas-nav .bas-tc, .bas-nav .bas-plus { font-size: .66rem; }
+    .bas-nav .tab, .bas-nav .bas-tc, .bas-nav .bas-plus { font-size: .64rem; }
     .bas-nav .bas-tc { width: 66px; }
     .bas-tc-rond { width: 56px; height: 56px; }
     .bn-long { display: none; } .bn-court { display: inline; }
   }
-  .tabs-liste.depuis-bas { position: fixed; top: auto !important; left: 10px !important; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 9; }
+  .tabs-liste.depuis-bas { position: fixed; top: auto !important; left: auto !important; right: 10px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 9; }
 }
 </style>
 <script>
@@ -9729,7 +9731,7 @@ render();
 })();
 </script>
 <script>
-// V.1.10.115-116 : onglets adaptatifs (entraîneur et espace archer).
+// V.1.10.115-119 : onglets adaptatifs (entraîneur et espace archer).
 // - Les onglets restent en ligne quand il y a la place ; un bouton « 3 traits » en haut à gauche est toujours proposé :
 //   il ouvre la liste des onglets à la verticale (fermée par un onglet, un clic à côté ou Échap). Sans la place, seul le bouton reste,
 //   avec le nom de l'onglet ouvert.
@@ -9784,7 +9786,7 @@ render();
       const court = COURT[k]; // sur petit écran, un nom plus court (V.1.10.118)
       if (court) [...c.childNodes].forEach((n) => { if (n.nodeType === 3 && n.nodeValue.trim()) { const s = document.createElement("span"); s.innerHTML = `<span class="bn-long">${n.nodeValue.trim()}</span><span class="bn-court">${court}</span>`; n.replaceWith(s); } });
       return c.outerHTML;
-    }).join("") + (archer ? "" : `<button type="button" class="bas-plus" aria-label="Autres onglets">${PLUS}Plus</button>`);
+    }).join("") + `<button type="button" class="bas-plus" aria-label="Autres onglets">${PLUS}Plus</button>`;
     if (!x.bas || !x.bas.isConnected) { x.bas = document.createElement("nav"); x.bas.className = "bas-nav"; x.bas.setAttribute("aria-label", "Onglets principaux"); top.after(x.bas); }
     x.bas.innerHTML = items; x.sig = sig;
   }

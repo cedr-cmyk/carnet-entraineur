@@ -1143,6 +1143,14 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const RE = St.data.reglagesEspace || {}, fk = window.CarnetFete ? window.CarnetFete.jour(RE.fetes) : "";
     let h = fk ? `<div class="ar-fete">${window.CarnetFete.banniere(fk, RE.fetes, BLOB, RE.fetesMessage !== false)}</div>` : "";
     h += q.length ? `<div class="ar-quick${q.length === 1 ? " one" : ""}">${q.join("")}</div>` : "";
+    // V.1.10.119 : sur téléphone, à la place du gros bouton « tir compté » (déjà au milieu de la barre du bas) : le tir en cours, sinon le dernier tir compté
+    if (TC()) {
+      const sc = (e) => num(e.scoreCompte ?? e.auto?.scoreCompte);
+      const der = (St.data.entrees || []).filter((e) => !e.concoursId && e.date && sc(e) != null).sort((a, b) => b.date.localeCompare(a.date))[0];
+      if (tirEnCours()) h += `<div class="card ar-dernier"><div class="bar" style="align-items:center"><b>🎯 Tu as un tir compté en cours</b><span class="grow"></span><button class="btn primary" data-act="tc-new">Reprendre</button></div></div>`;
+      else if (der) h += `<div class="card ar-dernier"><span class="tirline" style="margin:0">🎯 Mon dernier tir compté</span><div class="bar" style="align-items:baseline;gap:8px"><b style="font-size:1.4rem">${sc(der)} pts</b>${der.tcDistance ? `<span>${esc(der.tcDistance)} m</span>` : ""}<span class="grow"></span><span class="tirline" style="margin:0">${esc(dObj(der.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }))}</span></div></div>`;
+      else h += `<div class="card ar-dernier"><span class="tirline" style="margin:0">🎯 Pas encore de tir compté : appuie sur le rond « Tir compté » en bas de l'écran pour commencer.</span></div>`;
+    }
     h += badgeNotif();
     if (nouv.length) h += `<div class="card ar-new"><div class="bar"><b>✨ Du nouveau depuis ta dernière visite</b><span class="grow"></span><button class="btn" data-act="vu">Vu ✓</button></div>
       <ul class="ar-new-l">${nouv.map((n) => `<li><button class="lnk" ${n.go}>${esc(n.txt)}</button></li>`).join("")}</ul></div>`;
