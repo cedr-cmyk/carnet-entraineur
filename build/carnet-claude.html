@@ -1164,6 +1164,53 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 .nv-new { font-size: .72rem; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: 6px; padding: 2px 8px; }
 .nv-card ul { margin: 0; padding-left: 1.1em; color: var(--ink); display: grid; gap: 2px; }
 .nv-next { margin: 0; color: var(--muted); font-size: .92rem; }
+/* V.1.10.115 : bouton « 3 traits » toujours proposé à côté des onglets ; il ouvre la liste des onglets à la verticale.
+   Quand la largeur ne suffit plus, la barre en ligne est masquée et seul le bouton reste (le script en fin de page décide). */
+.top-in { position: relative; }
+.tabs-menu { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; }
+.tabs-menu svg { width: 22px; height: 22px; }
+.top.menu-ouvert .tabs-menu { color: var(--accent); border-color: var(--accent); }
+.top.tabs-repli .top-in { padding-bottom: 10px; }
+.top.tabs-repli .tabs { display: none; }
+@media (max-width: 520px) { .top.tabs-repli .brand { gap: 8px; } .top.tabs-repli .brand .logo { display: none; } }
+.tabs-liste { display: flex; flex-direction: column; align-items: stretch; gap: 2px; position: absolute; top: 54px; left: 0; z-index: 6;
+  min-width: 240px; max-width: calc(100vw - 32px); max-height: calc(100vh - 120px); max-height: calc(100dvh - 120px); overflow-y: auto; padding: 8px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card, 12px); box-shadow: 0 18px 40px -12px rgba(0,0,0,.6); }
+.tabs-liste .tab { justify-content: flex-start; text-align: left; margin-left: 0; }
+.tabs-liste .tab[data-tab="parametres"], .tabs-liste .tab[data-atab="parametres"] { margin-top: 4px; border-top: 1px solid var(--line); }
+/* V.1.10.116 : sur téléphone, barre d'onglets en bas de l'écran (sous le pouce) ; le ☰ du haut montre le nom de l'onglet ouvert et donne les autres.
+   Entraîneur : Accueil · Séances · Concours · Plus. Archer : Accueil · Entraînement · Tir compté (au milieu, en grand) · Concours · Paramètres. */
+.bas-nav { display: none; }
+.tm-nom { display: none; }
+@media (max-width: 640px) {
+  .bas-nav { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; align-items: flex-end; justify-content: space-around;
+    padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+    background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px -12px rgba(0,0,0,.5); }
+  body:has(> .ar-root) > .bas-nav, header.top[hidden] ~ .bas-nav { display: none; }
+  .bas-nav .tab { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 3px; padding: 4px 2px; min-height: 54px; font-size: .72rem; font-weight: 600; line-height: 1.1;
+    border-radius: var(--r-ctl, 8px); box-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
+  .bas-nav .tab[aria-selected="true"] { box-shadow: none; color: var(--ink); background: color-mix(in srgb, var(--ic, var(--accent)) 12%, transparent); }
+  .bas-nav .tab .n { display: none; }
+  .bas-nav .tab .bulle { position: absolute; top: 0; left: calc(50% + 6px); margin: 0; }
+  .bas-nav .bas-tc { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; padding: 0 4px; margin-top: -26px; color: var(--ink); font-size: .72rem; font-weight: 700; }
+  .bas-tc-rond { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--accent) 70%, transparent); border: 4px solid var(--surface); }
+  .bas-tc-rond svg { width: 30px; height: 30px; }
+  .bas-plus { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px; border: 0; background: none; color: var(--muted); font-size: .72rem; font-weight: 600; }
+  .bas-plus svg { width: 22px; height: 22px; }
+  body:has(> .bas-nav) main, .ar-root:has(> .bas-nav) main { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+  body:has(> .bas-nav) .fab { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  body:has(> .bas-nav) .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .top.tabs-repli .tm-nom { display: inline; font-weight: 700; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+  .top.tabs-repli .tabs-menu { width: auto; padding: 0 12px 0 9px; gap: 6px; grid-auto-flow: column; }
+  .top.tabs-repli .brand > h1 { display: none; }
+  .ar-root .top.tabs-repli .brand > .sub { display: none; }
+  /* V.1.10.117 : espace archer sur téléphone, photo + nom + badges en haut à gauche, le bouton « ☰ onglet » sur la ligne en dessous */
+  .ar-root .top.tabs-repli .brand { flex-wrap: wrap; row-gap: 8px; }
+  .ar-root .top.tabs-repli .brand::after { content: ""; flex: 0 0 100%; order: 1; }
+  .ar-root .top.tabs-repli .brand > .tabs-menu { order: 2; }
+  .ar-root .top.tabs-repli .ar-nom { flex: 1 1 0; justify-items: start; }
+  .tabs-liste.depuis-bas { position: fixed; top: auto !important; left: 10px !important; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 9; }
+}
 </style>
 <script>
 // Icônes colorées des onglets, icône du chrono et carte « Ton carnet évolue ».
@@ -1245,7 +1292,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.114", date: "2026-12-18", site: "1.10.114", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.117", date: "2026-12-18", site: "1.10.117", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -2064,7 +2111,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     top.innerHTML = `<div class="top-in"><div class="brand">${window.CarnetAvatar && St.data?.archer ? "" : `<span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg></span>`}
       ${window.CarnetAvatar && St.data?.archer ? window.CarnetAvatar.svg(St.data.archer, 40) : ""}
       <div class="ar-nom"><h1>Espace <em>${esc(St.data?.archer ? name(St.data.archer) : name(who()))}</em></h1>${window.CarnetBadges && St.data?.archer ? window.CarnetBadges.html(St.data.archer) : ""}${St.data?.archer ? nzBadgeAr() : ""}</div><span class="sub">${PREVIEW || TESTW ? "" : API.versCoach ? `<button class="btn" id="ar-coach">↩ Mode entraîneur</button>` : `<button class="btn ghost" id="ar-out">Se déconnecter</button>`}</span></div>
-      <nav class="tabs" role="tablist">${shownTabs.map(([k, l]) => { const nb = k === "retours" && St.tab !== "retours" ? rtNonVus().length + filNonLus().length : 0;
+      <nav class="tabs" role="tablist"${TC() ? ' data-tc="1"' : ""}>${shownTabs.map(([k, l]) => { const nb = k === "retours" && St.tab !== "retours" ? rtNonVus().length + filNonLus().length : 0;
       return `<button class="tab" role="tab" aria-selected="${St.tab === k}" data-atab="${k}">${k === "retours" ? (PART() ? "🥇 Partenaire" : CONTRIB() ? "🥈 Contributeur" : l) : l}${nb ? `<span class="bulle" title="Réponses et messages pas encore lus">${nb}</span>` : ""}</button>`; }).join("")}</nav></div>`;
     // V.1.10.77 : sur téléphone, la barre d'onglets défile jusqu'à l'onglet ouvert (Documents, Paramètres… n'étaient plus coupés)
     const act = top.querySelector('.tabs .tab[aria-selected="true"]'), nav = act?.parentElement;
@@ -11874,5 +11921,114 @@ render();
   claude.use("assets").then((as) => { S.assets = as; render(); });
   render();
 })();
+})();
+</script>
+<script>
+// V.1.10.115-116 : onglets adaptatifs (entraîneur et espace archer).
+// - Les onglets restent en ligne quand il y a la place ; un bouton « 3 traits » en haut à gauche est toujours proposé :
+//   il ouvre la liste des onglets à la verticale (fermée par un onglet, un clic à côté ou Échap). Sans la place, seul le bouton reste,
+//   avec le nom de l'onglet ouvert.
+// - Sur téléphone, une barre en bas de l'écran reprend les onglets principaux (mêmes boutons que la barre du haut, donc mêmes actions).
+(() => {
+  const SVG = (d, w) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w || 2.2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICONE = SVG('<path d="M4 7h16M4 12h16M4 17h16"/>');
+  const CIBLE = SVG('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>', 2);
+  const PLUS = SVG('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>');
+  const BAS_COACH = ["accueil", "seances", "concours"], BAS_ARCHER = ["accueil", "entrainement", "TIR", "concours", "parametres"];
+  const etat = new WeakMap(); // par en-tête : { liste, bas }
+  const E = (top) => { let x = etat.get(top); if (!x) etat.set(top, (x = {})); return x; };
+  const bouton = (top) => top.querySelector(".tabs-menu");
+  const cle = (t) => t.dataset.tab || t.dataset.atab;
+  const nomTab = (t) => { const c = t.cloneNode(true); c.querySelectorAll(".n, .bulle, .tab-ic").forEach((x) => x.remove()); return c.textContent.trim(); };
+
+  function fermer(top, rendreFocus) {
+    top.classList.remove("menu-ouvert");
+    const x = E(top); if (x.liste) { x.liste.remove(); x.liste = null; }
+    const b = bouton(top); if (b) { b.setAttribute("aria-expanded", "false"); if (rendreFocus) b.focus(); }
+  }
+  function ouvrir(top, depuisBas) {
+    const nav = top.querySelector(".tabs"), zone = top.querySelector(".top-in"), b = bouton(top), x = E(top);
+    if (!nav || !zone || !b) return;
+    // la liste reprend les onglets de la barre (mêmes boutons, mêmes compteurs) : les clics y marchent comme sur la barre
+    const liste = document.createElement("div");
+    liste.className = "tabs-liste" + (depuisBas ? " depuis-bas" : ""); liste.setAttribute("role", "tablist"); liste.setAttribute("aria-label", "Onglets");
+    liste.innerHTML = nav.innerHTML;
+    if (depuisBas && x.bas) x.bas.before(liste); // hors de l'en-tête, pour s'afficher juste au-dessus de la barre du bas
+    else {
+      liste.style.top = (b.getBoundingClientRect().bottom - zone.getBoundingClientRect().top + 8) + "px";
+      liste.style.left = (b.getBoundingClientRect().left - zone.getBoundingClientRect().left) + "px";
+      zone.appendChild(liste);
+    }
+    x.liste = liste; top.classList.add("menu-ouvert"); b.setAttribute("aria-expanded", "true");
+    (liste.querySelector('.tab[aria-selected="true"]') || liste.querySelector(".tab"))?.focus();
+  }
+  // Barre du bas (téléphone) : copie des onglets principaux de la barre du haut
+  function barreBas(top, nav) {
+    const x = E(top), archer = !!nav.querySelector("[data-atab]"), visible = !top.hidden && !top.closest("[hidden]");
+    if (!visible) { if (x.bas) { x.bas.remove(); x.bas = null; } return; }
+    const tc = archer && nav.dataset.tc === "1";
+    const sig = nav.innerHTML + "|" + tc;
+    if (x.bas && x.bas.isConnected && x.sig === sig) return;
+    const tabs = [...nav.querySelectorAll(".tab")], parKey = (k) => tabs.find((t) => cle(t) === k);
+    const items = (archer ? BAS_ARCHER : BAS_COACH).map((k) => {
+      if (k === "TIR") return tc ? `<button type="button" class="bas-tc" data-act="tc-new" aria-label="Nouveau tir compté"><span class="bas-tc-rond">${CIBLE}</span>Tir compté</button>` : "";
+      const t = parKey(k); if (!t) return "";
+      const c = t.cloneNode(true); c.querySelector(".n")?.remove(); c.removeAttribute("role");
+      if (k === "concours" && archer) [...c.childNodes].forEach((n) => { if (n.nodeType === 3) n.nodeValue = n.nodeValue.replace("Mes concours", "Concours"); });
+      return c.outerHTML;
+    }).join("") + (archer ? "" : `<button type="button" class="bas-plus" aria-label="Autres onglets">${PLUS}Plus</button>`);
+    if (!x.bas || !x.bas.isConnected) { x.bas = document.createElement("nav"); x.bas.className = "bas-nav"; x.bas.setAttribute("aria-label", "Onglets principaux"); top.after(x.bas); }
+    x.bas.innerHTML = items; x.sig = sig;
+  }
+  function ajuster(top) {
+    const nav = top.querySelector(".tabs"), brand = top.querySelector(".brand");
+    if (!nav || !brand) return;
+    let b = bouton(top);
+    if (!b) {
+      b = document.createElement("button");
+      b.type = "button"; b.className = "btn tabs-menu"; b.innerHTML = ICONE + '<span class="tm-nom"></span>';
+      b.setAttribute("aria-label", "Menu des onglets"); b.setAttribute("aria-haspopup", "true"); b.setAttribute("aria-expanded", "false");
+      brand.prepend(b);
+    }
+    const act = nav.querySelector('.tab[aria-selected="true"]'), nom = act ? nomTab(act) : "";
+    const tn = b.querySelector(".tm-nom"); if (tn && tn.textContent !== nom) tn.textContent = nom;
+    // en-tête redessiné pendant que le menu était ouvert : la liste du haut a disparu, on remet l'état à zéro
+    const x = E(top); if (top.classList.contains("menu-ouvert") && (!x.liste || !x.liste.isConnected)) fermer(top);
+    const avant = top.classList.contains("tabs-repli");
+    top.classList.remove("tabs-repli");
+    const deborde = nav.clientWidth > 0 && nav.scrollWidth > nav.clientWidth + 1;
+    top.classList.toggle("tabs-repli", deborde);
+    if (avant !== deborde) { nav.scrollLeft = 0; if (top.classList.contains("menu-ouvert")) fermer(top); }
+    barreBas(top, nav);
+  }
+  let prevu = false;
+  const tout = () => { if (prevu) return; prevu = true; requestAnimationFrame(() => { prevu = false; document.querySelectorAll("header.top").forEach(ajuster); }); };
+  // l'en-tête est redessiné à chaque changement (compteurs, bulles, espace archer) : on revérifie à chaque fois
+  const touche = (n) => n.nodeType === 1 && (n.matches("header.top, .ar-root") || n.querySelector("header.top"));
+  new MutationObserver((ms) => { if (ms.some((m) => (m.target.closest && m.target.closest("header.top")) || [...m.addedNodes, ...m.removedNodes].some(touche) || (m.type === "attributes" && m.target.matches && m.target.matches("header.top, main, .ar-root")))) tout(); })
+    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  addEventListener("resize", tout);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(tout);
+  // en capture : l'espace archer arrête la propagation de ses clics. Le clic sur un onglet de la liste suit son cours
+  // (l'appli ouvre l'onglet), puis on referme le menu.
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest) return;
+    const b = e.target.closest(".tabs-menu"), plus = e.target.closest(".bas-plus");
+    document.querySelectorAll("header.top.menu-ouvert").forEach((top) => {
+      if ((b && top.contains(b)) || (plus && E(top).bas === plus.parentElement)) return;
+      const liste = E(top).liste;
+      if (liste && liste.contains(e.target)) { if (e.target.closest(".tab")) setTimeout(() => fermer(top), 0); return; }
+      fermer(top);
+    });
+    if (b) { const top = b.closest("header.top"); if (top) top.classList.contains("menu-ouvert") ? fermer(top) : ouvrir(top); }
+    if (plus) { const top = [...document.querySelectorAll("header.top")].find((t) => E(t).bas === plus.parentElement); if (top) top.classList.contains("menu-ouvert") ? fermer(top) : ouvrir(top, true); }
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const ouverts = document.querySelectorAll("header.top.menu-ouvert");
+    if (!ouverts.length) return;
+    e.stopImmediatePropagation(); ouverts.forEach((top) => fermer(top, true));
+  }, true);
+  tout();
 })();
 </script>
