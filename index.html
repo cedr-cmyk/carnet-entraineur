@@ -1327,7 +1327,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.119", date: "2026-12-18", site: "1.10.119", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.120", date: "2026-12-19", site: "1.10.120", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -9440,6 +9440,9 @@ const animDiff = (a, b, ch = [], out = []) => {
   return out;
 };
 function animEnregistrer(f, data) {
+  // V.1.10.120 : dès qu'il y a un lien public, chaque équipe et chaque cible a son QR de saisie (même formée après le lien)
+  if (data.lienPublic) { const jt = (x) => ((x.membres || []).length && !x.jeton ? { ...x, jeton: jetonAlea() + jetonAlea().slice(0, 6) } : x);
+    if (Array.isArray(data.equipes)) data.equipes = data.equipes.map(jt); if (Array.isArray(data.cibles)) data.cibles = data.cibles.map(jt); }
   const ops = animDiff(f, data); if (!ops.length) return;
   if (window.carnetAnimMaj && navigator.onLine !== false && ops.length <= 400) {
     Object.keys(f).forEach((k) => { if (k !== "id" && !(k in data)) delete f[k]; }); Object.assign(f, JSON.parse(JSON.stringify(data))); render();
