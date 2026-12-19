@@ -678,6 +678,9 @@ button.ia-l { cursor: pointer; } button.ia-l:hover { border-color: var(--line-2,
 .brand > h1, .brand > .sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card { grid-template-columns: minmax(0, 1fr); } .card > * { min-width: 0; }
 .row .main { min-width: 0; } .dash-res { flex-wrap: wrap; }
+/* V.1.10.121 : bouton QR de saisie sur chaque équipe */
+.an-qrbtn { min-height: 32px; padding: 2px 10px; font-size: .85rem; }
+#an-qr-big svg { width: 100%; height: auto; display: block; }
 /* V.1.10.103 : matériel (vues, réservations, bilan) */
 .mat-vues { margin-bottom: 8px; } .mat-resa { color: var(--accent, #b45309); font-weight: 600; white-space: nowrap; }
 .resa-items { max-height: 40vh; overflow: auto; }
@@ -1311,7 +1314,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.120.24", date: "2026-12-19", site: "1.10.119", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.121.25", date: "2026-12-19", site: "1.10.120", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -9379,7 +9382,7 @@ function viewAnimation(a) {
   // archers en équipe : par équipe, avec ses essais
   eqs.forEach((e) => {
     const L = animEssais(a, e.id, j.id), ret = essaiRetenu(a, e.id, j.id), mb = e.membres.map((m) => animPers(a, m)).filter(Boolean).sort(byName);
-    h += `<div class="an-team"><div class="bar"><b>${esc(e.nom)}</b><span class="tirline">${L.length > 1 ? (a.retenus?.[e.id]?.[j.id] && ret ? `${L.length} parties · partie ${L.indexOf(ret) + 1} validée${a.choix?.[e.id]?.[j.id] && a.choix[e.id][j.id] !== ret.id ? ` · <span class="an-warn">l'équipe demande maintenant la partie ${L.findIndex((x) => x.id === a.choix[e.id][j.id]) + 1}</span>` : ""}` : `<span class="an-warn">${L.length} parties · ${a.choix?.[e.id]?.[j.id] ? `l'équipe a choisi la partie ${L.findIndex((x) => x.id === a.choix[e.id][j.id]) + 1}, à toi de valider` : "en attente du choix de l'équipe"}</span>`) : L.length ? (ret ? "1 partie · validée" : `<span class="an-warn">1 partie · à toi de valider</span>`) : ""}</span><span class="grow"></span>${S.canWrite ? `<button class="btn" data-anim-essai-new="${e.id}">+ Partie</button>` : ""}</div>`;
+    h += `<div class="an-team"><div class="bar"><b>${esc(e.nom)}</b>${S.canWrite && a.saisieChefs !== false ? `<button type="button" class="btn ghost an-qrbtn" data-anqr="${esc(e.id)}" title="QR pour compter les flèches de l'équipe sans l'appli">📱 QR</button>` : ""}<span class="tirline">${L.length > 1 ? (a.retenus?.[e.id]?.[j.id] && ret ? `${L.length} parties · partie ${L.indexOf(ret) + 1} validée${a.choix?.[e.id]?.[j.id] && a.choix[e.id][j.id] !== ret.id ? ` · <span class="an-warn">l'équipe demande maintenant la partie ${L.findIndex((x) => x.id === a.choix[e.id][j.id]) + 1}</span>` : ""}` : `<span class="an-warn">${L.length} parties · ${a.choix?.[e.id]?.[j.id] ? `l'équipe a choisi la partie ${L.findIndex((x) => x.id === a.choix[e.id][j.id]) + 1}, à toi de valider` : "en attente du choix de l'équipe"}</span>`) : L.length ? (ret ? "1 partie · validée" : `<span class="an-warn">1 partie · à toi de valider</span>`) : ""}</span><span class="grow"></span>${S.canWrite ? `<button class="btn" data-anim-essai-new="${e.id}">+ Partie</button>` : ""}</div>`;
     if (!L.length) h += `<div class="list">${mb.map((x) => { const c = a.scores?.[x.id]?.[j.id]; return row(x, `data-anim-saisie="${x.id}|${e.id}|"`, c, c ? jeuScore(j, c) : null, rang[x.id]); }).join("")}</div>`;
     L.forEach((es, k) => {
       const tot = mb.reduce((t, x) => t + (es.scores?.[x.id] ? jeuScore(j, es.scores[x.id]) : 0), 0), on = ret && ret.id === es.id;
@@ -9543,6 +9546,21 @@ function formAnimation(a = null, copie = null) {
 }
 // V.1.10 (script 21) : lien public de l'animation (QR code), sans compte ; un lien de saisie par équipe
 const jetonAlea = () => { const b = new Uint8Array(18); crypto.getRandomValues(b); return Array.from(b, (x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join(""); };
+// V.1.10.121 : le QR de saisie d'une équipe, en grand, pour ceux qui n'ont pas l'appli (archers du carnet sans compte ou invités)
+function animQrEquipe(a0, eid) {
+  let a = a0;
+  if (!a.lienPublic) { toast("Crée d'abord le lien public de l'animation"); formLienAnim(a); return; }
+  if (!(a.equipes || []).find((x) => x.id === eid)?.jeton) { animEnregistrer(a, { ...sansId(a), equipes: [...(a.equipes || [])], updatedAt: Date.now() }); a = S.animations.find((x) => x.id === a0.id) || a; }
+  const e = (a.equipes || []).find((x) => x.id === eid); if (!e?.jeton) { toast("QR pas encore prêt : réessaie dans un instant"); return; }
+  const url = animUrl(a.lienPublic.token, e.jeton), sans = (e.membres || []).map((m) => animPers(a, m)).filter((x) => x && (x.invite || (accesEtat(x) && accesEtat(x) !== "active")));
+  sheet(`QR de saisie · ${esc(e.nom)}`, `<div style="text-align:center;display:grid;gap:10px;justify-items:center"><div id="an-qr-big" style="background:#fff;padding:12px;border-radius:12px;width:min(320px,80vw)">QR code…</div>
+    <span class="tirline" style="margin:0">À scanner avec l'appareil photo du téléphone : la personne compte les flèches de l'équipe, comme un chef d'équipe, <b>sans compte et sans appli</b>.${a.lienPublic.actif === false ? " <span class='an-warn'>Le lien public est coupé : réactive-le dans 🔗 Lien et QR.</span>" : ""}</span>
+    ${sans.length ? `<span class="tirline" style="margin:0">Sans l'appli dans cette équipe : ${sans.map((x) => esc(fullName(x))).join(", ")}</span>` : ""}
+    <div class="bar" style="justify-content:center"><button type="button" class="btn" data-copier="${esc(url)}">Copier le lien</button></div></div>`, { saveLabel: "Fermer", onSave() {} });
+  const f = $("#sheet-form");
+  chargerQr().then(() => { const z = $("#an-qr-big"); if (z) z.innerHTML = qrSvg(url); }).catch(() => { const z = $("#an-qr-big"); if (z) z.textContent = "QR indisponible sans internet : copie le lien."; });
+  f?.addEventListener("click", (ev) => { const c = ev.target.closest("[data-copier]"); if (c) navigator.clipboard?.writeText(c.dataset.copier).then(() => toast("Lien copié"), () => toast("Copie impossible")); });
+}
 const animUrl = (tok, jet) => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + "anim.html?t=" + tok + (jet ? "&e=" + jet : "");
 let qrLib = null;
 const chargerQr = () => qrLib || (qrLib = new Promise((ok, ko) => { if (window.qrcode) return ok(window.qrcode); const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"; sri(sc); sc.onload = () => ok(window.qrcode); sc.onerror = () => { qrLib = null; ko(new Error("qr")); }; document.head.appendChild(sc); }));
@@ -11374,7 +11392,7 @@ function formSeance(s = null) {
 
 // ---------- Événements ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-ia],[data-bag-axnew],[data-bag-axdel],[data-anim-ouvre],[data-matvue],[data-matsai],[data-resa-new],[data-resa-edit],[data-resa-pret],[data-fict],[data-bag-prog],[data-fiche-info],[data-fiche-edit],[data-bag-sec],[data-bag-noms],[data-bag-per],[data-bagan],[data-bag-pdel],[data-bag-dum],[data-dc-ins],[data-dc-ret],[data-scp],[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-cocmp],[data-costat],[data-costype],[data-cogrp],[data-corang],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
+  const t = e.target.closest("[data-anqr],[data-ia],[data-bag-axnew],[data-bag-axdel],[data-anim-ouvre],[data-matvue],[data-matsai],[data-resa-new],[data-resa-edit],[data-resa-pret],[data-fict],[data-bag-prog],[data-fiche-info],[data-fiche-edit],[data-bag-sec],[data-bag-noms],[data-bag-per],[data-bagan],[data-bag-pdel],[data-bag-dum],[data-dc-ins],[data-dc-ret],[data-scp],[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-cocmp],[data-costat],[data-costype],[data-cogrp],[data-corang],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
   if (!t || t.closest("#sheet")) return;
   if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzClick(t); return; }
   if (t.dataset.dashSuivi) { const [sid, aid] = t.dataset.dashSuivi.split("|"); S.seance = sid; S.suivi = aid; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
@@ -11405,6 +11423,7 @@ document.addEventListener("click", (e) => {
   if (t.dataset.tccombo) { S.tcCombo = t.dataset.tccombo; render(); return; }
   if (t.dataset.tcper) { S.tcPer = t.dataset.tcper; render(); return; }
   if (t.dataset.tcopen) { coachTir(t.dataset.tcopen); return; }
+  if (t.dataset.anqr) { const n = S.animations.find((x) => x.id === S.anim); if (n) animQrEquipe(n, t.dataset.anqr); return; }
   if (t.dataset.ia) { const n = (S.infosAdmin || []).find((x) => x.id === t.dataset.ia); if (n) formInfoAdmin(n); return; }
   if (t.dataset.annonce) { const n = S.annonces.find((x) => x.id === t.dataset.annonce); if (n && S.canWrite) formAnnonce(n); return; }
   if (t.dataset.partage) { const d = S.documents.find((x) => x.id === t.dataset.partage); if (d) formPartage(d); return; }
