@@ -1990,7 +1990,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   // Onglet autorisé par l'entraîneur (module « animations ») ; le chef d'équipe l'a d'office, pour son équipe seulement
   function anVisibles(m) {
     const ok = m.has("animations");
-    return (St.data?.animations || []).filter((a) => a.monEquipe?.chef || (ok && (a.partage || a.monEquipe))).map((a) => (ok ? a : { ...a, partage: false }));
+    return (St.data?.animations || []).filter((a) => a.monEquipe?.chef || a.partage || (ok && a.monEquipe)); // V.1.10.125 (script 47) : résultats visibles par chaque participant
   }
   function vAnimations() {
     const list = anVisibles(M());

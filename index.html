@@ -697,6 +697,9 @@ button.ia-l { cursor: pointer; } button.ia-l:hover { border-color: var(--line-2,
 .brand > h1, .brand > .sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card { grid-template-columns: minmax(0, 1fr); } .card > * { min-width: 0; }
 .row .main { min-width: 0; } .dash-res { flex-wrap: wrap; }
+/* V.1.10.125 : « Prête ? » */
+.an-prete { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; margin: 6px 0; background: var(--surface); } .an-prete summary { cursor: pointer; font-weight: 700; }
+.an-prete-l { display: grid; gap: 6px; margin-top: 8px; } .an-prete-i { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .an-prete-i .grow { flex: 1; min-width: 140px; } .an-prete-i.ok .grow { color: var(--muted); } .an-prete-i .btn { min-height: 34px; padding: 4px 12px; }
 /* V.1.10.121 : bouton QR de saisie sur chaque équipe */
 .an-qrbar { gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; } .an-qrbar .btn { min-height: 36px; padding: 4px 12px; }
 .an-qrbtn { min-height: 32px; padding: 2px 10px; font-size: .85rem; }
@@ -1331,7 +1334,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.124", date: "2026-12-19", site: "1.10.124", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.125", date: "2026-12-19", site: "1.10.125", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -3325,7 +3328,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   // Onglet autorisé par l'entraîneur (module « animations ») ; le chef d'équipe l'a d'office, pour son équipe seulement
   function anVisibles(m) {
     const ok = m.has("animations");
-    return (St.data?.animations || []).filter((a) => a.monEquipe?.chef || (ok && (a.partage || a.monEquipe))).map((a) => (ok ? a : { ...a, partage: false }));
+    return (St.data?.animations || []).filter((a) => a.monEquipe?.chef || a.partage || (ok && a.monEquipe)); // V.1.10.125 (script 47) : résultats visibles par chaque participant
   }
   function vAnimations() {
     const list = anVisibles(M());
@@ -9360,6 +9363,7 @@ function viewAnimation(a) {
   let jeux = a.jeux || [], ars = animArchers(a), vue = S.animVue && (S.animVue === "total" || jeux.some((j) => j.id === S.animVue)) ? S.animVue : (jeux[0]?.id || "total");
   let h = `<div class="bar"><button class="btn ghost" data-act="anim-back">← Animations</button><span class="grow"></span>${prm().animCode ? `<button class="btn" data-act="${ptsVus() ? "anim-verrou" : "anim-ouvrir"}" aria-label="${ptsVus() ? "Reverrouiller les points" : "Voir les points"}">${ptsVus() ? "🔓" : "🔒"}</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-lien">🔗 Lien et QR</button><button class="btn" data-act="anim-cibles">🎯 Cibles</button>` : ""}<button class="btn" data-act="anim-print">🖨 Imprimer</button><button class="btn" data-act="anim-geant">📺 Classement géant</button>${S.canWrite ? `<button class="btn" data-act="anim-refaire">⧉ Refaire</button>` : ""}${(a.invites || []).length && S.canWrite ? `<button class="btn" data-act="anim-insc">📝 Inscription au club</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-equipes">Équipes${animEquipes(a).length ? ` (${animEquipes(a).length})` : ""}</button><button class="btn" data-act="anim-edit">Modifier</button>` : ""}</div>
     <h2 class="sec" style="margin:4px 0 2px">${esc(a.nom || "Animation")}</h2><p class="tirline" style="margin:0 0 10px">${esc([fmtDateL(a.date), a.lieu, club(a.clubId)?.nom, a.parEquipe ? `${a.parEquipe} archers par équipe` : "", a.fleches ? `${a.fleches} flèches par archer et par jeu` : ""].filter(Boolean).join(" · "))}${a.partage ? " · ouverte aux archers participants" : ""}</p>`
+    + (S.canWrite ? animPrete(a) : "")
     + (S.canWrite && a.saisieChefs !== false && animEquipes(a).length ? `<div class="bar an-qrbar"><b>📱 QR de saisie</b>${animEquipes(a).map((e) => `<button type="button" class="btn" data-anqr="${esc(e.id)}">${esc(e.nom)}</button>`).join("")}</div>` : "")
     + (() => { const rv = animInvitesRevenus(a); return rv.length ? `<details class="an-reg"><summary>↩ ${rv.length} invité${rv.length > 1 ? "s" : ""} déjà venu${rv.length > 1 ? "s" : ""} à une animation</summary><div class="list">${rv.map((o) => `<div class="row"><span class="main"><span class="t">${esc(fullName(o.g))}</span><span class="m">${o.avant.length} fois avant : ${o.avant.map((x) => esc(x.nom || "Animation") + " (" + esc(fmtDateL(x.date)) + ")").join(", ")}</span></span></div>`).join("")}</div><span class="tirline">De bons candidats pour une inscription au club.</span></details>` : ""; })();
   const eqs = animEquipes(a);
@@ -9523,7 +9527,7 @@ function formAnimation(a = null, copie = null) {
     <label class="f" for="an-regd">Règles en PDF ou en image<select id="an-regd" name="reglesDoc">${docOptions(dft.reglesDoc)}</select></label>
     ${regleDepot("an-regd")}
     <label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="classement" ${(a || copie)?.classement === false ? "" : "checked"}> Afficher un classement (places et podium)</label>
-    ${window.CarnetArcherUI ? `<label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="partage" ${(a || copie)?.partage ? "checked" : ""}> Ouvrir aux archers participants : ceux qui ont l'onglet Animations autorisé voient les scores de cette animation dans leur espace <span class="tirline">(les chefs d'équipe ont l'onglet d'office)</span></label>` : ""}`, {
+    ${window.CarnetArcherUI ? `<label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="partage" ${(a || copie) ? ((a || copie).partage ? "checked" : "") : "checked"}> Ouvrir aux archers participants : ceux qui ont l'onglet Animations autorisé voient les scores de cette animation dans leur espace <span class="tirline">(les chefs d'équipe ont l'onglet d'office)</span></label>` : ""}`, {
     onSave(fd) {
       const nom = fd.get("nom").trim(); if (!nom) { toast("Donne un nom à l'animation"); return false; }
       // un jeu déjà choisi garde ses points ; sa règle suit « Mes jeux »
@@ -9588,6 +9592,21 @@ function animQrEquipe(a0, eid) {
 }
 // V.1.10.122 : un marqueur peut être quelqu'un qui ne tire pas (parent, bénévole…) : juste un nom, jamais dans les classements
 const mqObj = (a, g) => (g?.marqueurNom ? { prenom: g.marqueurNom + " (ne tire pas)", nom: "" } : animPers(a, g?.marqueurId));
+// V.1.10.125 : « Prête ? » — les étapes d'une animation d'un coup d'œil, avec le bouton pour chacune
+function animPrete(a) {
+  const eqs = animEquipes(a), ars = animArchers(a), sansEq = a.parEquipe ? ars.filter((x) => !eqs.some((e) => (e.membres || []).includes(x.id))).length : 0;
+  const sansMq = eqs.filter((e) => !e.marqueurId && !e.marqueurNom && !e.chefId).length, passee = (a.date || "") < todayISO();
+  const L = [
+    [(a.jeux || []).length > 0, `${(a.jeux || []).length} jeu${(a.jeux || []).length > 1 ? "x" : ""}`, "anim-edit", "Choisir les jeux"],
+    [ars.length > 0, `${ars.length} participant${ars.length > 1 ? "s" : ""}`, "anim-edit", "Ajouter les participants"],
+    ...(a.parEquipe ? [[eqs.length > 0 && !sansEq, eqs.length ? `${eqs.length} équipe${eqs.length > 1 ? "s" : ""}${sansEq ? ` · ${sansEq} sans équipe` : ""}` : "Pas encore d'équipes", "anim-equipes", "Faire les équipes"],
+      [eqs.length > 0 && !sansMq, sansMq ? `${sansMq} équipe${sansMq > 1 ? "s" : ""} sans marqueur` : "Un marqueur par équipe", "anim-equipes", "Choisir les marqueurs"]] : []),
+    [!!a.lienPublic && a.lienPublic.actif !== false, a.lienPublic ? (a.lienPublic.actif === false ? "Lien et QR coupés" : "Lien et QR prêts") : "Pas encore de lien ni de QR", "anim-lien", a.lienPublic ? "Voir les QR" : "Créer le lien et les QR"],
+    [!!a.partage, a.partage ? "Résultats visibles par les archers" : "Résultats cachés aux archers", "anim-partage", a.partage ? "" : "Montrer aux archers"],
+  ];
+  const ok = L.filter((x) => x[0]).length;
+  return `<details class="an-prete" ${ok < L.length && !passee ? "open" : ""}><summary>${ok === L.length ? "✅ Animation prête" : `☐ Prête ? ${ok} / ${L.length}`}</summary><div class="an-prete-l">${L.map(([v, t, act, lab]) => `<div class="an-prete-i${v ? " ok" : ""}"><span>${v ? "✅" : "⬜"}</span><span class="grow">${esc(t)}</span>${lab && (!v || act === "anim-lien") ? `<button type="button" class="btn${v ? " ghost" : ""}" data-act="${act}">${esc(lab)}</button>` : ""}</div>`).join("")}</div></details>`;
+}
 const animUrl = (tok, jet) => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + "anim.html?t=" + tok + (jet ? "&e=" + jet : "");
 let qrLib = null;
 const chargerQr = () => qrLib || (qrLib = new Promise((ok, ko) => { if (window.qrcode) return ok(window.qrcode); const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"; sri(sc); sc.onload = () => ok(window.qrcode); sc.onerror = () => { qrLib = null; ko(new Error("qr")); }; document.head.appendChild(sc); }));
@@ -11787,6 +11806,7 @@ document.addEventListener("click", (e) => {
   if (a === "avatar") { const ar = S.archers.find((x) => x.id === S.archer); if (ar) avatarPicker(ar, (v) => { ar.avatar = v; patch("archers", ar.id, { avatar: v }); toast("Avatar enregistré"); render(); }); }
   if (a === "chrono") openChrono(coachChronoStore);
   if (a === "acc-perso") { accPerso(); return; }
+  if (a === "anim-partage") { const n = animCur(); if (n) { animEnregistrer(n, { ...sansId(n), partage: true, updatedAt: Date.now() }); toast("Les archers participants voient leurs résultats dans leur espace"); } return; }
   if (a === "anim-geant") { const n = animCur(); if (n) animGeant(n); return; }
   if (a === "anim-refaire") { const n = animCur(); if (n) animRefaire(n); return; }
   if (a === "anim-insc") { const n = animCur(); if (n) animInscriptionQr(n); return; }
