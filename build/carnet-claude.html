@@ -677,6 +677,13 @@ button.ia-l { cursor: pointer; } button.ia-l:hover { border-color: var(--line-2,
 .brand > h1, .brand > .sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card { grid-template-columns: minmax(0, 1fr); } .card > * { min-width: 0; }
 .row .main { min-width: 0; } .dash-res { flex-wrap: wrap; }
+/* V.1.10.127 : contrôle des résultats */
+.an-ctrl { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; margin: 6px 0; background: var(--surface); } .an-ctrl.ko { border-color: #F59E0B; } .an-ctrl summary { cursor: pointer; font-weight: 700; }
+.an-ctrl-t { display: grid; gap: 4px 8px; align-items: center; margin-top: 10px; overflow-x: auto; font-size: .9rem; } .an-ctrl-t > b:not(:first-child) { font-size: .8rem; color: var(--muted); }
+.an-ctrl-c { text-align: center; border-radius: 8px; padding: 3px 0; } .an-ctrl-c.partiel { background: rgba(245,158,11,.15); } .an-ctrl-c.manque { background: rgba(220,38,38,.15); }
+.an-ctrl-l { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: .9rem; } .ag-ko { margin-left: 16px; font-size: .5em; background: #F59E0B; color: #111; border-radius: 999px; padding: 4px 12px; }
+/* V.1.10.126 : équipes — capitaine et marqueur côte à côte */
+.an-eq2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } @media (max-width: 520px) { .an-eq2 { grid-template-columns: 1fr; } } .an-eq2 .f { margin: 0; }
 /* V.1.10.125 : « Prête ? » */
 .an-prete { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; margin: 6px 0; background: var(--surface); } .an-prete summary { cursor: pointer; font-weight: 700; }
 .an-prete-l { display: grid; gap: 6px; margin-top: 8px; } .an-prete-i { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .an-prete-i .grow { flex: 1; min-width: 140px; } .an-prete-i.ok .grow { color: var(--muted); } .an-prete-i .btn { min-height: 34px; padding: 4px 12px; }
@@ -1314,7 +1321,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.125", date: "2026-12-19", site: "1.10.125", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.127", date: "2026-12-19", site: "1.10.127", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -9294,7 +9301,8 @@ function animGeant(a0) {
     const a = S.animations.find((x) => x.id === a0.id) || a0, eqs = animEquipes(a), vu = ptsVus(), cls = a.classement !== false;
     const r = tri === "equipe" && eqs.length ? animRangs(eqs, (e) => equipeTotal(a, e)).map((o) => ({ nom: o.x.nom, sub: `${o.x.membres.length} archers`, v: o.v, rang: o.rang }))
       : animRangs(animArchers(a).filter((x) => animJoue(a, x.id)), (x) => animTotal(a, x.id)).map((o) => ({ nom: fullName(o.x), sub: o.x.invite ? animGroupe(o.x) : "", v: o.v, rang: o.rang }));
-    el.innerHTML = `<div class="ag-top"><b>${esc(a.nom || "Animation")}</b><span class="grow"></span>${eqs.length ? `<button class="btn" data-ag="tri">${tri === "equipe" ? "Voir les archers" : "Voir les équipes"}</button>` : ""}<button class="btn" data-ag="x" aria-label="Fermer">✕</button></div>
+    const nko = animControle(a).ko.length;
+    el.innerHTML = `<div class="ag-top"><b>${esc(a.nom || "Animation")}</b>${nko ? `<span class="ag-ko">⚠️ ${nko} résultat${nko > 1 ? "s" : ""} manquant${nko > 1 ? "s" : ""}</span>` : ""}<span class="grow"></span>${eqs.length ? `<button class="btn" data-ag="tri">${tri === "equipe" ? "Voir les archers" : "Voir les équipes"}</button>` : ""}<button class="btn" data-ag="x" aria-label="Fermer">✕</button></div>
       ${!vu ? `<p class="ag-vide">🔒 Les points sont cachés. Tape le code des points dans l'animation pour les afficher.</p>` : !r.length ? `<p class="ag-vide">Pas encore de score.</p>`
       : `<ol class="ag-list">${r.slice(0, 12).map((o) => `<li class="${cls && o.rang <= 3 ? "p" + o.rang : ""}"><span class="ag-r">${cls ? (o.rang === 1 ? "🥇" : o.rang === 2 ? "🥈" : o.rang === 3 ? "🥉" : o.rang) : ""}</span><span class="ag-n">${esc(o.nom)}${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</span><b class="ag-v">${o.v}</b></li>`).join("")}</ol>${r.length > 12 ? `<p class="ag-vide">… et ${r.length - 12} autres</p>` : ""}`}`;
   };
@@ -9344,11 +9352,12 @@ function viewAnimation(a) {
   let h = `<div class="bar"><button class="btn ghost" data-act="anim-back">← Animations</button><span class="grow"></span>${prm().animCode ? `<button class="btn" data-act="${ptsVus() ? "anim-verrou" : "anim-ouvrir"}" aria-label="${ptsVus() ? "Reverrouiller les points" : "Voir les points"}">${ptsVus() ? "🔓" : "🔒"}</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-lien">🔗 Lien et QR</button><button class="btn" data-act="anim-cibles">🎯 Cibles</button>` : ""}<button class="btn" data-act="anim-print">🖨 Imprimer</button><button class="btn" data-act="anim-geant">📺 Classement géant</button>${S.canWrite ? `<button class="btn" data-act="anim-refaire">⧉ Refaire</button>` : ""}${(a.invites || []).length && S.canWrite ? `<button class="btn" data-act="anim-insc">📝 Inscription au club</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-equipes">Équipes${animEquipes(a).length ? ` (${animEquipes(a).length})` : ""}</button><button class="btn" data-act="anim-edit">Modifier</button>` : ""}</div>
     <h2 class="sec" style="margin:4px 0 2px">${esc(a.nom || "Animation")}</h2><p class="tirline" style="margin:0 0 10px">${esc([fmtDateL(a.date), a.lieu, club(a.clubId)?.nom, a.parEquipe ? `${a.parEquipe} archers par équipe` : "", a.fleches ? `${a.fleches} flèches par archer et par jeu` : ""].filter(Boolean).join(" · "))}${a.partage ? " · ouverte aux archers participants" : ""}</p>`
     + (S.canWrite ? animPrete(a) : "")
+    + (S.canWrite && (a.saisieChefs === false || (a.date || "") <= todayISO()) ? animControleCard(a) : "")
     + (S.canWrite && a.saisieChefs !== false && animEquipes(a).length ? `<div class="bar an-qrbar"><b>📱 QR de saisie</b>${animEquipes(a).map((e) => `<button type="button" class="btn" data-anqr="${esc(e.id)}">${esc(e.nom)}</button>`).join("")}</div>` : "")
     + (() => { const rv = animInvitesRevenus(a); return rv.length ? `<details class="an-reg"><summary>↩ ${rv.length} invité${rv.length > 1 ? "s" : ""} déjà venu${rv.length > 1 ? "s" : ""} à une animation</summary><div class="list">${rv.map((o) => `<div class="row"><span class="main"><span class="t">${esc(fullName(o.g))}</span><span class="m">${o.avant.length} fois avant : ${o.avant.map((x) => esc(x.nom || "Animation") + " (" + esc(fmtDateL(x.date)) + ")").join(", ")}</span></span></div>`).join("")}</div><span class="tirline">De bons candidats pour une inscription au club.</span></details>` : ""; })();
   const eqs = animEquipes(a);
-  if (eqs.length) h += `<div class="an-eqs">${eqs.map((e) => { const ch = animPers(a, e.chefId); return `<span class="an-eq${a.parEquipe && e.membres.length !== a.parEquipe ? " an-ko" : ""}"><b>${esc(e.nom)}</b> · ${e.membres.length}${a.parEquipe ? "/" + a.parEquipe : ""} archer${e.membres.length > 1 ? "s" : ""}${ch ? ` · chef : ${esc(fullName(ch))}` : ""}</span>`; }).join("")}</div>
-    ${window.CarnetArcherUI && eqs.some((e) => e.chefId) ? `<div class="bar"><span class="tirline">${a.saisieChefs === false ? "Saisie des chefs d'équipe fermée : les scores ne bougent plus." : "Les chefs d'équipe marquent les points de leur équipe depuis leur espace."}</span><span class="grow"></span>${S.canWrite ? `<button class="btn" data-act="anim-saisie-chefs">${a.saisieChefs === false ? "Rouvrir la saisie" : "Clore la saisie"}</button>` : ""}</div>` : ""}`;
+  if (eqs.length) h += `<div class="an-eqs">${eqs.map((e) => { const ch = animPers(a, e.capitaineId || e.chefId), mq = mqObj(a, e); return `<span class="an-eq${a.parEquipe && e.membres.length !== a.parEquipe ? " an-ko" : ""}"><b>${esc(e.nom)}</b> · ${e.membres.length}${a.parEquipe ? "/" + a.parEquipe : ""} archer${e.membres.length > 1 ? "s" : ""}${ch ? ` · capitaine : ${esc(fullName(ch))}` : ""}${mq ? ` · marqueur : ${esc(fullName(mq))}` : ""}</span>`; }).join("")}</div>
+    ${eqs.length ? `<div class="bar"><span class="tirline">${a.saisieChefs === false ? "Saisie fermée : les scores ne bougent plus." : "Les marqueurs comptent les flèches de leur équipe avec le QR (📱 QR de saisie)."}</span><span class="grow"></span>${S.canWrite ? `<button class="btn" data-act="anim-saisie-chefs">${a.saisieChefs === false ? "Rouvrir la saisie" : "Clore la saisie"}</button>` : ""}</div>` : ""}`;
   if (!jeux.length || !ars.length) return h + `<div class="empty"><h3>Animation à compléter</h3><p>Touche « Modifier » pour choisir ${!jeux.length ? "les jeux" : ""}${!jeux.length && !ars.length ? " et " : ""}${!ars.length ? "les archers participants" : ""}.</p></div>`;
   if (txtRegle(a.regles) || a.reglesDoc) h += `<details class="an-reg"><summary>Règles générales</summary>${regleHtml(txtRegle(a.regles), a.reglesDoc)}</details>`;
   h += `<div class="chips" role="tablist" aria-label="Jeux">${jeux.map((j) => `<button class="chip" role="tab" data-animvue="${j.id}" aria-pressed="${vue === j.id}" aria-selected="${vue === j.id}">${esc(j.nom)}</button>`).join("")}<button class="chip" role="tab" data-animvue="total" aria-pressed="${vue === "total"}" aria-selected="${vue === "total"}">${a.classement === false ? "Total" : "Classement général"}</button></div>`;
@@ -9385,7 +9394,7 @@ function viewAnimation(a) {
   const r = cls ? animRangs(ars.filter((x) => animCompte(a, x.id, j.id)), (x) => animScore(a, x.id, j.id)) : [];
   const rang = Object.fromEntries(r.map((o) => [o.x.id, o.rang]));
   const detail = (c) => (c || []).map((n, i) => n ? `${esc(j.zones[i]?.nom || "")} ×${n}` : "").filter(Boolean).join(" · ") || "Aucune flèche dans les zones";
-  const row = (x, attr, c, v, rg) => `<button class="row" ${attr}><span class="main"><span class="t">${esc(fullName(x))}${equipeDe(a, x.id)?.chefId === x.id ? ` <span class="tag">chef</span>` : ""}</span>
+  const row = (x, attr, c, v, rg) => `<button class="row" ${attr}><span class="main"><span class="t">${esc(fullName(x))}${(equipeDe(a, x.id)?.capitaineId || equipeDe(a, x.id)?.chefId) === x.id ? ` <span class="tag">capitaine</span>` : ""}</span>
     <span class="m">${c ? detail(c) : "Pas encore tiré · touche pour compter ses flèches"}</span></span>${c && vu ? `<span class="an-sc">${v}${rg ? `<small>${rg === 1 ? "1er" : rg + "e"}</small>` : ""}</span>` : ""}</button>`;
   // archers en équipe : par équipe, avec ses essais
   eqs.forEach((e) => {
@@ -9575,7 +9584,7 @@ const mqObj = (a, g) => (g?.marqueurNom ? { prenom: g.marqueurNom + " (ne tire p
 // V.1.10.125 : « Prête ? » — les étapes d'une animation d'un coup d'œil, avec le bouton pour chacune
 function animPrete(a) {
   const eqs = animEquipes(a), ars = animArchers(a), sansEq = a.parEquipe ? ars.filter((x) => !eqs.some((e) => (e.membres || []).includes(x.id))).length : 0;
-  const sansMq = eqs.filter((e) => !e.marqueurId && !e.marqueurNom && !e.chefId).length, passee = (a.date || "") < todayISO();
+  const sansMq = eqs.filter((e) => !e.marqueurId && !e.marqueurNom && !e.chefId).length, passee = (a.date || "") < todayISO() || a.saisieChefs === false;
   const L = [
     [(a.jeux || []).length > 0, `${(a.jeux || []).length} jeu${(a.jeux || []).length > 1 ? "x" : ""}`, "anim-edit", "Choisir les jeux"],
     [ars.length > 0, `${ars.length} participant${ars.length > 1 ? "s" : ""}`, "anim-edit", "Ajouter les participants"],
@@ -9585,7 +9594,28 @@ function animPrete(a) {
     [!!a.partage, a.partage ? "Résultats visibles par les archers" : "Résultats cachés aux archers", "anim-partage", a.partage ? "" : "Montrer aux archers"],
   ];
   const ok = L.filter((x) => x[0]).length;
+  if (passee && ok === L.length) return "";
   return `<details class="an-prete" ${ok < L.length && !passee ? "open" : ""}><summary>${ok === L.length ? "✅ Animation prête" : `☐ Prête ? ${ok} / ${L.length}`}</summary><div class="an-prete-l">${L.map(([v, t, act, lab]) => `<div class="an-prete-i${v ? " ok" : ""}"><span>${v ? "✅" : "⬜"}</span><span class="grow">${esc(t)}</span>${lab && (!v || act === "anim-lien") ? `<button type="button" class="btn${v ? " ghost" : ""}" data-act="${act}">${esc(lab)}</button>` : ""}</div>`).join("")}</div></details>`;
+}
+// V.1.10.127 : contrôle des résultats — pour chaque équipe (ou archer) et chaque jeu : complet, incomplet ou manquant
+function animControle(a) {
+  const jeux = a.jeux || [], eqs = animEquipes(a), L = [];
+  const groupes = eqs.length ? eqs.map((e) => ({ id: e.id, nom: e.nom, mb: (e.membres || []).map((m) => animPers(a, m)).filter(Boolean) })) : animArchers(a).map((x) => ({ id: x.id, nom: fullName(x), mb: [x] }));
+  groupes.forEach((g) => jeux.forEach((j) => {
+    const sans = g.mb.filter((x) => animCompte(a, x.id, j.id) == null);
+    const plus = eqs.length ? animEssais(a, g.id, j.id).filter((k) => Object.keys(k.scores || {}).length).length : 0;
+    L.push({ g, j, etat: !sans.length ? "ok" : sans.length === g.mb.length ? "manque" : "partiel", sans, plus });
+  }));
+  return { L, groupes, jeux, ko: L.filter((x) => x.etat !== "ok") };
+}
+function animControleCard(a, ouvert = false) {
+  const C = animControle(a); if (!C.jeux.length || !C.groupes.length) return "";
+  const ic = { ok: "✅", partiel: "⚠️", manque: "❌" };
+  const dit = (x) => x.etat === "manque" ? (x.plus > 1 ? `${x.plus} parties remplies : valide celle qui compte` : "pas de résultat") : x.etat === "partiel" ? `manque ${x.sans.map((p) => fullName(p)).join(", ")}` : "";
+  return `<details class="an-ctrl${C.ko.length ? " ko" : ""}" ${ouvert || C.ko.length ? "open" : ""}><summary>${C.ko.length ? `⚠️ Contrôle des résultats : ${C.ko.length} à vérifier — le classement n'est pas encore juste` : "✅ Résultats complets : chaque équipe a un résultat pour chaque jeu"}</summary>
+    <div class="an-ctrl-t" style="grid-template-columns:minmax(110px,1.2fr) repeat(${C.jeux.length},minmax(60px,1fr))"><span></span>${C.jeux.map((j) => `<b>${esc(j.nom)}</b>`).join("")}
+    ${C.groupes.map((g) => `<b>${esc(g.nom)}</b>${C.jeux.map((j) => { const x = C.L.find((y) => y.g === g && y.j === j); return `<span class="an-ctrl-c ${x.etat}" title="${esc(dit(x))}">${ic[x.etat]}</span>`; }).join("")}`).join("")}</div>
+    ${C.ko.length ? `<ul class="an-ctrl-l">${C.ko.map((x) => `<li>${ic[x.etat]} <b>${esc(x.g.nom)}</b> · ${esc(x.j.nom)} : ${esc(dit(x))}</li>`).join("")}</ul>` : ""}</details>`;
 }
 const animUrl = (tok, jet) => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + "anim.html?t=" + tok + (jet ? "&e=" + jet : "");
 let qrLib = null;
@@ -9803,51 +9833,63 @@ function imprimerAnim(a, k, o) {
   setTimeout(() => { window.print(); setTimeout(() => { document.body.classList.remove("pr-anim"); z.innerHTML = ""; }, 800); }, 80);
 }
 function formEquipes(a) {
-  const ars = animArchers(a); let eqs = JSON.parse(JSON.stringify(a.equipes || []));
-  if (!eqs.length) { const n = a.parEquipe ? Math.max(1, Math.ceil(animArchers(a).length / a.parEquipe)) : 2; eqs = Array.from({ length: n }, (_, i) => ({ id: "e" + (i + 1), nom: "Équipe " + (i + 1), chefId: null, membres: [] })); }
+  // V.1.10.126 : un tableau « archer → équipe », puis pour chaque équipe son capitaine (juste un nom) et son marqueur (celui qui a le QR)
+  const ars = animArchers(a).slice().sort(byName); let eqs = JSON.parse(JSON.stringify(a.equipes || [])), retirer = new Set();
+  eqs.forEach((e) => { if (!e.capitaineId && e.chefId) e.capitaineId = e.chefId; });
+  if (!eqs.length) { const n = a.parEquipe ? Math.max(1, Math.ceil(ars.length / a.parEquipe)) : 2; eqs = Array.from({ length: n }, (_, i) => ({ id: "e" + Date.now().toString(36) + i, nom: "Équipe " + (i + 1), membres: [] })); }
   if (!ars.length) { toast("Choisis d'abord les archers de l'animation (Modifier)"); return; }
+  const eqDe = (id) => eqs.findIndex((q) => q.membres.includes(id));
+  const nettoie = (q) => { if (q.capitaineId && !q.membres.includes(q.capitaineId)) q.capitaineId = null; if (q.marqueurId && !q.membres.includes(q.marqueurId)) q.marqueurId = null; };
   const draw = () => {
-    const sans = ars.filter((x) => !eqs.some((e) => e.membres.includes(x.id)));
-    $("#eq-sans").innerHTML = sans.length ? `<b>Sans équipe (${sans.length}) :</b> ${sans.map((x) => esc(fullName(x))).join(", ")}` : `<b>✓ Tous les archers ont une équipe.</b>`;
+    const sans = ars.filter((x) => eqDe(x.id) < 0 && !retirer.has(x.id));
+    $("#eq-sans").innerHTML = sans.length ? `<b>Sans équipe (${sans.length}) :</b> ${sans.map((x) => esc(fullName(x))).join(", ")} <button type="button" class="btn ghost" id="eq-retirer">Les retirer de l'animation</button>`
+      : `<b>✓ Tous les archers ont une équipe.</b>${retirer.size ? ` <span class="tirline">${retirer.size} archer${retirer.size > 1 ? "s" : ""} retiré${retirer.size > 1 ? "s" : ""} de l'animation à l'enregistrement. <button type="button" class="btn ghost" id="eq-remettre">Annuler</button></span>` : ""}`;
     $("#eq-sans").className = "an-sans" + (sans.length ? "" : " ok");
-    $("#eq-box").innerHTML = eqs.map((e, i) => `<div class="an-eqf"><div class="an-zr" style="grid-template-columns:1fr auto"><input type="text" class="eqn" data-i="${i}" value="${esc(e.nom)}" aria-label="Nom de l'équipe"><button type="button" class="btn eq-del" data-i="${i}" aria-label="Retirer cette équipe">✕</button></div>
-      <div class="checks an-eqchk">${ars.map((x) => { const autre = eqs.find((q, k) => k !== i && q.membres.includes(x.id)); return `<label class="${autre ? "an-pris" : ""}"><input type="checkbox" class="eqm" data-i="${i}" value="${x.id}" ${e.membres.includes(x.id) ? "checked" : ""}>${esc(fullName(x))}${autre ? ` <small>(${esc(autre.nom)})</small>` : ""}</label>`; }).join("")}</div>
-      <label class="f">Marqueur (la personne qui aura le QR de l'équipe)<select class="eqmq" data-i="${i}"><option value="">—</option>${ars.filter((x) => e.membres.includes(x.id)).map((x) => `<option value="${x.id}" ${x.id === e.marqueurId && e.marqueurNom == null ? "selected" : ""}>${esc(fullName(x))}${x.invite ? " (invité)" : ""}</option>`).join("")}<option value="__autre" ${e.marqueurNom != null ? "selected" : ""}>Une autre personne, qui ne tire pas…</option></select></label>
-      ${e.marqueurNom != null ? `<label class="f">Nom du marqueur (ne tire pas, n'est pas classé)<input type="text" class="eqmqn" data-i="${i}" maxlength="60" value="${esc(e.marqueurNom)}" placeholder="Ex. Papa de Léo"></label>` : ""}
-      <label class="f">Chef d'équipe avec l'appli (facultatif)<select class="eqc" data-i="${i}"><option value="">Pas de chef</option>${ars.filter((x) => e.membres.includes(x.id) && !x.invite).map((x) => `<option value="${x.id}" ${x.id === e.chefId ? "selected" : ""}>${esc(fullName(x))}</option>`).join("")}</select></label>
-      <span class="tirline${a.parEquipe && e.membres.length > a.parEquipe ? " an-warn" : ""}">${e.membres.length}${a.parEquipe ? " / " + a.parEquipe : ""} archer${e.membres.length > 1 ? "s" : ""}${a.parEquipe && e.membres.length > a.parEquipe ? " · une personne de trop" + (e.membres.length - a.parEquipe > 1 ? ` (${e.membres.length - a.parEquipe})` : "") : a.parEquipe && e.membres.length < a.parEquipe ? ` · il manque ${a.parEquipe - e.membres.length} archer${a.parEquipe - e.membres.length > 1 ? "s" : ""}` : ""}</span></div>`).join("");
+    $("#eq-box").innerHTML = eqs.map((e, i) => { const mb = ars.filter((x) => e.membres.includes(x.id)), trop = a.parEquipe && mb.length > a.parEquipe, manque = a.parEquipe && mb.length < a.parEquipe;
+      return `<div class="an-eqf"><div class="an-zr" style="grid-template-columns:1fr auto auto"><input type="text" class="eqn" data-i="${i}" value="${esc(e.nom)}" aria-label="Nom de l'équipe"><span class="tirline${trop ? " an-warn" : ""}" style="margin:0;white-space:nowrap">${mb.length}${a.parEquipe ? " / " + a.parEquipe : ""}${trop ? " · trop" : manque ? ` · il manque ${a.parEquipe - mb.length}` : ""}</span><button type="button" class="btn eq-del" data-i="${i}" aria-label="Retirer ${esc(e.nom)}">✕</button></div>
+        <div class="an-eq2"><label class="f">Capitaine<select class="eqcap" data-i="${i}"><option value="">—</option>${mb.map((x) => `<option value="${x.id}" ${x.id === e.capitaineId ? "selected" : ""}>${esc(fullName(x))}</option>`).join("")}</select></label>
+        <label class="f">Marqueur (a le QR de l'équipe)<select class="eqmq" data-i="${i}"><option value="">—</option>${mb.map((x) => `<option value="${x.id}" ${x.id === e.marqueurId && e.marqueurNom == null ? "selected" : ""}>${esc(fullName(x))}</option>`).join("")}<option value="__autre" ${e.marqueurNom != null ? "selected" : ""}>Une autre personne, qui ne tire pas…</option></select></label></div>
+        ${e.marqueurNom != null ? `<label class="f">Nom du marqueur (ne tire pas, n'est pas classé)<input type="text" class="eqmqn" data-i="${i}" maxlength="60" value="${esc(e.marqueurNom)}" placeholder="Ex. Papa de Léo"></label>` : ""}</div>`; }).join("");
+    $("#eq-tab").innerHTML = ars.filter((x) => !retirer.has(x.id)).map((x) => `<div class="an-cbrow"><span class="an-cbn"><b>${esc(fullName(x))}</b>${animGroupe(x) ? `<small>${esc(animGroupe(x))}</small>` : ""}</span><select class="eqar" data-ar="${x.id}" aria-label="Équipe de ${esc(fullName(x))}"><option value="">Sans équipe</option>${eqs.map((q, i) => `<option value="${i}" ${q.membres.includes(x.id) ? "selected" : ""}>${esc(q.nom)}</option>`).join("")}</select></div>`).join("");
   };
-  sheet("Équipes", `<p class="tirline">Coche les archers de chaque équipe. Un archer coché dans une autre équipe y est déplacé. Le chef d'équipe voit l'animation dans son espace dès qu'il est nommé et marque les points de son équipe.</p>
-    <p id="eq-sans"></p><div id="eq-box"></div><div class="bar"><button type="button" class="btn" id="eq-add">+ Ajouter une équipe</button><button type="button" class="btn" id="eq-hasard">🎲 Répartir au hasard</button><button type="button" class="btn ghost" id="eq-groupes">Une équipe par groupe</button></div>`, {
+  sheet("Équipes", `<p class="tirline">Choisis l'équipe de chaque archer, puis pour chaque équipe son capitaine et son marqueur. Le marqueur reçoit le QR de son équipe et compte les flèches, sans compte et sans appli.</p>
+    <p id="eq-sans"></p><div id="eq-box"></div>
+    <div class="bar"><button type="button" class="btn" id="eq-add">+ Ajouter une équipe</button><button type="button" class="btn" id="eq-hasard">🎲 Répartir au hasard</button><button type="button" class="btn ghost" id="eq-groupes">Une équipe par groupe</button></div>
+    <div class="f" style="margin-top:10px">Qui est dans quelle équipe</div><div class="an-cbl" id="eq-tab"></div>`, {
     onSave() {
-      const out = eqs.map((e) => { const o = { ...e, nom: e.nom.trim() || "Équipe" }; if (o.marqueurNom != null) { o.marqueurNom = String(o.marqueurNom).trim(); if (!o.marqueurNom) delete o.marqueurNom; else o.marqueurId = null; } return o; }).filter((e) => e.membres.length);
-      const f = animCur() || a; animEnregistrer(f, { ...sansId(f), equipes: out, updatedAt: Date.now() });
-      const sansChef = out.filter((e) => !e.chefId).length, sans = ars.filter((x) => !out.some((e) => e.membres.includes(x.id))).length;
-      toast(["Équipes enregistrées", sansChef ? `${sansChef} sans chef` : "", sans ? `${sans} archer${sans > 1 ? "s" : ""} sans équipe` : ""].filter(Boolean).join(" · "));
+      const out = eqs.map((e) => { const o = { ...e, nom: String(e.nom || "").trim() || "Équipe", chefId: null }; nettoie(o);
+        if (o.marqueurNom != null) { o.marqueurNom = String(o.marqueurNom).trim(); if (!o.marqueurNom) delete o.marqueurNom; else o.marqueurId = null; } return o; }).filter((e) => e.membres.length);
+      const f = animCur() || a, parts = (f.participants || []).filter((p) => !retirer.has(p)), inv = (f.invites || []).filter((g) => !retirer.has(g.id));
+      animEnregistrer(f, { ...sansId(f), equipes: out, ...(retirer.size ? { participants: parts, invites: inv } : {}), updatedAt: Date.now() });
+      const sansMq = out.filter((e) => !e.marqueurId && !e.marqueurNom).length, sans = ars.filter((x) => !retirer.has(x.id) && !out.some((e) => e.membres.includes(x.id))).length;
+      toast(["Équipes enregistrées", sansMq ? `${sansMq} sans marqueur` : "", sans ? `${sans} archer${sans > 1 ? "s" : ""} sans équipe` : "", retirer.size ? `${retirer.size} retiré${retirer.size > 1 ? "s" : ""} de l'animation` : ""].filter(Boolean).join(" · "));
     },
   });
   const el = $("#sheet");
-  el.addEventListener("input", (e) => { const t = e.target; if (t.classList.contains("eqn")) eqs[t.dataset.i].nom = t.value; if (t.classList.contains("eqmqn")) eqs[t.dataset.i].marqueurNom = t.value; });
+  el.addEventListener("input", (e) => { const t = e.target; if (t.classList.contains("eqn")) { eqs[t.dataset.i].nom = t.value; } if (t.classList.contains("eqmqn")) eqs[t.dataset.i].marqueurNom = t.value; });
   el.addEventListener("change", (e) => {
     const t = e.target;
-    if (t.classList.contains("eqc")) { eqs[t.dataset.i].chefId = t.value || null; return; }
+    if (t.classList.contains("eqn")) { draw(); return; }
+    if (t.classList.contains("eqcap")) { eqs[t.dataset.i].capitaineId = t.value || null; return; }
     if (t.classList.contains("eqmq")) { const q = eqs[t.dataset.i]; if (t.value === "__autre") { q.marqueurId = null; q.marqueurNom = q.marqueurNom || ""; draw(); setTimeout(() => $(`.eqmqn[data-i="${t.dataset.i}"]`)?.focus(), 30); } else { q.marqueurId = t.value || null; if (q.marqueurNom != null) { delete q.marqueurNom; draw(); } } return; }
-    if (t.classList.contains("eqm")) { const aid = t.value, i = Number(t.dataset.i);
-      eqs.forEach((q, k) => { if (k !== i || !t.checked) { q.membres = q.membres.filter((m) => m !== aid); if (q.chefId === aid) q.chefId = null; if (q.marqueurId === aid) q.marqueurId = null; } });
-      if (t.checked) eqs[i].membres.push(aid); draw(); }
+    if (t.classList.contains("eqar")) { const aid = t.dataset.ar; eqs.forEach((q) => { q.membres = q.membres.filter((m) => m !== aid); nettoie(q); }); if (t.value !== "") eqs[+t.value].membres.push(aid); draw(); }
   });
-  el.addEventListener("click", (e) => { const b = e.target.closest(".eq-del"); if (!b) return; eqs.splice(Number(b.dataset.i), 1); draw(); });
-  $("#eq-add").addEventListener("click", () => { eqs.push({ id: "e" + Date.now().toString(36), nom: "Équipe " + (eqs.length + 1), chefId: null, membres: [] }); draw(); });
-  // V.1.10 : tout le monde réparti au hasard (équipes de même taille, en gardant les noms d'équipes), ou une équipe par groupe d'invités
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest(".eq-del"); if (b) { eqs.splice(Number(b.dataset.i), 1); draw(); return; }
+    if (e.target.closest("#eq-retirer")) { ars.filter((x) => eqDe(x.id) < 0).forEach((x) => retirer.add(x.id)); draw(); return; }
+    if (e.target.closest("#eq-remettre")) { retirer = new Set(); draw(); }
+  });
+  $("#eq-add").addEventListener("click", () => { eqs.push({ id: "e" + Date.now().toString(36), nom: "Équipe " + (eqs.length + 1), membres: [] }); draw(); });
   $("#eq-hasard").addEventListener("click", () => {
-    const n = a.parEquipe ? Math.max(1, Math.ceil(ars.length / a.parEquipe)) : Math.max(2, eqs.length);
-    while (eqs.length < n) eqs.push({ id: "e" + Date.now().toString(36) + eqs.length, nom: "Équipe " + (eqs.length + 1), chefId: null, membres: [] });
-    eqs = eqs.slice(0, n); eqs.forEach((q) => { q.membres = []; q.chefId = null; });
-    const m = ars.map((x) => x.id); for (let i = m.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [m[i], m[k]] = [m[k], m[i]]; }
-    m.forEach((id, i) => eqs[i % n].membres.push(id)); draw(); toast("Équipes tirées au sort : tu peux encore les modifier");
+    const pool = ars.filter((x) => !retirer.has(x.id)), n = a.parEquipe ? Math.max(1, Math.ceil(pool.length / a.parEquipe)) : Math.max(2, eqs.length);
+    while (eqs.length < n) eqs.push({ id: "e" + Date.now().toString(36) + eqs.length, nom: "Équipe " + (eqs.length + 1), membres: [] });
+    eqs = eqs.slice(0, n); eqs.forEach((q) => { q.membres = []; q.capitaineId = null; q.marqueurId = null; });
+    const m = pool.map((x) => x.id); for (let i = m.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [m[i], m[k]] = [m[k], m[i]]; }
+    m.forEach((id, i) => eqs[i % n].membres.push(id)); draw(); toast("Équipes tirées au sort : choisis maintenant capitaines et marqueurs");
   });
   $("#eq-groupes").addEventListener("click", () => {
-    const g = [...new Set(ars.map(animGroupe))]; eqs = g.map((nom, i) => ({ id: "e" + Date.now().toString(36) + i, nom, chefId: null, membres: ars.filter((x) => animGroupe(x) === nom).map((x) => x.id) })); draw();
+    const pool = ars.filter((x) => !retirer.has(x.id)), g = [...new Set(pool.map(animGroupe))];
+    eqs = g.map((nom, i) => ({ id: "e" + Date.now().toString(36) + i, nom, membres: pool.filter((x) => animGroupe(x) === nom).map((x) => x.id) })); draw();
   });
   draw();
 }
@@ -11486,7 +11528,9 @@ document.addEventListener("click", (e) => {
   if (t.dataset.act === "mode-archer") { window.carnetAcces.basculer("archer"); return; }
   if (t.dataset.act === "maint-apercu") { try { sessionStorage.setItem("apercu-maint", "1"); } catch (e) { /* rien */ } window.carnetAcces.basculer("archer"); return; }
   if (t.dataset.act === "anim-equipes") { formEquipes(animCur()); return; }
-  if (t.dataset.act === "anim-saisie-chefs") { const a = animCur(); if (a) { const avant = a.saisieChefs; animEnregistrer(a, { ...sansId(a), saisieChefs: avant === false, updatedAt: Date.now() }); toast(avant === false ? "Saisie rouverte aux chefs d'équipe" : "Saisie close : les scores ne bougent plus"); } return; }
+  if (t.dataset.act === "anim-saisie-chefs") { const a = animCur(); if (a && a.saisieChefs !== false && animControle(a).ko.length && !t.dataset.force) {
+      sheet("Clore la saisie ?", `<p>Des résultats manquent encore : le classement ne serait pas juste.</p>${animControleCard(a, true)}`, { saveLabel: "Clore quand même", onSave() { const n = animCur(); if (n) { animEnregistrer(n, { ...sansId(n), saisieChefs: false, updatedAt: Date.now() }); toast("Saisie close : les scores ne bougent plus"); } } }); return; }
+    if (a) { const avant = a.saisieChefs; animEnregistrer(a, { ...sansId(a), saisieChefs: avant === false, updatedAt: Date.now() }); toast(avant === false ? "Saisie rouverte aux chefs d'équipe" : "Saisie close : les scores ne bougent plus"); } return; }
   if (t.dataset.exmode) { S.exMode = t.dataset.exmode; try { localStorage.setItem("carnet-exmode", S.exMode); } catch (e) {} render(); return; }
   if (t.dataset.ftheme) { S.fTheme = t.dataset.ftheme; render(); return; }
   if (t.dataset.fiche) { const f = S.fiches.find((x) => x.id === t.dataset.fiche); if (f) openFiche(f); return; }

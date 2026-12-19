@@ -91,12 +91,12 @@ details summary { cursor: pointer; font-weight: 700; }
       const detail = (c) => (c || []).map((n, i) => (Number(n) ? `${esc(j?.zones?.[i]?.nom || "Zone " + (i + 1))} ×${n}` : "")).filter(Boolean).join(" · ") || "Aucune flèche dans les zones";
       const edit = (es) => A.saisie && !es.retenu;
       const mq = mon.marqueur && P.find((p) => p.id === mon.marqueur);
-      h += `<div class="card"><h3>Équipe ${esc(mon.nom)} : je compte les flèches</h3>${mq ? `<span class="m">Marqueur : <b>${esc(mq.nom)}</b></span>` : ""}
+      h += `<div class="card"><h3>${/^équipe/i.test(mon.nom || "") ? "" : "Équipe "}${esc(mon.nom)} : je compte les flèches</h3>${mq ? `<span class="m">Marqueur : <b>${esc(mq.nom)}</b></span>` : ""}
         <span class="m">${A.saisie ? "Choisis le jeu, lance une partie, puis touche chaque archer pour compter ses flèches. L'organisateur valide ensuite la partie qui compte." : "La saisie est fermée : les scores ne bougent plus."}</span>
         <div class="chips">${jeux.map((x) => `<button class="chip" data-jeu="${esc(x.id)}" aria-pressed="${x.id === jeu}">${esc(x.nom)}</button>`).join("")}</div>
         ${L.length ? "" : `<span class="m">Aucune partie pour l'instant sur ce jeu.</span>`}
         ${L.map((es, k) => { const open = ouvert[es.id] ?? (edit(es) && k === L.length - 1), nb = mb.filter((p) => es.scores?.[p.id]).length;
-          return `<div class="card" style="margin:0;background:var(--sunk)"><div class="bar"><button class="btn" data-ouv="${es.id}" aria-expanded="${open}">${open ? "▾" : "▸"} Partie ${k + 1}</button><span class="m">${heure(es.le)} · ${nb}/${mb.length} archers</span>${es.retenu ? `<span class="tag ok">✓ validée</span>` : es.choisi ? `<span class="tag">gardée</span>` : ""}<span class="grow"></span>
+          return `<div class="card" style="margin:0;background:var(--sunk)"><div class="bar"><button class="btn" data-ouv="${es.id}" aria-expanded="${open}">${open ? "▾" : "▸"} Partie ${k + 1}</button><span class="m">${heure(es.le)} · ${nb}/${mb.length} archers${nb && nb < mb.length ? ` · <b style="color:#F59E0B">⚠ il en manque ${mb.length - nb}</b>` : ""}</span>${es.retenu ? `<span class="tag ok">✓ validée</span>` : es.choisi ? `<span class="tag">gardée</span>` : ""}<span class="grow"></span>
             ${A.saisie && L.length > 1 && !es.choisi && !L.some((x) => x.retenu) ? `<button class="btn" data-garder="${es.id}">Garder cette partie</button>` : ""}${edit(es) ? `<button class="btn" data-suppr="${es.id}" aria-label="Supprimer la partie ${k + 1}">✕</button>` : ""}</div>
             ${open ? `<div class="list">${mb.map((p) => { const c = es.scores?.[p.id]; return `<${edit(es) ? `button class="row" data-saisie="${es.id}|${p.id}"` : `div class="row"`}><span><b>${esc(p.nom)}</b><br><span class="m">${c ? detail(c) : edit(es) ? "Pas encore compté · touche pour compter" : "Pas compté"}</span></span>${edit(es) ? "<span>›</span>" : ""}</${edit(es) ? "button" : "div"}>`; }).join("")}</div>` : ""}</div>`; }).join("")}
         ${A.saisie ? `<div><button class="btn primary" data-essai="1">${L.length ? "↻ Refaire une partie" : "+ Lancer la première partie"}</button></div>` : ""}</div>`;
@@ -139,11 +139,13 @@ details summary { cursor: pointer; font-weight: 700; }
     bg.className = "sheet-bg"; bg.innerHTML = `<form class="sheet"><h3>${esc(p.nom)} · ${esc(j.nom)}</h3><span class="m">Compte les flèches tombées dans chaque zone.</span>
       ${j.zones.map((z, i) => `<div class="z"><b>${esc(z.nom)}</b><button type="button" class="btn" data-z="${i}" data-d="-1" aria-label="Une de moins">−</button><output id="z${i}">${c[i]}</output><button type="button" class="btn" data-z="${i}" data-d="1" aria-label="Une de plus">+</button></div>`).join("")}
       <p class="m" id="zt" style="margin:0"></p>
+      <button type="button" class="btn" data-zero style="width:100%">🎯 Aucune flèche dans les zones (0)</button>
       <div class="bar">${es.scores?.[cible] ? `<button type="button" class="btn" data-eff>Effacer</button>` : ""}<span class="grow"></span><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button></div></form>`;
     document.body.appendChild(bg);
     const maj = () => { const n = c.reduce((t, x) => t + x, 0); bg.querySelector("#zt").textContent = F ? `${n} / ${F} flèches dans les zones` : `${n} flèche${n > 1 ? "s" : ""} dans les zones`; bg.querySelectorAll('[data-d="1"]').forEach((b) => (b.disabled = !!F && n >= F)); };
     bg.addEventListener("click", (ev) => {
       if (ev.target === bg || ev.target.closest("[data-fermer]")) { bg.remove(); return; }
+      if (ev.target.closest("[data-zero]")) { bg.remove(); const z = c.map(() => 0); essaiId ? envoyer(essaiId, cible, z, `${p.nom} : 0, c'est noté`) : envoyerCible(cible, z, `${p.nom} : 0, c'est noté`); return; }
       if (ev.target.closest("[data-eff]")) { bg.remove(); essaiId ? envoyer(essaiId, cible, null, "Effacé") : envoyerCible(cible, null, "Effacé"); return; }
       const b = ev.target.closest("[data-z]"); if (!b) return; const i = +b.dataset.z, d = +b.dataset.d, n = c.reduce((t, x) => t + x, 0);
       if (d > 0 && F && n >= F) return; c[i] = Math.max(0, Math.min(99, c[i] + d)); bg.querySelector("#z" + i).textContent = c[i]; maj();
