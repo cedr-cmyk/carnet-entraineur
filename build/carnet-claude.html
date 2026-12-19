@@ -1311,7 +1311,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.122", date: "2026-12-19", site: "1.10.122", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.123", date: "2026-12-19", site: "1.10.123", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -9312,12 +9312,15 @@ function animInscriptionQr(a) {
 function jeuxSuivreLib() {
   if (!S.canWrite) return; const L = animJeux();
   S.animations.forEach((n) => { let ch = false;
+    // V.1.10.123 : les zones (noms et points) suivent aussi « Mes jeux » ; si des flèches sont déjà comptées, seulement quand le nombre de zones ne change pas
+    const compte = (jid) => Object.values(n.scores || {}).some((x) => x && x[jid]) || Object.values(n.essais || {}).some((e) => (e?.[jid] || []).some((k) => Object.keys(k.scores || {}).length));
     const jeux = (n.jeux || []).map((j) => { const l = L.find((x) => x.id === j.id); if (!l) return j; const rd = l.regleDoc || "", rg = l.regle || "";
-      if ((j.regleDoc || "") === rd && (j.regle || "") === rg) return j; ch = true; return { ...j, regleDoc: rd, regle: rg }; });
+      const zl = Array.isArray(l.zones) ? l.zones : null, zOk = zl && JSON.stringify(zl) !== JSON.stringify(j.zones || []) && (!compte(j.id) || zl.length === (j.zones || []).length);
+      if ((j.regleDoc || "") === rd && (j.regle || "") === rg && !zOk) return j; ch = true; return { ...j, regleDoc: rd, regle: rg, ...(zOk ? { zones: JSON.parse(JSON.stringify(zl)) } : {}) }; });
     if (ch) animEnregistrer(n, { ...sansId(n), jeux, updatedAt: Date.now() }); });
 }
 function viewAnimations() {
-  if (!S.jeuxSync && S.canWrite && S.animations.length) { S.jeuxSync = true; setTimeout(jeuxSuivreLib, 400); }
+  if (S.canWrite && S.animations.length && Date.now() - (S.jeuxSync || 0) > 5000) { S.jeuxSync = Date.now(); setTimeout(jeuxSuivreLib, 400); }
   if (S.anim && animCur()) return viewAnimation(animCur());
   const list = S.animations.filter((a) => S.club === "all" || !a.clubId || a.clubId === S.club).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   let h = clubChips() + `<div class="bar"><h2 class="sec" style="margin:0">Animations</h2><span class="grow"></span>${prm().animCode ? `<button class="btn" data-act="${ptsVus() ? "anim-verrou" : "anim-ouvrir"}">${ptsVus() ? "🔓 Points visibles" : "🔒 Points cachés"}</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-jeux">Mes jeux (${animJeux().length})</button><button class="btn primary" data-act="anim-new">+ Nouvelle animation</button>` : ""}</div>`;
