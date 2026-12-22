@@ -773,6 +773,22 @@ button.ia-l { cursor: pointer; } button.ia-l:hover { border-color: var(--line-2,
 .qr-b { display: grid; grid-template-columns: 132px 1fr; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--sunk); margin-top: 8px; }
 .qr-img { width: 132px; height: 132px; background: #fff; border-radius: 8px; display: grid; place-items: center; padding: 4px; } .qr-img img { width: 100%; height: 100%; image-rendering: pixelated; }
 .qr-url { word-break: break-all; margin: 0; }
+/* V.1.10.129 : QR des animations en cartes, grand QR à l'écran */
+.qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 8px; }
+.qr-c { display: grid; gap: 6px; justify-items: center; align-content: start; text-align: center; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--sunk); min-width: 0; }
+.qr-c h4 { margin: 0; font-size: 1.05rem; } .qr-c .qr-img { width: 150px; height: 150px; } .qr-c .bar { justify-content: center; flex-wrap: wrap; gap: 6px; }
+.qr-mq { font-size: .95rem; } .qr-qui { font-size: .85rem; color: var(--muted); line-height: 1.35; }
+.qr-print { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: var(--sunk); border: 1px solid var(--line); }
+.qr-print select { width: auto; flex: 0 1 auto; }
+.qrv { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.qrv-k { text-transform: uppercase; letter-spacing: .1em; font-size: .78rem; font-weight: 700; color: var(--muted); }
+.qrv-t { margin: 0; font-size: clamp(1.6rem, 6vw, 2.4rem); line-height: 1.1; }
+.qrv-qr { background: #fff; padding: 12px; border-radius: 14px; width: min(340px, 78vw); aspect-ratio: 1; display: grid; place-items: center; color: #555; } .qrv-qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+.qrv-mq { font-size: 1.1rem; } .qrv-mb { color: var(--muted); font-size: .95rem; }
+.qrv-et { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; counter-reset: et; }
+.qrv-et li { counter-increment: et; font-size: .85rem; padding: 4px 10px; border-radius: 999px; background: var(--sunk); border: 1px solid var(--line); }
+.qrv-et li::before { content: counter(et) ". "; font-weight: 700; }
+.qrv-nav { justify-content: center; flex-wrap: wrap; gap: 6px; }
 @media print { body.pr-qr * { visibility: hidden !important; } body.pr-qr .qr-zone, body.pr-qr .qr-zone * { visibility: visible !important; } body.pr-qr .qr-zone { position: absolute; left: 0; top: 0; width: 100%; } body.pr-qr .qr-b { break-inside: avoid; background: #fff; color: #000; border-color: #999; grid-template-columns: 200px 1fr; } body.pr-qr .qr-img { width: 200px; height: 200px; } body.pr-qr .btn { display: none; } }
 .an-inv { display: grid; gap: 6px; } .an-invr { display: grid; grid-template-columns: 1fr 1fr .8fr auto; gap: 6px; } @media (max-width: 520px) { .an-invr { grid-template-columns: 1fr 1fr auto; } .an-invr input:nth-child(3) { grid-column: 1 / 3; } }
 #print-zone { display: none; }
@@ -7351,19 +7367,75 @@ function formAnimation(a = null, copie = null) {
 const jetonAlea = () => { const b = new Uint8Array(18); crypto.getRandomValues(b); return Array.from(b, (x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join(""); };
 // V.1.10.121 : le QR de saisie d'une équipe, en grand, pour ceux qui n'ont pas l'appli (archers du carnet sans compte ou invités)
 function animQrEquipe(a0, eid) {
+  // V.1.10.129 : grand QR d'une équipe (ou d'une cible) à montrer à l'écran, avec l'équipe précédente / suivante
   let a = a0;
   if (!a.lienPublic) { toast("Crée d'abord le lien public de l'animation"); formLienAnim(a); return; }
-  if (!(a.equipes || []).find((x) => x.id === eid)?.jeton) { animEnregistrer(a, { ...sansId(a), equipes: [...(a.equipes || [])], updatedAt: Date.now() }); a = S.animations.find((x) => x.id === a0.id) || a; }
-  const e = (a.equipes || []).find((x) => x.id === eid); if (!e?.jeton) { toast("QR pas encore prêt : réessaie dans un instant"); return; }
-  const url = animUrl(a.lienPublic.token, e.jeton), sans = (e.membres || []).map((m) => animPers(a, m)).filter((x) => x && (x.invite || (accesEtat(x) && accesEtat(x) !== "active")));
-  sheet(`QR de saisie · ${esc(e.nom)}`, `<div style="text-align:center;display:grid;gap:10px;justify-items:center"><div id="an-qr-big" style="background:#fff;padding:12px;border-radius:12px;width:min(320px,80vw)">QR code…</div>
-    <span class="tirline" style="margin:0">À scanner avec l'appareil photo du téléphone : la personne compte les flèches de l'équipe, comme un chef d'équipe, <b>sans compte et sans appli</b>.${a.lienPublic.actif === false ? " <span class='an-warn'>Le lien public est coupé : réactive-le dans 🔗 Lien et QR.</span>" : ""}</span>
-    ${mqObj(a, e) ? `<b>Marqueur : ${esc(fullName(mqObj(a, e)))}</b>` : ""}
-    ${sans.length ? `<span class="tirline" style="margin:0">Sans l'appli dans cette équipe : ${sans.map((x) => esc(fullName(x))).join(", ")}</span>` : ""}
-    <div class="bar" style="justify-content:center"><button type="button" class="btn" data-copier="${esc(url)}">Copier le lien</button></div></div>`, { saveLabel: "Fermer", onSave() {} });
+  const grp = () => [...(a.equipes || []), ...(a.cibles || [])];
+  if (!grp().find((x) => x.id === eid)?.jeton) { animEnregistrer(a, { ...sansId(a), equipes: [...(a.equipes || [])], cibles: [...(a.cibles || [])], updatedAt: Date.now() }); a = S.animations.find((x) => x.id === a0.id) || a; }
+  const e = grp().find((x) => x.id === eid); if (!e?.jeton) { toast("QR pas encore prêt : réessaie dans un instant"); return; }
+  const estCible = (a.cibles || []).some((x) => x.id === eid), url = animUrl(a.lienPublic.token, e.jeton);
+  const sans = (e.membres || []).map((m) => animPers(a, m)).filter((x) => x && (x.invite || (accesEtat(x) && accesEtat(x) !== "active")));
+  const liste = (estCible ? (a.cibles || []) : animEquipes(a)).filter((x) => (x.membres || []).length), k = liste.findIndex((x) => x.id === eid);
+  const prec = k > 0 ? liste[k - 1] : null, suiv = k >= 0 && k < liste.length - 1 ? liste[k + 1] : null, mq = mqObj(a, e);
+  sheet(`QR de saisie`, `<div class="qrv">
+    <span class="qrv-k">${esc(a.nom || "Animation")}${a.date ? " · " + esc(fmtLong(a.date)) : ""}</span>
+    <h2 class="qrv-t">${esc(qrGrpNom(e, estCible))}</h2>
+    <div id="an-qr-big" class="qrv-qr">QR code…</div>
+    ${mq ? `<b class="qrv-mq">Marqueur : ${esc(fullName(mq))}</b>` : `<span class="an-warn">Pas de marqueur choisi pour ${estCible ? "cette cible" : "cette équipe"}</span>`}
+    ${(e.membres || []).length ? `<span class="qrv-mb">${(e.membres || []).map((m) => esc(qrPrenom(animPers(a, m)))).filter(Boolean).join(" · ")}</span>` : ""}
+    <ol class="qrv-et"><li>Ouvre l'appareil photo du téléphone</li><li>Vise le QR code et touche le lien</li><li>Compte les flèches ${estCible ? "de chacun" : "de l'équipe"}, sans compte et sans appli</li></ol>
+    ${a.lienPublic.actif === false ? `<span class="an-warn">Le lien public est coupé : réactive-le dans 🔗 Lien et QR.</span>` : ""}
+    ${sans.length ? `<span class="tirline" style="margin:0">Sans l'appli : ${sans.map((x) => esc(fullName(x))).join(", ")}</span>` : ""}
+    <div class="bar qrv-nav"><button type="button" class="btn ghost" data-qrgo="${prec ? esc(prec.id) : ""}" ${prec ? "" : "disabled"}>‹ ${prec ? esc(qrGrpNom(prec, estCible)) : "Précédente"}</button>
+      <button type="button" class="btn" data-copier="${esc(url)}">Copier le lien</button><button type="button" class="btn" data-qrprint>🖨 Imprimer</button>
+      <button type="button" class="btn ghost" data-qrgo="${suiv ? esc(suiv.id) : ""}" ${suiv ? "" : "disabled"}>${suiv ? esc(qrGrpNom(suiv, estCible)) : "Suivante"} ›</button></div></div>`, { saveLabel: "Fermer", onSave() {} });
   const f = $("#sheet-form");
   chargerQr().then(() => { const z = $("#an-qr-big"); if (z) z.innerHTML = qrSvg(url); }).catch(() => { const z = $("#an-qr-big"); if (z) z.textContent = "QR indisponible sans internet : copie le lien."; });
-  f?.addEventListener("click", (ev) => { const c = ev.target.closest("[data-copier]"); if (c) navigator.clipboard?.writeText(c.dataset.copier).then(() => toast("Lien copié"), () => toast("Copie impossible")); });
+  f?.addEventListener("click", (ev) => {
+    const c = ev.target.closest("[data-copier]"); if (c) { navigator.clipboard?.writeText(c.dataset.copier).then(() => toast("Lien copié"), () => toast("Copie impossible")); return; }
+    const g = ev.target.closest("[data-qrgo]"); if (g?.dataset.qrgo) { animQrEquipe(S.animations.find((x) => x.id === a.id) || a, g.dataset.qrgo); return; }
+    if (ev.target.closest("[data-qrprint]")) animQrImprimer(a, [eid]);
+  });
+}
+// V.1.10.129 : noms et prénoms sur les QR (« Équipe » n'est pas doublé ; prénom et initiale du nom)
+const qrGrpNom = (g, cible) => cible || /^(é|e)quipe\b/i.test(g?.nom || "") ? (g?.nom || "") : "Équipe " + (g?.nom || "");
+const qrPrenom = (p) => p ? [p.prenom, p.nom ? String(p.nom).trim().charAt(0).toUpperCase() + "." : ""].filter(Boolean).join(" ") : "";
+// V.1.10.129 : feuille imprimée des QR — 1, 2 ou 4 par feuille A4, à découper, sans les boutons ni les liens
+function animQrImprimer(a, ids, nb) {
+  nb = [1, 2, 4].includes(+nb) ? +nb : [1, 2, 4].includes(+LS.get("qr-pp")) ? +LS.get("qr-pp") : 2;
+  const L = a.lienPublic; if (!L) { toast("Crée d'abord le lien public"); return; }
+  const c = club(a.clubId), cartes = [];
+  const qui = (g) => (g.membres || []).map((m) => qrPrenom(animPers(a, m))).filter(Boolean).join(" · ");
+  if (!ids) cartes.push({ k: "Pour tout le monde", t: "Règles et résultats", url: animUrl(L.token), aide: "Scanne avec l'appareil photo du téléphone : les jeux, les règles, les équipes" + (L.scores !== false ? " et les résultats" : "") + ". Sans compte, sans appli." });
+  if (a.saisieChefs !== false) {
+    animEquipes(a).filter((e) => e.jeton && (!ids || ids.includes(e.id))).forEach((e) => cartes.push({ k: "QR de saisie", t: qrGrpNom(e), url: animUrl(L.token, e.jeton), mq: mqObj(a, e), mb: qui(e), aide: "① Ouvre l'appareil photo · ② Vise le QR code · ③ Compte les flèches de l'équipe. Sans compte, sans appli." }));
+    (a.cibles || []).filter((x) => x.jeton && (x.membres || []).length && (!ids || ids.includes(x.id))).forEach((x) => cartes.push({ k: "QR de saisie", t: qrGrpNom(x, true), url: animUrl(L.token, x.jeton), mq: mqObj(a, x), mb: qui(x), aide: "① Ouvre l'appareil photo · ② Vise le QR code · ③ Compte les flèches de chacun. Sans compte, sans appli." }));
+  }
+  if (!cartes.length) { toast("Pas de QR à imprimer"); return; }
+  chargerQr().then(() => {
+    const T = { 1: { qr: 125, h: 40, mq: 20, mb: 15, ai: 13 }, 2: { qr: 72, h: 26, mq: 14, mb: 11, ai: 10 }, 4: { qr: 52, h: 17, mq: 10.5, mb: 8.5, ai: 7.5 } }[nb];
+    const carte = (x) => `<div class="c"><div class="top">${c?.logo ? `<img src="${esc(c.logo)}" alt="">` : ""}<span>${esc(a.nom || "Animation")}${a.date ? " · " + esc(fmtLong(a.date)) : ""}${c ? "<br>" + esc(c.nom) : ""}</span></div>
+      <div class="k">${esc(x.k)}</div><h1>${esc(x.t)}</h1><div class="qr">${qrSvg(x.url)}</div>
+      ${x.mq ? `<div class="mq">Marqueur : ${esc(fullName(x.mq))}</div>` : x.k === "QR de saisie" ? `<div class="mq">Marqueur : ……………………</div>` : ""}${x.mb ? `<div class="mb">${esc(x.mb)}</div>` : ""}
+      <div class="ai">${esc(x.aide)}</div><div class="pied">Carnet d'entraînement · Dumoulin Archery</div></div>`;
+    const pages = []; for (let i = 0; i < cartes.length; i += nb) pages.push(`<section class="page n${nb}">${cartes.slice(i, i + nb).map(carte).join("")}</section>`);
+    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>QR codes · ${esc(a.nom || "Animation")}</title><style>
+@page { size: A4 portrait; margin: 8mm; } * { box-sizing: border-box; } html, body { margin: 0; background: #fff; color: #111; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { width: 194mm; height: 280mm; display: grid; gap: 4mm; break-after: page; page-break-after: always; overflow: hidden; } .page:last-child { break-after: auto; page-break-after: auto; }
+.n1 { grid-template: 1fr / 1fr; } .n2 { grid-template: 1fr 1fr / 1fr; } .n4 { grid-template: 1fr 1fr / 1fr 1fr; }
+.c { border: 1.2px dashed #9aa5b5; border-radius: 4mm; padding: ${nb === 4 ? 4 : 6}mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; overflow: hidden; min-height: 0; }
+.top { display: flex; align-items: center; justify-content: center; gap: 3mm; font-size: ${T.ai}pt; color: #555; line-height: 1.25; } .top img { height: ${nb === 4 ? 8 : 12}mm; width: auto; object-fit: contain; }
+.k { text-transform: uppercase; letter-spacing: .12em; font-size: ${T.ai}pt; font-weight: 700; color: #354F75; }
+h1 { margin: 0; font-size: ${T.h}pt; line-height: 1.1; color: #1B2A41; }
+.qr img { width: ${T.qr}mm; height: ${T.qr}mm; image-rendering: pixelated; display: block; }
+.mq { font-size: ${T.mq}pt; font-weight: 700; } .mb { font-size: ${T.mb}pt; color: #333; line-height: 1.3; } .ai { font-size: ${T.ai}pt; color: #444; max-width: 90%; line-height: 1.3; } .pied { font-size: 7pt; color: #999; }
+</style></head><body>${pages.join("")}</body></html>`;
+    document.getElementById("qr-print-fr")?.remove();
+    const fr = Object.assign(document.createElement("iframe"), { id: "qr-print-fr", title: "Impression des QR codes" });
+    fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0";
+    fr.onload = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast("Impression impossible"); } };
+    fr.srcdoc = html; document.body.appendChild(fr);
+  }).catch(() => toast("QR indisponible sans internet"));
 }
 // V.1.10.122 : un marqueur peut être quelqu'un qui ne tire pas (parent, bénévole…) : juste un nom, jamais dans les classements
 const mqObj = (a, g) => (g?.marqueurNom ? { prenom: g.marqueurNom + " (ne tire pas)", nom: "" } : animPers(a, g?.marqueurId));
@@ -7403,12 +7475,14 @@ function animControleCard(a, ouvert = false) {
     ${C.groupes.map((g) => `<b>${esc(g.nom)}</b>${C.jeux.map((j) => { const x = C.L.find((y) => y.g === g && y.j === j); return `<span class="an-ctrl-c ${x.etat}" title="${esc(dit(x))}">${ic[x.etat]}</span>`; }).join("")}`).join("")}</div>
     ${C.ko.length ? `<ul class="an-ctrl-l">${C.ko.map((x) => `<li>${ic[x.etat]} <b>${esc(x.g.nom)}</b> · ${esc(x.j.nom)} : ${esc(dit(x))}</li>`).join("")}</ul>` : ""}</details>`;
 }
-const animUrl = (tok, jet) => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + "anim.html?t=" + tok + (jet ? "&e=" + jet : "");
+// V.1.10.129 : dans l'appli ADMIN, les pages publiques sont celles du carnet (adresse de base), pas celles de l'ADMIN
+const pageBase = () => APP_ADMIN ? new URL("./", document.baseURI).href : location.href.split(/[?#]/)[0].replace(/[^/]*$/, "");
+const animUrl = (tok, jet) => pageBase() + "anim.html?t=" + tok + (jet ? "&e=" + jet : "");
 let qrLib = null;
 const chargerQr = () => qrLib || (qrLib = new Promise((ok, ko) => { if (window.qrcode) return ok(window.qrcode); const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"; sri(sc); sc.onload = () => ok(window.qrcode); sc.onerror = () => { qrLib = null; ko(new Error("qr")); }; document.head.appendChild(sc); }));
 const qrSvg = (url) => { const q = window.qrcode(0, "M"); q.addData(url); q.make(); return q.createImgTag(6, 2, "QR code"); };
 // V.1.10 (script 31) : formulaire d'inscription des nouveaux archers, par club (lien ou QR code, sans compte), à valider par l'entraîneur
-const inscUrl = (tok) => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + "inscription.html?c=" + tok;
+const inscUrl = (tok) => pageBase() + "inscription.html?c=" + tok;
 const inscAttente = () => (S.inscriptions || []).filter((i) => (i.statut || "nouveau") === "nouveau").sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 const inscDoublon = (i) => S.archers.find((a) => (a.prenom || "").trim().toLowerCase() === (i.prenom || "").trim().toLowerCase() && (a.nom || "").trim().toLowerCase() === (i.nom || "").trim().toLowerCase());
 function inscriptionsCard() {
@@ -7502,17 +7576,25 @@ function formInscriptionClub(c) {
   });
 }
 function formLienAnim(a) {
+  // V.1.10.129 : QR en cartes (grand QR, équipe, marqueur, membres), impression 1, 2 ou 4 par feuille
   if (!a) return; const L = a.lienPublic || null, eqs = animEquipes(a);
-  const bloc = (titre, url, sous) => `<div class="qr-b"><div class="qr-img" data-qr="${esc(url)}"><span class="tirline">QR code…</span></div><div style="display:grid;gap:6px;min-width:0"><b>${esc(titre)}</b>${sous ? `<span class="tirline" style="margin:0">${esc(sous)}</span>` : ""}<a class="tirline qr-url" href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><div class="bar"><button type="button" class="btn" data-copier="${esc(url)}">Copier le lien</button></div></div></div>`;
+  const carte = (titre, url, { mq, mb, sous, gid } = {}) => `<div class="qr-c"><h4>${esc(titre)}</h4><div class="qr-img" data-qr="${esc(url)}"><span class="tirline">QR code…</span></div>
+    ${mq !== undefined ? (mq ? `<b class="qr-mq">Marqueur : ${esc(fullName(mq))}</b>` : `<span class="an-warn">Pas de marqueur</span>`) : ""}${mb ? `<span class="qr-qui">${esc(mb)}</span>` : ""}${sous ? `<span class="qr-qui">${esc(sous)}</span>` : ""}
+    <div class="bar">${gid ? `<button type="button" class="btn" data-qrbig="${esc(gid)}">⛶ Agrandir</button>` : ""}<button type="button" class="btn ghost" data-copier="${esc(url)}">Copier le lien</button></div></div>`;
+  const qui = (g) => (g.membres || []).map((id) => qrPrenom(animPers(a, id))).filter(Boolean).join(" · ");
+  const cbs = (a.cibles || []).filter((c) => (c.membres || []).length), pp = [1, 2, 4].includes(+LS.get("qr-pp")) ? +LS.get("qr-pp") : 2;
   sheet("Lien public et QR codes", L ? `
+    <div class="qr-print"><b>🖨 Imprimer</b><select id="qr-pp" aria-label="QR par feuille">${[[1, "1 par feuille (affiche)"], [2, "2 par feuille"], [4, "4 par feuille (cartes)"]].map(([n, l]) => `<option value="${n}" ${pp === n ? "selected" : ""}>${l}</option>`).join("")}</select><button type="button" class="btn primary" data-act="qr-print">Imprimer les QR codes</button></div>
+    <div class="qr-grid">${carte("Page de l'animation", animUrl(L.token), { sous: "Règles, jeux, équipes" + (L.scores !== false ? " et résultats" : "") + ", pour tout le monde. Sans compte, sans appli." })}</div>
+    ${a.saisieChefs !== false && eqs.length ? `<h3 class="hub-h" style="margin-top:6px">Saisie des équipes</h3><span class="tirline">Un QR par équipe : son marqueur compte les flèches de l'équipe. Tu valides ensuite les parties.</span>
+      <div class="qr-grid">${eqs.map((e) => e.jeton ? carte(qrGrpNom(e), animUrl(L.token, e.jeton), { mq: mqObj(a, e) || null, mb: qui(e), gid: e.id }) : "").join("")}</div>${eqs.some((e) => !e.jeton) ? `<span class="tirline">Nouvelles équipes sans QR : « Enregistrer » les crée.</span>` : ""}` : eqs.length ? `<span class="tirline">La saisie des chefs d'équipe est fermée : pas de QR de saisie.</span>` : `<span class="tirline">Pas d'équipes : la page sert à voir les règles et les résultats${(a.cibles || []).length ? "" : ". Pour faire compter les points sans équipe, crée des cibles (🎯 Cibles)"}.</span>`}
+    ${a.saisieChefs !== false && cbs.length ? `<h3 class="hub-h" style="margin-top:6px">Saisie par cible</h3><span class="tirline">Un QR par cible : la personne à la cible compte les flèches de chacun.</span>
+      <div class="qr-grid">${cbs.map((c) => c.jeton ? carte(c.nom, animUrl(L.token, c.jeton), { mq: mqObj(a, c) || null, mb: qui(c), gid: c.id }) : "").join("")}</div>${cbs.some((c) => !c.jeton) ? `<span class="tirline">Nouvelles cibles sans QR : « Enregistrer » les crée.</span>` : ""}` : ""}
+    <h3 class="hub-h" style="margin-top:10px">Réglages du lien</h3>
     <label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="actif" ${L.actif ? "checked" : ""}> Lien actif (décoche pour couper tous les QR codes)</label>
     <label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="inscription" ${L.inscription ? "checked" : ""}> Inscription sur place : chacun s'ajoute lui-même aux invités depuis la page du QR code</label>
     <label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="scores" ${L.scores !== false ? "checked" : ""}> Montrer les scores${a.classement === false ? "" : " et le classement"} sur la page</label>
-    <div class="qr-zone">${bloc("Page de l'animation", animUrl(L.token), "Règles, jeux, équipes" + (L.scores !== false ? " et résultats" : "") + ". Sans compte, sans appli.")}
-    ${a.saisieChefs !== false && eqs.length ? `<h3 class="hub-h" style="margin-top:6px">Saisie des équipes</h3><span class="tirline">Un QR par équipe : la personne qui l'a compte les flèches de son équipe, comme un chef d'équipe. Tu valides ensuite les parties.</span>${eqs.map((e) => e.jeton ? bloc("Équipe " + e.nom, animUrl(L.token, e.jeton), (mqObj(a, e) ? "Marqueur : " + fullName(mqObj(a, e)) + " · " : "") + e.membres.map((id) => animPers(a, id)?.prenom || "").filter(Boolean).join(", ")) : "").join("")}${eqs.some((e) => !e.jeton) ? `<span class="tirline">Nouvelles équipes sans QR : « Enregistrer » les crée.</span>` : ""}` : eqs.length ? `<span class="tirline">La saisie des chefs d'équipe est fermée : pas de QR de saisie.</span>` : `<span class="tirline">Pas d'équipes : la page sert à voir les règles et les résultats${(a.cibles || []).length ? "" : ". Pour faire compter les points sans équipe, crée des cibles (🎯 Cibles)"}.</span>`}
-    ${a.saisieChefs !== false && (a.cibles || []).some((c) => (c.membres || []).length) ? `<h3 class="hub-h" style="margin-top:6px">Saisie par cible</h3><span class="tirline">Un QR par cible : la personne à la cible compte les flèches de chacun.</span>${(a.cibles || []).filter((c) => (c.membres || []).length).map((c) => c.jeton ? bloc(c.nom, animUrl(L.token, c.jeton), (mqObj(a, c) ? "Marqueur : " + fullName(mqObj(a, c)) + " · " : "") + c.membres.map((id) => animPers(a, id)?.prenom || "").filter(Boolean).join(", ")) : "").join("")}${(a.cibles || []).some((c) => (c.membres || []).length && !c.jeton) ? `<span class="tirline">Nouvelles cibles sans QR : « Enregistrer » les crée.</span>` : ""}` : ""}</div>
-    <div class="bar"><button type="button" class="btn" data-act="qr-print">🖨 Imprimer les QR codes</button><span class="grow"></span><button type="button" class="btn ghost" data-act="qr-new">Changer les liens</button></div>
-    <span class="tirline">Les participants apparaissent en « Prénom N. ». Les points des zones ne sont jamais montrés.</span>` : `
+    <div class="bar"><span class="tirline" style="margin:0">Les participants apparaissent en « Prénom N. ». Les points des zones ne sont jamais montrés.</span><span class="grow"></span><button type="button" class="btn ghost" data-act="qr-new">Changer les liens</button></div>` : `
     <p style="margin:0">Crée un lien (et son QR code) pour les archers et le public qui n'ont pas l'appli : ils voient l'animation sans compte. Avec des équipes, chaque équipe a aussi son QR pour compter ses flèches.</p>
     <span class="tirline">Tu peux couper le lien à tout moment.</span>`, {
     saveLabel: L ? "Enregistrer" : "Créer le lien",
@@ -7526,9 +7608,11 @@ function formLienAnim(a) {
   });
   const f = $("#sheet-form"); if (!f) return;
   chargerQr().then(() => f.querySelectorAll("[data-qr]").forEach((d) => { d.innerHTML = qrSvg(d.dataset.qr); })).catch(() => f.querySelectorAll("[data-qr]").forEach((d) => { d.innerHTML = `<span class="tirline">QR code indisponible sans internet : le lien marche quand même.</span>`; }));
+  $("#qr-pp")?.addEventListener("change", (e) => LS.set("qr-pp", e.target.value));
   f.addEventListener("click", (e) => {
     const c = e.target.closest("[data-copier]"); if (c) { navigator.clipboard?.writeText(c.dataset.copier).then(() => toast("Lien copié"), () => toast("Copie impossible : appuie longuement sur le lien")); return; }
-    if (e.target.closest('[data-act="qr-print"]')) { document.body.classList.add("pr-qr"); setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove("pr-qr"), 500); }, 50); return; }
+    const g = e.target.closest("[data-qrbig]"); if (g) { animQrEquipe(S.animations.find((x) => x.id === a.id) || a, g.dataset.qrbig); return; }
+    if (e.target.closest('[data-act="qr-print"]')) { animQrImprimer(S.animations.find((x) => x.id === a.id) || a, null, $("#qr-pp")?.value); return; }
     const n = e.target.closest('[data-act="qr-new"]'); if (n) { if (!n.dataset.ok) { n.dataset.ok = 1; n.textContent = "Les anciens QR ne marcheront plus. Confirmer ?"; return; }
       const lien = { ...L, token: jetonAlea() + jetonAlea().slice(0, 6) }, equipes = (a.equipes || []).map((x) => (x.membres || []).length ? { ...x, jeton: jetonAlea() + jetonAlea().slice(0, 6) } : x), cibles = (a.cibles || []).map((x) => (x.membres || []).length ? { ...x, jeton: jetonAlea() + jetonAlea().slice(0, 6) } : x);
       animEnregistrer(a, { ...sansId(a), lienPublic: lien, equipes, cibles, updatedAt: Date.now() }); toast("Nouveaux liens créés"); setTimeout(() => formLienAnim(S.animations.find((x) => x.id === a.id) || a), 150); }
