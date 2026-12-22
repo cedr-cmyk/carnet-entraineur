@@ -789,6 +789,13 @@ button.ia-l { cursor: pointer; } button.ia-l:hover { border-color: var(--line-2,
 .qrv-et li { counter-increment: et; font-size: .85rem; padding: 4px 10px; border-radius: 999px; background: var(--sunk); border: 1px solid var(--line); }
 .qrv-et li::before { content: counter(et) ". "; font-weight: 700; }
 .qrv-nav { justify-content: center; flex-wrap: wrap; gap: 6px; }
+/* V.1.10.133 : tableau de bord des animations */
+.an-tb { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.an-tb-c { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-left: 4px solid var(--gold, #b45309); border-radius: 12px; background: var(--surface); }
+.an-tb-c.ok { border-left-color: var(--ok, #2E7D5B); }
+.an-tb-et { display: flex; flex-wrap: wrap; gap: 4px; } .an-tb-e { font-size: .8rem; padding: 2px 8px; border-radius: 999px; background: var(--sunk); border: 1px solid var(--line); } .an-tb-e.ok { opacity: .7; }
+.an-tb-s { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; } .an-tb-s > div { display: grid; padding: 10px 12px; border-radius: 12px; background: var(--sunk); border: 1px solid var(--line); }
+.an-tb-s b { font-size: 1.6rem; line-height: 1.1; } .an-tb-s span { font-size: .85rem; color: var(--muted); }
 @media print { body.pr-qr * { visibility: hidden !important; } body.pr-qr .qr-zone, body.pr-qr .qr-zone * { visibility: visible !important; } body.pr-qr .qr-zone { position: absolute; left: 0; top: 0; width: 100%; } body.pr-qr .qr-b { break-inside: avoid; background: #fff; color: #000; border-color: #999; grid-template-columns: 200px 1fr; } body.pr-qr .qr-img { width: 200px; height: 200px; } body.pr-qr .btn { display: none; } }
 .an-inv { display: grid; gap: 6px; } .an-invr { display: grid; grid-template-columns: 1fr 1fr .8fr auto; gap: 6px; } @media (max-width: 520px) { .an-invr { grid-template-columns: 1fr 1fr auto; } .an-invr input:nth-child(3) { grid-column: 1 / 3; } }
 #print-zone { display: none; }
@@ -1924,7 +1931,7 @@ function viewAppAdmin(tab) {
   if (tab === "themes") return viewThemesAdmin();
   if (tab === "prevenir") return `<div class="head"><h2>📣 Prévenir</h2><span class="m">En cas de souci sur l'appli : un SMS ou un message WhatsApp prêt à envoyer à tes archers, et le bandeau d'alerte affiché chez tout le monde.</span></div>` + prevenirCard();
   if (tab === "donnees") return `<div class="head"><h2>💾 Données</h2><span class="m">Sauvegarde et export de ton carnet.</span></div>` + viewData("donnees");
-  return (ENC() ? "" : retoursCard()) + viewAdmin();
+  return (ENC() ? "" : retoursCard() + animProchaineCard()) + viewAdmin();
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-adm-docent],[data-act='adm-comptes-maj']"); if (!t) return;
@@ -7141,13 +7148,37 @@ function viewAnimations() {
   const list = S.animations.filter((a) => S.club === "all" || !a.clubId || a.clubId === S.club).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   let h = clubChips() + `<div class="bar"><h2 class="sec" style="margin:0">Animations</h2><span class="grow"></span>${prm().animCode ? `<button class="btn" data-act="${ptsVus() ? "anim-verrou" : "anim-ouvrir"}">${ptsVus() ? "🔓 Points visibles" : "🔒 Points cachés"}</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-jeux">Mes jeux (${animJeux().length})</button><button class="btn primary" data-act="anim-new">+ Nouvelle animation</button>` : ""}</div>`;
   if (!list.length) return h + `<div class="empty"><h3>Tes animations</h3><p>Prépare tes jeux (bonhomme de neige, sapin, cadeaux…) dans « Mes jeux », avec les points de chaque zone. Crée ensuite une animation, choisis les jeux et les archers : tu comptes les flèches par zone, le carnet calcule les scores et le classement.</p></div>`;
-  return h + `<div class="list">${list.map((a) => {
+  h += animTableau(list);
+  return h + `<h2 class="sec">Toutes les animations</h2><div class="list">${list.map((a) => {
     const n = (a.participants || []).length, faits = animArchers(a).filter((x) => animJoue(a, x.id)).length;
     return `<button class="row" data-anim="${a.id}"><span class="thumb">🎯</span><span class="main"><span class="t">${esc(a.nom || "Animation")}</span>
       <span class="m">${esc([fmtDateL(a.date), a.lieu, club(a.clubId)?.nom].filter(Boolean).join(" · "))}</span>
       <span class="m">${esc([(a.jeux || []).map((j) => j.nom).join(", "), `${n} archer${n > 1 ? "s" : ""}${faits ? ` · ${faits} ont tiré` : ""}`].filter(Boolean).join(" · "))}</span></span>
       ${a.partage ? `<span class="tirline">Ouverte aux archers</span>` : ""}</button>`;
   }).join("")}</div>`;
+}
+// V.1.10.133 : tableau de bord des animations — les prochaines à préparer (étapes faites ou non) et le bilan de la saison
+const animJ = (d) => { if (!d) return ""; const n = Math.round((new Date(d + "T12:00") - new Date(todayISO() + "T12:00")) / 864e5); return n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n > 1 ? `dans ${n} jours` : ""; };
+function animTableau(list) {
+  const auj = todayISO(), y = +auj.slice(0, 4), deb = +auj.slice(5, 7) >= 9 ? `${y}-09-01` : `${y - 1}-09-01`;
+  const prochaines = list.filter((a) => !a.date || a.date >= auj).sort((p, q) => (p.date || "9999").localeCompare(q.date || "9999"));
+  const faites = list.filter((a) => a.date && a.date >= deb && a.date < auj);
+  const nArch = faites.reduce((t, a) => t + animArchers(a).filter((x) => !x.invite).length, 0), nInv = faites.reduce((t, a) => t + (a.invites || []).length, 0);
+  const carte = (a) => { const L = animEtapes(a), ok = L.filter((x) => x[0]).length, j = animJ(a.date);
+    return `<div class="an-tb-c${ok === L.length ? " ok" : ""}"><div class="bar"><b>${esc(a.nom || "Animation")}</b><span class="grow"></span>${j ? `<span class="pill">${esc(j)}</span>` : ""}</div>
+      <span class="tirline" style="margin:0">${esc([a.date ? fmtDateL(a.date) : "Pas encore de date", a.lieu, club(a.clubId)?.nom].filter(Boolean).join(" · "))}</span>
+      <div class="an-tb-et">${L.map(([v, t]) => `<span class="an-tb-e${v ? " ok" : ""}">${v ? "✅" : "⬜"} ${esc(t)}</span>`).join("")}</div>
+      <div class="bar"><span class="tirline" style="margin:0">${ok === L.length ? "✅ Prête" : `Prête : ${ok} / ${L.length}`}</span><span class="grow"></span><button type="button" class="btn primary" data-anim="${a.id}">Préparer ›</button></div></div>`; };
+  return `<h2 class="sec">🗓 À préparer</h2>${prochaines.length ? `<div class="an-tb">${prochaines.map(carte).join("")}</div>` : `<div class="card"><span class="tirline" style="margin:0">Aucune animation prévue. Crée la prochaine avec « + Nouvelle animation », ou ouvre une ancienne et touche « ⧉ Refaire » pour reprendre ses jeux.</span></div>`}
+    <h2 class="sec">📊 Cette saison</h2><div class="an-tb-s"><div><b>${faites.length}</b><span>animation${faites.length > 1 ? "s" : ""} faite${faites.length > 1 ? "s" : ""}</span></div><div><b>${nArch}</b><span>participations d'archers</span></div><div><b>${nInv}</b><span>invités</span></div><div><b>${prochaines.length}</b><span>à venir</span></div></div>`;
+}
+// carte du Tableau de bord de l'ADMIN : la prochaine animation
+function animProchaineCard() {
+  const a = S.animations.filter((x) => x.date && x.date >= todayISO()).sort((p, q) => p.date.localeCompare(q.date))[0];
+  if (!a) return `<div class="card"><div class="bar"><b>🎯 Animations</b><span class="grow"></span><button type="button" class="btn" data-tab-go="animations">Ouvrir</button></div><span class="tirline" style="margin:0">Aucune animation prévue.</span></div>`;
+  const L = animEtapes(a), ok = L.filter((x) => x[0]).length, manque = L.filter((x) => !x[0]).map((x) => x[1]);
+  return `<div class="card"><div class="bar"><b>🎯 Prochaine animation : ${esc(a.nom || "Animation")}</b><span class="grow"></span><span class="pill">${esc(animJ(a.date))}</span><button type="button" class="btn primary" data-anim-ouvre="${a.id}">Préparer ›</button></div>
+    <span class="tirline" style="margin:0">${esc([fmtDateL(a.date), club(a.clubId)?.nom].filter(Boolean).join(" · "))} · ${ok === L.length ? "✅ prête" : `prête : ${ok} / ${L.length} — reste : ${esc(manque.join(", "))}`}</span></div>`;
 }
 function viewAnimation(a) {
   let jeux = a.jeux || [], ars = animArchers(a), vue = S.animVue && (S.animVue === "total" || jeux.some((j) => j.id === S.animVue)) ? S.animVue : (jeux[0]?.id || "total");
@@ -7441,8 +7472,15 @@ h1 { margin: 0; font-size: ${T.h}pt; line-height: 1.1; color: #1B2A41; }
 const mqObj = (a, g) => (g?.marqueurNom ? { prenom: g.marqueurNom + " (ne tire pas)", nom: "" } : animPers(a, g?.marqueurId));
 // V.1.10.125 : « Prête ? » — les étapes d'une animation d'un coup d'œil, avec le bouton pour chacune
 function animPrete(a) {
+  const L = animEtapes(a), passee = (a.date || "") < todayISO() || a.saisieChefs === false;
+  const ok = L.filter((x) => x[0]).length;
+  if (passee && ok === L.length) return "";
+  return animPreteHtml(a, L, ok, passee);
+}
+// V.1.10.133 : les étapes de préparation d'une animation (servent aussi au tableau de bord des animations)
+function animEtapes(a) {
   const eqs = animEquipes(a), ars = animArchers(a), sansEq = a.parEquipe ? ars.filter((x) => !eqs.some((e) => (e.membres || []).includes(x.id))).length : 0;
-  const sansMq = eqs.filter((e) => !e.marqueurId && !e.marqueurNom && !e.chefId).length, passee = (a.date || "") < todayISO() || a.saisieChefs === false;
+  const sansMq = eqs.filter((e) => !e.marqueurId && !e.marqueurNom && !e.chefId).length;
   const L = [
     [(a.jeux || []).length > 0, `${(a.jeux || []).length} jeu${(a.jeux || []).length > 1 ? "x" : ""}`, "anim-edit", "Choisir les jeux"],
     [ars.length > 0, `${ars.length} participant${ars.length > 1 ? "s" : ""}`, "anim-edit", "Ajouter les participants"],
@@ -7451,8 +7489,9 @@ function animPrete(a) {
     [!!a.lienPublic && a.lienPublic.actif !== false, a.lienPublic ? (a.lienPublic.actif === false ? "Lien et QR coupés" : "Lien et QR prêts") : "Pas encore de lien ni de QR", "anim-lien", a.lienPublic ? "Voir les QR" : "Créer le lien et les QR"],
     [!!a.partage, a.partage ? "Résultats visibles par les archers" : "Résultats cachés aux archers", "anim-partage", a.partage ? "" : "Montrer aux archers"],
   ];
-  const ok = L.filter((x) => x[0]).length;
-  if (passee && ok === L.length) return "";
+  return L;
+}
+function animPreteHtml(a, L, ok, passee) {
   return `<details class="an-prete" ${ok < L.length && !passee ? "open" : ""}><summary>${ok === L.length ? "✅ Animation prête" : `☐ Prête ? ${ok} / ${L.length}`}</summary><div class="an-prete-l">${L.map(([v, t, act, lab]) => `<div class="an-prete-i${v ? " ok" : ""}"><span>${v ? "✅" : "⬜"}</span><span class="grow">${esc(t)}</span>${lab && (!v || act === "anim-lien") ? `<button type="button" class="btn${v ? " ghost" : ""}" data-act="${act}">${esc(lab)}</button>` : ""}</div>`).join("")}</div></details>`;
 }
 // V.1.10.127 : contrôle des résultats — pour chaque équipe (ou archer) et chaque jeu : complet, incomplet ou manquant
@@ -9332,7 +9371,7 @@ function formSeance(s = null) {
 
 // ---------- Événements ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-anqr],[data-ia],[data-bag-axnew],[data-bag-axdel],[data-anim-ouvre],[data-matvue],[data-matsai],[data-resa-new],[data-resa-edit],[data-resa-pret],[data-fict],[data-bag-prog],[data-fiche-info],[data-fiche-edit],[data-bag-sec],[data-bag-noms],[data-bag-per],[data-bagan],[data-bag-pdel],[data-bag-dum],[data-dc-ins],[data-dc-ret],[data-scp],[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-cocmp],[data-costat],[data-costype],[data-cogrp],[data-corang],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
+  const t = e.target.closest("[data-anqr],[data-ia],[data-bag-axnew],[data-bag-axdel],[data-anim-ouvre],[data-tab-go],[data-matvue],[data-matsai],[data-resa-new],[data-resa-edit],[data-resa-pret],[data-fict],[data-bag-prog],[data-fiche-info],[data-fiche-edit],[data-bag-sec],[data-bag-noms],[data-bag-per],[data-bagan],[data-bag-pdel],[data-bag-dum],[data-dc-ins],[data-dc-ret],[data-scp],[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-cocmp],[data-costat],[data-costype],[data-cogrp],[data-corang],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
   if (!t || t.closest("#sheet")) return;
   if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzClick(t); return; }
   if (t.dataset.dashSuivi) { const [sid, aid] = t.dataset.dashSuivi.split("|"); S.seance = sid; S.suivi = aid; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
@@ -9461,6 +9500,7 @@ document.addEventListener("click", (e) => {
       <label class="f">Lieu ou remarque<input type="text" name="lieu" maxlength="120"></label>`, { saveLabel: "Ajouter", onSave(fd) { const nom = String(fd.get("nom") || "").trim(); if (!nom) { toast("Donne un nom"); return false; }
         bagSet({ animExt: [...bagCfg().animExt, { id: "x" + Date.now().toString(36), nom, date: fd.get("date") || todayISO(), archers: Math.max(0, +fd.get("archers") || 0), public: Math.max(0, +fd.get("public") || 0), lieu: String(fd.get("lieu") || "").trim() }] }); toast("Animation ajoutée au bilan"); } }); return; }
   if (t.dataset.animOuvre) { S.anim = t.dataset.animOuvre; S.animVue = null; go("animations"); return; }
+  if (t.dataset.tabGo) { S.anim = null; go(t.dataset.tabGo); return; }
   if (t.dataset.matvue) { S.matVue = t.dataset.matvue; render(); return; }
   if (t.dataset.matsai) { S.matSaison = (S.matSaison || saisonYear()) + Number(t.dataset.matsai); render(); return; }
   if (t.dataset.resaNew !== undefined) { formResa(); return; }
