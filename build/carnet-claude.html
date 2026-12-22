@@ -1321,7 +1321,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.127", date: "2026-12-19", site: "1.10.127", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.128", date: "2026-12-22", site: "1.10.128", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -3865,7 +3865,8 @@ const TABS = [["accueil", "Accueil"], ["seances", "Séances"], ["archers", "Arch
 const APP_ADMIN = !!window.CARNET_ADMIN_APP;
 // V.1.10.108 : l'appli ADMIN a sa propre adresse (une seule, branchée sur la version de tous les jours)
 const ADMIN_HOME = window.CARNET_ADMIN_HOME || "https://cedr-cmyk.github.io/carnet-admin-DUMOULIN-ARCHERY/";
-const ADMIN_TABS = [["admin", "Tableau de bord"], ["retours", "★ Partenaires et badges"], ["noisettes", "🌰 Noisettes"], ["comptes", "👤 Comptes"], ["infosadm", "📢 Infos et partages"], ["docsadm", "📄 Documents"], ["themes", "🖌 Thèmes et apparence"], ["canva", "🎨 Canva"], ["prevenir", "📣 Prévenir"], ["donnees", "💾 Données"]];
+// V.1.10.128 : les animations sont réservées à l'appli ADMIN (plus d'onglet Animations dans les carnets)
+const ADMIN_TABS = [["admin", "Tableau de bord"], ["animations", "🎯 Animations"], ["retours", "★ Partenaires et badges"], ["noisettes", "🌰 Noisettes"], ["comptes", "👤 Comptes"], ["infosadm", "📢 Infos et partages"], ["docsadm", "📄 Documents"], ["themes", "🖌 Thèmes et apparence"], ["canva", "🎨 Canva"], ["prevenir", "📣 Prévenir"], ["donnees", "💾 Données"]];
 let admMarque = false;
 function marqueAdmin() {
   if (!APP_ADMIN || admMarque) return; const b = document.querySelector(".brand"); if (!b) return; admMarque = true;
@@ -4114,6 +4115,7 @@ function viewCanvaAdmin() {
 }
 function viewAppAdmin(tab) {
   if (tab === "retours") return viewRetours();
+  if (tab === "animations") return viewAnimations();
   if (tab === "noisettes") return viewNzAdmin();
   if (tab === "comptes") return viewComptesAdmin();
   if (tab === "docsadm") return viewDocsAdmin();
@@ -4200,8 +4202,8 @@ function renderTabs() {
   const counts = { seances: S.seances.length, archers: S.archers.length, clubs: S.clubs.length, exos: S.documents.length, concours: S.concours.filter((c) => (c.dateFin || c.date) >= todayISO() && coDuClub(c)).length };
   marqueAdmin();
   if (APP_ADMIN) { if (!ADMIN_TABS.some(([k]) => k === S.tab)) S.tab = "admin"; }
-  else if (!tabOk(S.tab) || ["admin", "retours"].includes(S.tab)) S.tab = "accueil";
-  $("#tabs").innerHTML = (APP_ADMIN ? (admBlocage() === null ? ADMIN_TABS : []) : TABS.filter(([k]) => tabOk(k) && k !== "retours" && k !== "admin")).map(([k, l]) => `<button class="tab" role="tab" aria-selected="${S.tab === k && !S.seance && !S.archer}" data-tab="${k}">${l}${counts[k] ? `<span class="n">${counts[k]}</span>` : ""}${k === "archers" && nouvTotal() ? `<span class="bulle" title="Séances notées par tes archers, pas encore regardées">${nouvTotal()}</span>` : ""}${k === "retours" && rtNouveaux().length + filNonLus().length + badgesProposes().length ? `<span class="bulle" title="Nouveaux retours, messages des partenaires et badges à valider">${rtNouveaux().length + badgesProposes().length + filNonLus().length}</span>` : ""}</button>`).join("");
+  else if (!tabOk(S.tab) || ["admin", "retours", "animations"].includes(S.tab)) S.tab = "accueil";
+  $("#tabs").innerHTML = (APP_ADMIN ? (admBlocage() === null ? ADMIN_TABS : []) : TABS.filter(([k]) => tabOk(k) && k !== "retours" && k !== "admin" && k !== "animations")).map(([k, l]) => `<button class="tab" role="tab" aria-selected="${S.tab === k && !S.seance && !S.archer}" data-tab="${k}">${l}${counts[k] ? `<span class="n">${counts[k]}</span>` : ""}${k === "archers" && nouvTotal() ? `<span class="bulle" title="Séances notées par tes archers, pas encore regardées">${nouvTotal()}</span>` : ""}${k === "retours" && rtNouveaux().length + filNonLus().length + badgesProposes().length ? `<span class="bulle" title="Nouveaux retours, messages des partenaires et badges à valider">${rtNouveaux().length + badgesProposes().length + filNonLus().length}</span>` : ""}</button>`).join("");
 }
 
 function clubChips() {
@@ -4232,7 +4234,7 @@ function render() {
   if (S.seance && S.suivi) { v.innerHTML = viewSuivi(); return; }
   if (S.seance) { v.innerHTML = viewSeance(); return; }
   if (!APP_ADMIN) lienAdmin();
-  if (APP_ADMIN && !S.archer) { const bl = admBlocage(); v.innerHTML = bl === null ? viewAppAdmin(S.tab) : bl ? `<div class="empty"><h3>🛡 Carnet Dumoulin Archery ADMIN</h3><p>${esc(bl)}</p></div>` : `<p class="notice">Chargement…</p>`; return; }
+  if (APP_ADMIN && !S.archer) { const bl = admBlocage(); v.innerHTML = bl === null ? viewAppAdmin(S.tab) : bl ? `<div class="empty"><h3>🛡 Carnet Dumoulin Archery ADMIN</h3><p>${esc(bl)}</p></div>` : `<p class="notice">Chargement…</p>`; if (bl === null && S.tab === "animations" && S.canWrite && !S.anim) { fab.hidden = false; fab.textContent = "+ Nouvelle animation"; fab.onclick = () => formAnimation(); } return; }
   if (S.archer) { v.innerHTML = viewArcher(); if ($("#acc-box")) fillAcces(S.archer); return; }
   if (S.tab === "seances") { v.innerHTML = viewSeances(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouvelle séance"; fab.onclick = () => formSeance(); } }
   if (S.tab === "archers") { v.innerHTML = viewArchers(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouvel archer"; fab.onclick = () => formArcher(); } }
@@ -6982,7 +6984,7 @@ function arModules(a, nbConcours = 0, cfg = espaceCfg(), nbEvals = 0) {
   return set;
 }
 const nbConcoursOf = (aid) => S.concours.filter((c) => c.resultats && c.resultats[aid] && typeof c.resultats[aid] === "object").length;
-const modsGrid = (on, attr, editable) => AR_THEMES.map(([t, tl]) => `<div class="esp-theme"><span class="esp-th">${tl}</span><div class="esp-mods">${AR_MODULES.filter((m) => m[3] === t).map(([k, l, d]) => `<label class="esp-m${on.has(k) ? " on" : ""}"><input type="checkbox" ${attr(k)} ${on.has(k) ? "checked" : ""} ${editable ? "" : "disabled"}><span><b>${l}</b><small>${d}</small></span></label>`).join("")}</div></div>`).join("");
+const modsGrid = (on, attr, editable) => AR_THEMES.map(([t, tl]) => `<div class="esp-theme"><span class="esp-th">${tl}</span><div class="esp-mods">${AR_MODULES.filter((m) => m[3] === t && m[0] !== "animations").map(([k, l, d]) => `<label class="esp-m${on.has(k) ? " on" : ""}"><input type="checkbox" ${attr(k)} ${on.has(k) ? "checked" : ""} ${editable ? "" : "disabled"}><span><b>${l}</b><small>${d}</small></span></label>`).join("")}</div></div>`).join("");
 function profilOptions(cur, withAuto = true, a = null, court = false) {
   const auto = a && !court ? ` (ici : ${esc(profilNom(arProfilAuto(a, nbConcoursOf(a.id))))})` : "";
   return `${withAuto ? `<option value="auto" ${cur === "auto" ? "selected" : ""}>Automatique${auto}</option>` : ""}${profilsList().map((p) => `<option value="${p.id}" ${cur === p.id ? "selected" : ""}>${esc(p.nom)}</option>`).join("")}${a ? `<option value="perso" ${cur === "perso" ? "selected" : ""}>Personnalisé</option>` : ""}`;
@@ -7311,11 +7313,11 @@ function viewEspaceParams(ro) {
         <select data-qf="profil" aria-label="Filtrer par profil"><option value="">Tous les profils</option>${profilsList(cfg).map((x) => `<option value="${x.id}" ${F.profil === x.id ? "selected" : ""}>${esc(x.nom)}</option>`).join("")}<option value="auto" ${F.profil === "auto" ? "selected" : ""}>En automatique</option><option value="perso" ${F.profil === "perso" ? "selected" : ""}>Personnalisés</option></select>
         ${hasAcc ? `<select data-qf="compte" aria-label="Filtrer par compte"><option value="">Comptes : tous</option><option value="oui" ${F.compte === "oui" ? "selected" : ""}>Avec un compte</option><option value="code" ${F.compte === "code" ? "selected" : ""}>Code en attente</option><option value="non" ${F.compte === "non" ? "selected" : ""}>Sans compte ni code</option></select>` : ""}
         <span class="tirline">${rows.length} archer${rows.length > 1 ? "s" : ""}</span>${F.q || F.profil || F.compte ? `<button class="btn ghost" data-act="qf-reset">Effacer les filtres</button>` : ""}</div>
-      <div class="scroll"><table class="vol qvq"><thead><tr>${th("nom", "Archer")}${th("profil", "Profil")}${AR_MODULES.map(([k]) => th(k, MOD_COURT[k])).join("")}${th("evals", "Éval.")}${hasAcc ? th("compte", "Compte") : ""}</tr></thead><tbody>
+      <div class="scroll"><table class="vol qvq"><thead><tr>${th("nom", "Archer")}${th("profil", "Profil")}${AR_MODULES.filter(([k]) => k !== "animations").map(([k]) => th(k, MOD_COURT[k])).join("")}${th("evals", "Éval.")}${hasAcc ? th("compte", "Compte") : ""}</tr></thead><tbody>
       ${list.map(({ a, nbc, ne, m, p, ac }) => {
         return `<tr><th><span class="qvq-a">${avatarSvg(a, 28)}<button class="lnk" data-archer="${a.id}">${esc(fullName(a))}</button></span></th>
           <td><select data-qprof="${a.id}" ${ro}>${profilOptions(p, true, a, true)}</select>${p === "auto" ? `<small class="qvq-auto">→ ${esc(profilNom(arProfilAuto(a, nbc, cfg), cfg))}</small>` : ""}</td>
-          ${AR_MODULES.map(([k]) => `<td class="qvq-c">${m.has(k) ? "✓" : "·"}</td>`).join("")}<td class="qvq-c">${ne ? "✓" : "·"}</td>
+          ${AR_MODULES.filter(([k]) => k !== "animations").map(([k]) => `<td class="qvq-c">${m.has(k) ? "✓" : "·"}</td>`).join("")}<td class="qvq-c">${ne ? "✓" : "·"}</td>
           ${window.carnetAcces?.tous ? `<td>${!accTous ? "…" : ac?.comptes ? `${ac.comptes} compte${ac.comptes > 1 ? "s" : ""}` : ac?.codes ? "code en attente" : "—"}</td>` : ""}</tr>`; }).join("")}
       </tbody></table></div>`;
   }
@@ -8513,7 +8515,7 @@ function viewArcher() {
   const evs = evalsOf(a.id);
   // V.1.9 : la fiche est rangée en rubriques (une seule visible à la fois) au lieu de tout empiler sur une page
   const nHist = (a.programme || []).filter((x) => !x.fait).length;
-  const FT = [["suivi", "Suivi"], ["seances", "Séances" + (nHist ? ` <span class="n">${nHist}</span>` : "")], ["concours", "Concours et scores"], ["technique", "Technique" + (evs.length ? ` <span class="n">${evs.length}</span>` : "")], ["docs", "Documents" + (docsArcher(a).vus.length ? ` <span class="n">${docsArcher(a).vus.length}</span>` : "")], ...(S.animations.some((n) => (n.participants || []).includes(a.id)) ? [["animations", "Animations" + ` <span class="n">${S.animations.filter((n) => (n.participants || []).includes(a.id)).length}</span>`]] : []), ["espace", "Espace et matériel"]];
+  const FT = [["suivi", "Suivi"], ["seances", "Séances" + (nHist ? ` <span class="n">${nHist}</span>` : "")], ["concours", "Concours et scores"], ["technique", "Technique" + (evs.length ? ` <span class="n">${evs.length}</span>` : "")], ["docs", "Documents" + (docsArcher(a).vus.length ? ` <span class="n">${docsArcher(a).vus.length}</span>` : "")], ...(APP_ADMIN && S.animations.some((n) => (n.participants || []).includes(a.id)) ? [["animations", "Animations" + ` <span class="n">${S.animations.filter((n) => (n.participants || []).includes(a.id)).length}</span>`]] : []), ["espace", "Espace et matériel"]];
   const ft = FT.some(([k]) => k === S.fTab) ? S.fTab : "suivi";
   const part = {
     suivi: () => `    ${(() => {
