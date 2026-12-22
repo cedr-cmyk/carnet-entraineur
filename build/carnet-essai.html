@@ -1341,7 +1341,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.129.32", date: "2026-12-22", site: "1.10.128", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.130.33", date: "2026-12-22", site: "1.10.129", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -9627,7 +9627,9 @@ function animQrImprimer(a, ids, nb) {
   const c = club(a.clubId), cartes = [];
   const qui = (g) => (g.membres || []).map((m) => qrPrenom(animPers(a, m))).filter(Boolean).join(" · ");
   if (!ids) cartes.push({ k: "Pour tout le monde", t: "Règles et résultats", url: animUrl(L.token), aide: "Scanne avec l'appareil photo du téléphone : les jeux, les règles, les équipes" + (L.scores !== false ? " et les résultats" : "") + ". Sans compte, sans appli." });
-  if (a.saisieChefs !== false) {
+  const cI = club(a.clubId) || (S.clubs.length === 1 ? S.clubs[0] : null);
+  if (!ids && cI?.inscription?.actif && cI.inscription.token) cartes.push({ k: "Pour les invités", t: "S'inscrire au club", url: inscUrl(cI.inscription.token), aide: `Scanne avec l'appareil photo du téléphone pour demander ton inscription à ${cI.nom}.` });
+  {
     animEquipes(a).filter((e) => e.jeton && (!ids || ids.includes(e.id))).forEach((e) => cartes.push({ k: "QR de saisie", t: qrGrpNom(e), url: animUrl(L.token, e.jeton), mq: mqObj(a, e), mb: qui(e), aide: "① Ouvre l'appareil photo · ② Vise le QR code · ③ Compte les flèches de l'équipe. Sans compte, sans appli." }));
     (a.cibles || []).filter((x) => x.jeton && (x.membres || []).length && (!ids || ids.includes(x.id))).forEach((x) => cartes.push({ k: "QR de saisie", t: qrGrpNom(x, true), url: animUrl(L.token, x.jeton), mq: mqObj(a, x), mb: qui(x), aide: "① Ouvre l'appareil photo · ② Vise le QR code · ③ Compte les flèches de chacun. Sans compte, sans appli." }));
   }
@@ -9802,13 +9804,15 @@ function formLienAnim(a) {
     ${mq !== undefined ? (mq ? `<b class="qr-mq">Marqueur : ${esc(fullName(mq))}</b>` : `<span class="an-warn">Pas de marqueur</span>`) : ""}${mb ? `<span class="qr-qui">${esc(mb)}</span>` : ""}${sous ? `<span class="qr-qui">${esc(sous)}</span>` : ""}
     <div class="bar">${gid ? `<button type="button" class="btn" data-qrbig="${esc(gid)}">⛶ Agrandir</button>` : ""}<button type="button" class="btn ghost" data-copier="${esc(url)}">Copier le lien</button></div></div>`;
   const qui = (g) => (g.membres || []).map((id) => qrPrenom(animPers(a, id))).filter(Boolean).join(" · ");
+  const cA = club(a.clubId) || (S.clubs.length === 1 ? S.clubs[0] : null), cI = cA?.inscription?.actif && cA.inscription.token ? cA : null; // V.1.10.130 : QR d'inscription au club avec les autres
   const cbs = (a.cibles || []).filter((c) => (c.membres || []).length), pp = [1, 2, 4].includes(+LS.get("qr-pp")) ? +LS.get("qr-pp") : 2;
   sheet("Lien public et QR codes", L ? `
     <div class="qr-print"><b>🖨 Imprimer</b><select id="qr-pp" aria-label="QR par feuille">${[[1, "1 par feuille (affiche)"], [2, "2 par feuille"], [4, "4 par feuille (cartes)"]].map(([n, l]) => `<option value="${n}" ${pp === n ? "selected" : ""}>${l}</option>`).join("")}</select><button type="button" class="btn primary" data-act="qr-print">Imprimer les QR codes</button></div>
-    <div class="qr-grid">${carte("Page de l'animation", animUrl(L.token), { sous: "Règles, jeux, équipes" + (L.scores !== false ? " et résultats" : "") + ", pour tout le monde. Sans compte, sans appli." })}</div>
-    ${a.saisieChefs !== false && eqs.length ? `<h3 class="hub-h" style="margin-top:6px">Saisie des équipes</h3><span class="tirline">Un QR par équipe : son marqueur compte les flèches de l'équipe. Tu valides ensuite les parties.</span>
-      <div class="qr-grid">${eqs.map((e) => e.jeton ? carte(qrGrpNom(e), animUrl(L.token, e.jeton), { mq: mqObj(a, e) || null, mb: qui(e), gid: e.id }) : "").join("")}</div>${eqs.some((e) => !e.jeton) ? `<span class="tirline">Nouvelles équipes sans QR : « Enregistrer » les crée.</span>` : ""}` : eqs.length ? `<span class="tirline">La saisie des chefs d'équipe est fermée : pas de QR de saisie.</span>` : `<span class="tirline">Pas d'équipes : la page sert à voir les règles et les résultats${(a.cibles || []).length ? "" : ". Pour faire compter les points sans équipe, crée des cibles (🎯 Cibles)"}.</span>`}
-    ${a.saisieChefs !== false && cbs.length ? `<h3 class="hub-h" style="margin-top:6px">Saisie par cible</h3><span class="tirline">Un QR par cible : la personne à la cible compte les flèches de chacun.</span>
+    <div class="qr-grid">${carte("Page de l'animation", animUrl(L.token), { sous: "Règles, jeux, équipes" + (L.scores !== false ? " et résultats" : "") + ", pour tout le monde. Sans compte, sans appli." })}${cI ? carte("S'inscrire au club", inscUrl(cI.inscription.token), { sous: `Pour les invités qui veulent s'inscrire à ${cI.nom}. Tu valides leur demande dans l'onglet Archers.` }) : ""}</div>
+    ${cI ? "" : `<span class="tirline">${cA ? `Le QR d'inscription à ${esc(cA.nom)} apparaîtra ici quand son formulaire d'inscription sera ouvert (Paramètres › Mes clubs).` : "Choisis le club de l'animation pour avoir aussi son QR d'inscription."}</span>`}
+    ${eqs.length ? `<h3 class="hub-h" style="margin-top:6px">Saisie des équipes</h3><span class="tirline">Un QR par équipe : son marqueur compte les flèches de l'équipe. Tu valides ensuite les parties.</span>${a.saisieChefs === false ? `<span class="an-warn">La saisie est close : ces QR ne permettent plus de compter tant que tu ne la rouvres pas.</span>` : ""}
+      <div class="qr-grid">${eqs.map((e) => e.jeton ? carte(qrGrpNom(e), animUrl(L.token, e.jeton), { mq: mqObj(a, e) || null, mb: qui(e), gid: e.id }) : "").join("")}</div>${eqs.some((e) => !e.jeton) ? `<span class="tirline">Nouvelles équipes sans QR : « Enregistrer » les crée.</span>` : ""}` : `<span class="tirline">Pas d'équipes : la page sert à voir les règles et les résultats${(a.cibles || []).length ? "" : ". Pour faire compter les points sans équipe, crée des cibles (🎯 Cibles)"}.</span>`}
+    ${cbs.length ? `<h3 class="hub-h" style="margin-top:6px">Saisie par cible</h3><span class="tirline">Un QR par cible : la personne à la cible compte les flèches de chacun.</span>
       <div class="qr-grid">${cbs.map((c) => c.jeton ? carte(c.nom, animUrl(L.token, c.jeton), { mq: mqObj(a, c) || null, mb: qui(c), gid: c.id }) : "").join("")}</div>${cbs.some((c) => !c.jeton) ? `<span class="tirline">Nouvelles cibles sans QR : « Enregistrer » les crée.</span>` : ""}` : ""}
     <h3 class="hub-h" style="margin-top:10px">Réglages du lien</h3>
     <label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="actif" ${L.actif ? "checked" : ""}> Lien actif (décoche pour couper tous les QR codes)</label>
