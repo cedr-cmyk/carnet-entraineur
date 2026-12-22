@@ -1915,7 +1915,7 @@ function viewCanvaAdmin() {
 }
 function viewAppAdmin(tab) {
   if (tab === "retours") return viewRetours();
-  if (tab === "animations") return viewAnimations();
+  if (tab === "animations") return viewAnimations() + (S.anim ? "" : animCodeCard()); // V.1.10.132 : le code des points est réglé ici, plus dans les Paramètres du carnet
   if (tab === "noisettes") return viewNzAdmin();
   if (tab === "comptes") return viewComptesAdmin();
   if (tab === "docsadm") return viewDocsAdmin();
@@ -7318,7 +7318,7 @@ function formAnimation(a = null, copie = null) {
     <label class="f" for="an-regd">Règles en PDF ou en image<select id="an-regd" name="reglesDoc">${docOptions(dft.reglesDoc)}</select></label>
     ${regleDepot("an-regd")}
     <label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="classement" ${(a || copie)?.classement === false ? "" : "checked"}> Afficher un classement (places et podium)</label>
-    ${window.CarnetArcherUI ? `<label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="partage" ${(a || copie) ? ((a || copie).partage ? "checked" : "") : "checked"}> Ouvrir aux archers participants : ceux qui ont l'onglet Animations autorisé voient les scores de cette animation dans leur espace <span class="tirline">(les chefs d'équipe ont l'onglet d'office)</span></label>` : ""}`, {
+    ${window.CarnetArcherUI ? `<label class="chk" style="display:flex;gap:8px;align-items:center;border:0"><input type="checkbox" name="partage" ${(a || copie) ? ((a || copie).partage ? "checked" : "") : "checked"}> Montrer les résultats aux participants : chaque archer de l'animation voit ses points et le classement dans son espace</label>` : ""}`, {
     onSave(fd) {
       const nom = fd.get("nom").trim(); if (!nom) { toast("Donne un nom à l'animation"); return false; }
       // un jeu déjà choisi garde ses points ; sa règle suit « Mes jeux »
@@ -8538,7 +8538,6 @@ function viewData(seul) {
       <div class="f">Taille du texte${radioRow("taille", LS.get("taille", "normal"), [["normal", "Normale"], ["grand", "Grande"], ["tres-grand", "Très grande"]])}</div>
       <span class="tirline">Ces réglages ne s'appliquent qu'à cet appareil : tu peux avoir un texte plus grand sur la tablette et normal sur l'ordinateur.</span>
     </div>
-    ${animCodeCard()}
 `,
     materiel: () => remarquesCard(ro),
     acces: () => accesCard(),
