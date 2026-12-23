@@ -1,5 +1,8 @@
 # Carnet d'entraînement — Dumoulin Archery
 
+> 🚧 **AVANT TOUTE MODIFICATION : lis `CHANTIER.md`.** S'il dit « EN COURS », ou si la maintenance de l'appli est active (table `maintenance`, colonne `qui`), ne modifie rien et dis à Cédric que tout est en maintenance et qui travaille dessus.
+
+
 Appli web (PWA) de suivi des entraînements de tir à l'arc, multi-clubs, pour tablette Android et ordinateur.
 Propriétaire : Cédric Dumoulin (entraîneur, fondateur de Dumoulin Consulting / Dumoulin Archery). Tout se fait **en français**.
 
