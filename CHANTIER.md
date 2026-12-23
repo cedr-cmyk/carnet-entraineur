@@ -1,6 +1,6 @@
 # 🚧 Chantier en cours
 
-**État : EN COURS** — depuis le 23/12/2026 au soir
+**État : TERMINÉ** — le 23/12/2026 au soir (levé par Cédric)
 **Qui :** Claude (conversation avec Cédric, dans l'appli Claude)
 **Travail :** séparation de l'ADMIN : passage sur le compte dumoulin-archery@caramail.fr ; le carnet gmail redevient un carnet d'entraîneur comme les autres (thèmes, prestations, documents, Canva, partenaires et badges, Prévenir, profils fictifs).
 
