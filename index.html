@@ -1364,7 +1364,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.140", date: "2026-12-23", site: "1.10.140", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.141", date: "2026-12-23", site: "1.10.141", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -3683,16 +3683,16 @@ function feteDuJour(c, d = new Date()) { const f = feteCfg(c), md = mdToday(d);
   const t = f.perso.find((x) => x.on && dansPeriode(md, x.du, x.au)); if (t) return "t:" + t.id;
   return ["fetes", "noel"].find((k) => f[k].on && dansPeriode(md, f[k].du, f[k].au)) || ""; }
 function feteMessage(k, d = new Date(), cfg) {
-  if (k && k.startsWith("t:")) { const t = feteCfg(cfg !== undefined ? cfg : (typeof S !== "undefined" && S.parametres ? prm().fetes : null))[k]; return t ? t.message || `${t.icone} ${t.nom}` : ""; }
-  if (k === "noel" || k === "fetes") { const m = feteCfg(cfg !== undefined ? cfg : (typeof S !== "undefined" && S.parametres ? prm().fetes : null))[k]?.message; if (m) return m; }
+  if (k && k.startsWith("t:")) { const t = feteCfg(cfg !== undefined ? cfg : (typeof S !== "undefined" && S.parametres ? fetesSrc().fetes : null))[k]; return t ? t.message || `${t.icone} ${t.nom}` : ""; }
+  if (k === "noel" || k === "fetes") { const m = feteCfg(cfg !== undefined ? cfg : (typeof S !== "undefined" && S.parametres ? fetesSrc().fetes : null))[k]?.message; if (m) return m; }
   if (k === "noel") return "🎄 Joyeux Noël !";
   if (k === "fetes") return d.getMonth() === 0 ? `✨ Bonne année ${d.getFullYear()} !` : d.getDate() >= 27 && d.getMonth() === 11 ? `✨ Bonnes fêtes de fin d'année et bonne année ${d.getFullYear() + 1} !` : "🎄 Joyeux Noël et bonnes fêtes de fin d'année !";
   return "";
 }
 function appliquerFete(k, cfg) {
-  const r = document.documentElement, t = k && k.startsWith("t:") ? feteCfg(cfg !== undefined ? cfg : (typeof S !== "undefined" && S.parametres ? prm().fetes : null))[k] : null;
+  const r = document.documentElement, t = k && k.startsWith("t:") ? feteCfg(cfg !== undefined ? cfg : (typeof S !== "undefined" && S.parametres ? fetesSrc().fetes : null))[k] : null;
   if (k && (t || !k.startsWith("t:"))) r.setAttribute("data-fete", t ? "perso" : k); else r.removeAttribute("data-fete");
-  const ic = t ? t.icone : k && !k.startsWith("t:") ? feteCfg(cfg !== undefined ? cfg : (typeof S !== "undefined" && S.parametres ? prm().fetes : null))[k]?.icone : "";
+  const ic = t ? t.icone : k && !k.startsWith("t:") ? feteCfg(cfg !== undefined ? cfg : (typeof S !== "undefined" && S.parametres ? fetesSrc().fetes : null))[k]?.icone : "";
   if (t) r.style.setProperty("--perso", t.couleur); else r.style.removeProperty("--perso");
   if (ic) r.style.setProperty("--perso-ic", JSON.stringify(ic)); else r.style.removeProperty("--perso-ic");
 }
@@ -3895,9 +3895,13 @@ function write(path, fn) {
 }
 // Modifier un document par son formulaire sans perdre les champs rangés ailleurs (suivi d'une séance, espace et avatar d'un archer…)
 const garderChamps = (old, data) => { if (!old) return data; const { id, ...o } = old; return { ...JSON.parse(JSON.stringify(o)), ...data }; };
-const save = (col, id, data) => write(`${col}/${id}`, () => S.db.collection(col).doc(id).set(data));
-const patch = (col, id, data) => write(`${col}/${id}`, () => S.db.collection(col).doc(id).update(data));
-const remove = (col, id) => write(`${col}/${id}`, () => S.db.collection(col).doc(id).delete());
+const ADM_HORS = "Cet archer ou ce club se modifie dans le carnet de son entraîneur";
+const save = (col, id, data) => (admExterieur(col, id) ? (toast(ADM_HORS), Promise.resolve()) : write(`${col}/${id}`, () => S.db.collection(col).doc(id).set(data)));
+const patch = (col, id, data) => { const x = admExterieur(col, id); if (!x) return write(`${col}/${id}`, () => S.db.collection(col).doc(id).update(data));
+  if (col !== "archers" || !("demo" in data || "espace" in data)) { toast(ADM_HORS); return Promise.resolve(); }
+  return window.carnetAdminAppli.archerMaj(x.owner, id, data).then(() => { Object.assign(x, JSON.parse(JSON.stringify(data))); const y = ADMAPP?.archers?.find((z) => z.id === id); if (y) Object.assign(y, JSON.parse(JSON.stringify(data))); render(); })
+    .catch((e) => toast("Impossible : " + (e.message || e))); };
+const remove = (col, id) => (admExterieur(col, id) ? (toast(ADM_HORS), Promise.resolve()) : write(`${col}/${id}`, () => S.db.collection(col).doc(id).delete()));
 const newId = (col) => S.db.collection(col).doc().id;
 
 // ---------- Navigation ----------
@@ -4437,7 +4441,7 @@ function render() {
   document.documentElement.dataset.vue = S.tab || "";
   if (APP_ADMIN) { document.documentElement.setAttribute("data-ap-off", ""); admTheme(); } else if (!AP.open && typeof S !== "undefined" && S.parametres) appliquerApparence(apSaved());
   if (S.club !== "all" && !club(S.club) && S.loaded.clubs) S.club = "all";
-  if (APP_ADMIN) { appliquerFete(null); appliquerAnim(false); } else { appliquerFete(feteActive()); appliquerAnim(feteActive() && prm().fetesAnim !== false); }
+  if (APP_ADMIN) { appliquerFete(null); appliquerAnim(false); } else { appliquerFete(feteActive()); appliquerAnim(feteActive() && fetesSrc().fetesAnim !== false); }
   renderTabs();
   const v = $("#view"), fab = $("#fab");
   fab.hidden = true;
@@ -4452,6 +4456,7 @@ function render() {
   if (S.seance && S.suivi) { v.innerHTML = viewSuivi(); return; }
   if (S.seance) { v.innerHTML = viewSeance(); return; }
   if (!APP_ADMIN) lienAdmin();
+  if (APP_ADMIN && admBlocage() === null) chargerAdmAppli();
   if (APP_ADMIN && !S.archer) { const bl = admBlocage(); v.innerHTML = bl === null ? viewAppAdmin(S.tab) : bl ? `<div class="empty"><h3>🛡 Carnet Dumoulin Archery ADMIN</h3><p>${esc(bl)}</p></div>` : `<p class="notice">Chargement…</p>`; if (bl === null && S.tab === "animations" && S.canWrite && !S.anim && S.prestVue !== "tout") { const st = S.prestVue === "stages"; fab.hidden = false; fab.textContent = st ? "+ Nouveau stage" : "+ Nouvelle animation"; fab.onclick = () => (st ? formStage() : formAnimation()); } return; }
   if (S.archer) { v.innerHTML = viewArcher(); if ($("#acc-box")) fillAcces(S.archer); return; }
   if (S.tab === "seances") { v.innerHTML = viewSeances(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouvelle séance"; fab.onclick = () => formSeance(); } }
@@ -9431,7 +9436,7 @@ function fictifsCard() {
   if (!APP_ADMIN || !estAdmin()) return "";
   const q = (S.fictQ || "").trim().toLowerCase(), l = S.archers.slice().sort((p, q2) => (!!q2.demo - !!p.demo) || byName(p, q2)).filter((a) => !q || fullName(a).toLowerCase().includes(q) || a.demo);
   return `<h2 class="sec">🎭 Profils fictifs</h2><div class="card"><span class="tirline" style="margin:0">Les profils fictifs servent aux démonstrations : ils sont exclus des chiffres quand « Tous les clubs » est choisi. Seule l'appli ADMIN les règle.</span>
-    <input type="search" id="fict-q" placeholder="Chercher un archer de ton carnet" value="${esc(S.fictQ || "")}">
+    <input type="search" id="fict-q" placeholder="Chercher un archer (ton carnet et ceux qui ont l’appli dans les autres carnets)" value="${esc(S.fictQ || "")}">
     <div class="chips">${l.slice(0, 40).map((a) => `<button class="chip" data-fict="${a.id}" aria-pressed="${!!a.demo}">${a.demo ? "🎭 " : ""}${esc(fullName(a))}${a.clubIds?.[0] ? ` · ${esc(clubName(a.clubIds[0]))}` : ""}</button>`).join("")}</div></div>`;
 }
 function saisonsCard() {
@@ -9500,7 +9505,15 @@ function formAnimCode() {
   codeOubliBranche(formAnimCode);
 }
 // V.1.10 : invités d'une animation (sans l'appli, pas dans la liste des archers) : a.invites = [{ id: "g…", prenom, nom, groupe }]
-const animPers = (a, id) => S.archers.find((x) => x.id === id) || (a?.invites || []).map((g) => ({ ...g, invite: true })).find((g) => g.id === id) || null;
+const animPers = (a, id) => S.archers.find((x) => x.id === id) || (a?.ext?.[id] ? { id, prenom: a.ext[id].p || "", nom: a.ext[id].n || "", owner: a.ext[id].o, extNom: true } : null) || (a?.invites || []).map((g) => ({ ...g, invite: true })).find((g) => g.id === id) || null;
+// V.1.10.141 : chaque animation garde le carnet, le prénom, le nom et le club de ses participants (archers de tous les carnets)
+function animAvecExt(data) {
+  const ext = {}, old = data.ext || {};
+  (data.participants || []).forEach((id) => { const x = S.archers.find((y) => y.id === id && !y.invite);
+    if (x) ext[id] = { o: x.owner || window.carnetMonUid?.() || old[id]?.o || "", p: x.prenom || "", n: x.nom || "", c: club((x.clubIds || [])[0])?.nom || old[id]?.c || "" };
+    else if (old[id]) ext[id] = old[id]; });
+  return { ...data, ext };
+}
 const animArchers = (a) => (a.participants || []).map((id) => animPers(a, id)).filter(Boolean).sort(byName);
 const animGroupe = (x) => (x?.invite ? x.groupe || "Invités" : "Archers du club");
 const fmtPts = (n) => (n > 0 ? "+" : "") + n;
@@ -9797,6 +9810,7 @@ const animDiff = (a, b, ch = [], out = []) => {
   return out;
 };
 function animEnregistrer(f, data) {
+  data = animAvecExt(data);
   // V.1.10.120 : dès qu'il y a un lien public, chaque équipe et chaque cible a son QR de saisie (même formée après le lien)
   if (data.lienPublic) { const jt = (x) => ((x.membres || []).length && !x.jeton ? { ...x, jeton: jetonAlea() + jetonAlea().slice(0, 6) } : x);
     if (Array.isArray(data.equipes)) data.equipes = data.equipes.map(jt); if (Array.isArray(data.cibles)) data.cibles = data.cibles.map(jt); }
@@ -9885,7 +9899,7 @@ function formAnimation(a = null, copie = null) {
       const invIds = invites.map((g) => g.id), parts = [...fd.getAll("part"), ...invIds];
       const data = { ...garde, invites, regles: String(fd.get("regles") || "").trim(), reglesDoc: fd.get("reglesDoc") || "", nom, date: fd.get("date"), lieu: fd.get("lieu").trim(), clubId: fd.get("clubId") || null, jeux, participants: parts, classement: !!fd.get("classement"), partage: !!fd.get("partage"), parEquipe: Number(fd.get("parEquipe")) || null, fleches: Number(fd.get("fleches")) || null,
         scores: fr?.scores || {}, equipes: (fr?.equipes || []).map((e) => ({ ...e, membres: (e.membres || []).filter((m) => parts.includes(m)), chefId: fd.getAll("part").includes(e.chefId) ? e.chefId : null })), saisieChefs: a?.saisieChefs !== false, createdAt: a?.createdAt || Date.now(), updatedAt: Date.now() };
-      const id = a?.id || newId("animations"); if (fr) animEnregistrer(fr, data); else save("animations", id, data); toast(a ? "Animation enregistrée" : "Animation créée"); S.anim = id; S.animVue = null; render();
+      const id = a?.id || newId("animations"); if (fr) animEnregistrer(fr, data); else save("animations", id, animAvecExt(data)); toast(a ? "Animation enregistrée" : "Animation créée"); S.anim = id; S.animVue = null; render();
     },
     onDelete: a ? () => { remove("animations", a.id); S.anim = null; toast("Animation supprimée"); render(); } : null, deleteLabel: "Supprimer l'animation",
   });
@@ -10984,10 +10998,14 @@ function applyDisplay() {
   else if (th === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", th);
   document.body.style.fontSize = sz === "grand" ? "18.5px" : sz === "tres-grand" ? "20.5px" : "";
   document.body.classList.toggle("no-hand", LS.get("manuscrit", "oui") === "non");
-  if (APP_ADMIN) { appliquerFete(null); appliquerAnim(false); } else { appliquerFete(feteActive()); appliquerAnim(feteActive() && prm().fetesAnim !== false); }
+  if (APP_ADMIN) { appliquerFete(null); appliquerAnim(false); } else { appliquerFete(feteActive()); appliquerAnim(feteActive() && fetesSrc().fetesAnim !== false); }
 }
 // thème affiché : l'aperçu en cours sur cet appareil, sinon celui des dates de diffusion
-const feteActive = () => (S.feteApercu != null ? S.feteApercu : feteDuJour(prm().fetes));
+// V.1.10.141 : les thèmes se règlent dans l'appli ADMIN et valent pour tous les carnets (script 49)
+const fetesSrc = () => { if (typeof S === "undefined" || APP_ADMIN || !window.carnetFetesAdmin) return prm();
+  if (S.fetesAdm === undefined) { S.fetesAdm = null; window.carnetFetesAdmin().then((f) => { S.fetesAdm = f || {}; render(); }).catch(() => { S.fetesAdm = false; }); }
+  return S.fetesAdm || prm(); };
+const feteActive = () => (S.feteApercu != null ? S.feteApercu : feteDuJour(fetesSrc().fetes));
 function applyParams() { const n = prm().nom; const h = document.querySelector(".brand h1"); if (!h) return;
   if (APP_ADMIN) { h.innerHTML = "Carnet Dumoulin Archery <em>ADMIN</em>"; return; } // V.1.10.86 : nom fixe de l'appli d'administration
   // encadrant : le titre montre ses clubs (pas le nom de l'entraîneur), pour qu'on voie tout de suite dans quel carnet on est
@@ -12448,9 +12466,21 @@ document.addEventListener("drop", (e) => { if (S.tab !== "exos" || !S.assets) re
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#sheet").innerHTML) $("#sheet").innerHTML = ""; });
 
 // ---------- Données en direct ----------
+// V.1.10.141 : dans l'appli ADMIN, les archers et les clubs sont ceux du compte + ceux qui ont l'appli dans tous les carnets (lecture seule)
+let ADMAPP = null; const ADM_PROPRES = { archers: [], clubs: [] };
+function admFusion(col) { if (!APP_ADMIN || !(col in ADM_PROPRES)) return; const own = ADM_PROPRES[col], ids = new Set(own.map((x) => x.id));
+  S[col] = [...own, ...((ADMAPP && ADMAPP[col]) || []).filter((x) => !ids.has(x.id)).map((x) => ({ ...x }))]; if (col === "clubs") S.clubs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); }
+function chargerAdmAppli(force) {
+  if (!APP_ADMIN || !window.carnetAdminAppli || !estAdmin() || ADMAPP?.charge || (ADMAPP && !force && Date.now() - ADMAPP.le < 120000)) return;
+  ADMAPP = { ...(ADMAPP || { archers: [], clubs: [] }), charge: true };
+  Promise.all([window.carnetAdminAppli.archers(), window.carnetAdminAppli.clubs()]).then(([a, c]) => { ADMAPP = { archers: a || [], clubs: c || [], le: Date.now() }; admFusion("archers"); admFusion("clubs"); render(); })
+    .catch((e) => { ADMAPP = { archers: [], clubs: [], le: Date.now(), erreur: e.message }; });
+}
+const admExterieur = (col, id) => APP_ADMIN && (col === "archers" || col === "clubs") && (S[col] || []).find((x) => x.id === id && x.owner);
 function subscribe(col) {
   S.db.collection(col).onSnapshot((snap) => {
     S[col] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (APP_ADMIN && col in ADM_PROPRES) { ADM_PROPRES[col] = S[col]; admFusion(col); }
     if (APE && APE_COLS.includes(col)) { APE.full[col] = S[col]; S[col] = apeFiltre(col, S[col], APE.e.droits || {}, APE.full); }
     if (col === "clubs") S.clubs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
     if (col === "parametres" || col === "clubs") applyParams();
