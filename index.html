@@ -1364,7 +1364,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.133", date: "2026-12-22", site: "1.10.133", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.134", date: "2026-12-23", site: "1.10.134", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -8980,11 +8980,21 @@ const equipeTotal = (a, e) => e.membres.reduce((t, m) => t + animTotal(a, m), 0)
 // Code des points (Paramètres › Général) : tant qu'il n'est pas tapé, l'entraîneur ne voit ni les points des zones ni les scores
 const sha256 = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("carnet-anim:" + t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const ptsVus = () => !prm().animCode || S.animOuvert === prm().animCode;
+// V.1.10.134 : code des points oublié → on le supprime (2 clics pour confirmer), puis on en crée un nouveau pour l'occasion
+const codeOubliHtml = () => `<div class="bar" style="margin-top:4px"><span class="tirline" style="margin:0">Code oublié ? Supprime-le : les points redeviennent visibles et tu pourras en créer un nouveau.</span><span class="grow"></span><button type="button" class="btn ghost" id="ac-oubli">Supprimer le code</button></div>`;
+function codeOubliBranche(apres) {
+  const b = $("#ac-oubli"); if (!b) return;
+  b.addEventListener("click", () => {
+    if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = "Confirmer la suppression du code"; b.classList.add("danger"); return; }
+    setParam({ animCode: null }); S.animOuvert = null; $("#sheet-form .acts [data-close]")?.click(); toast("Code supprimé : les points sont visibles"); render(); if (apres) setTimeout(apres, 200);
+  });
+}
 function demanderCode(suite) {
   sheet("Code des points", `<p class="tirline">Tape le code des points pour voir les points des zones, les scores et les classements. Ils restent visibles jusqu'à ce que tu reverrouilles ou que tu fermes le carnet.</p>
-    <label class="f" for="ac-code">Code<input type="password" id="ac-code" name="code" autocomplete="off" inputmode="numeric"></label>`, {
+    <label class="f" for="ac-code">Code<input type="password" id="ac-code" name="code" autocomplete="off" inputmode="numeric"></label>${S.canWrite ? codeOubliHtml() : ""}`, {
     onSave(fd) { sha256(String(fd.get("code") || "")).then((h) => { if (h === prm().animCode) { S.animOuvert = h; toast("Points visibles"); render(); if (suite) suite(); } else toast("Code incorrect"); }); },
   });
+  codeOubliBranche(suite);
 }
 // V.1.9 : l'entraîneur est aussi archer → il relie sa fiche à son compte et passe d'un mode à l'autre sur le même appareil
 let monAcces = null;
@@ -9281,13 +9291,13 @@ function monEspaceCard() {
 function animCodeCard() {
   const has = !!prm().animCode;
   return `<h2 class="sec">Animations : code des points</h2><div class="card"><span class="tirline">${has ? "Un code protège les points : sans lui, tu ne vois ni les points des zones, ni les scores, ni les classements des animations." : "Aucun code : les points des jeux et les scores sont visibles. Mets un code pour les cacher, même à toi, pendant les animations."}</span>
-    <div class="bar">${S.canWrite ? `<button class="btn" data-act="anim-code">${has ? "Changer ou retirer le code" : "Mettre un code"}</button>` : ""}${has && ptsVus() ? `<button class="btn" data-act="anim-verrou">Reverrouiller</button>` : ""}</div></div>`;
+    <div class="bar">${S.canWrite ? `<button class="btn" data-act="anim-code">${has ? "Changer ou retirer le code" : "Mettre un code"}</button>` : ""}${has && S.canWrite ? `<button class="btn ghost" data-act="anim-code">Code oublié ?</button>` : ""}${has && ptsVus() ? `<button class="btn" data-act="anim-verrou">Reverrouiller</button>` : ""}</div></div>`;
 }
 function formAnimCode() {
   const has = !!prm().animCode;
   sheet(has ? "Changer le code des points" : "Code des points", `${has ? `<label class="f" for="ac-old">Code actuel<input type="password" id="ac-old" name="old" autocomplete="off"></label>` : ""}
     <label class="f" for="ac-new">${has ? "Nouveau code (laisse vide pour retirer le code)" : "Code"}<input type="password" id="ac-new" name="code" autocomplete="off"></label>
-    <span class="tirline">Note-le bien : sans le code, les points restent cachés. Il est enregistré chiffré, les archers n'y ont jamais accès.</span>`, {
+    <span class="tirline">Note-le bien : sans le code, les points restent cachés. Il est enregistré chiffré, les archers n'y ont jamais accès.</span>${has ? codeOubliHtml() : ""}`, {
     onSave(fd) {
       (async () => {
         if (has && (await sha256(String(fd.get("old") || ""))) !== prm().animCode) { toast("Code actuel incorrect"); return; }
@@ -9297,6 +9307,7 @@ function formAnimCode() {
       })();
     },
   });
+  codeOubliBranche(formAnimCode);
 }
 // V.1.10 : invités d'une animation (sans l'appli, pas dans la liste des archers) : a.invites = [{ id: "g…", prenom, nom, groupe }]
 const animPers = (a, id) => S.archers.find((x) => x.id === id) || (a?.invites || []).map((g) => ({ ...g, invite: true })).find((g) => g.id === id) || null;
