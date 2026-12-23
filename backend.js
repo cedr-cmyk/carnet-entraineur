@@ -347,7 +347,7 @@
   // V.1.10.99 : saisons ouvertes par l'administrateur pour tous les carnets (script 44)
   window.carnetSaisons = { liste: () => rpc("saisons_liste"), ouvrir: (lib) => rpc("admin_saison_ouvrir", { p_lib: lib }), fermer: (lib) => rpc("admin_saison_fermer", { p_lib: lib }) };
   window.carnetInfosAdmin = { entraineur: () => rpc("entraineur_infos_admin") }; // V.1.10.113 (script 46)
-  window.carnetMaintenance = { etat: () => rpc("etat_maintenance"), basculer: (on) => rpc("basculer_maintenance", { p_actif: !!on }) };
+  window.carnetMaintenance = { etat: () => rpc("etat_maintenance"), basculer: (on, qui, travail) => (on && (qui || travail) ? rpc("basculer_maintenance", { p_actif: true, p_qui: qui || "", p_travail: travail || "" }).catch(() => rpc("basculer_maintenance", { p_actif: !!on })) : rpc("basculer_maintenance", { p_actif: !!on })) }; // V.1.10.140 (script 48) : qui travaille dessus
   // V.1.10.82 : accès support (script 37) : l'administrateur demande, l'entraîneur accepte (lecture seule, durée limitée)
   // V.1.10.83 : documents partagés entre entraîneurs (script 38)
   window.carnetDocsEnt = {

@@ -1344,7 +1344,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.139", date: "2026-12-23", site: "1.10.139", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.140", date: "2026-12-23", site: "1.10.140", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -9422,6 +9422,21 @@ function saisonsCard() {
     ${SAISONS ? `<div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn primary" data-act="sai-ouvrir" data-lib="${suiv}">+ Ouvrir la saison ${suiv}</button>${l.length > 1 ? `<button class="btn ghost" data-act="sai-fermer" data-lib="${der}">Refermer ${der}</button>` : ""}</div>`
       : `<span class="tirline" style="margin:0">Lance le script Supabase <b>44-saisons-et-fictifs.sql</b> pour ouvrir les saisons.</span>`}</div>`;
 }
+// V.1.10.140 (script 48) : en allumant la maintenance, on note qui travaille dessus et sur quoi (visible seulement dans l'ADMIN)
+const MAINT_QUI = ["Claude (conversation)", "Claude Code", "Cédric"];
+function formMaintQui() {
+  sheet("Mettre l'appli en maintenance", `<span class="tirline">Les archers ouvriront l'appli hors ligne, avec un message. Toi, tu continues normalement.</span>
+    <label class="f" for="mq-qui">Qui travaille dessus ?<select id="mq-qui" name="qui">${MAINT_QUI.map((q) => `<option>${esc(q)}</option>`).join("")}<option value="__autre">Autre…</option></select></label>
+    <label class="f" for="mq-autre" id="mq-autre-l" hidden>Nom<input type="text" id="mq-autre" name="autre" maxlength="60"></label>
+    <label class="f" for="mq-trav">Sur quoi ? (facultatif)<input type="text" id="mq-trav" name="travail" maxlength="200" placeholder="Ex. séparation de l'ADMIN"></label>`, {
+    saveLabel: "🛠 Mettre en maintenance",
+    onSave(fd) {
+      const qui = fd.get("qui") === "__autre" ? String(fd.get("autre") || "").trim() : String(fd.get("qui") || ""), travail = String(fd.get("travail") || "").trim();
+      window.carnetMaintenance.basculer(true, qui, travail).then((e) => { maintEtat = e || { actif: true, qui, travail }; toast("Appli en maintenance pour les archers"); render(); }).catch((err) => toast("Impossible : " + err.message));
+    },
+  });
+  $("#mq-qui")?.addEventListener("change", (e) => { const l = $("#mq-autre-l"); if (l) l.hidden = e.target.value !== "__autre"; });
+}
 function maintenanceCard() {
   if (!window.carnetMaintenance || !estAdmin()) return "";
   // sur téléphone et tablette : seulement l'aperçu (l'interrupteur reste sur l'ordinateur)
@@ -9430,7 +9445,7 @@ function maintenanceCard() {
   const m = maintEtat || { charge: true }, h = m.depuis ? new Date(m.depuis).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
   return `<h2 class="sec">Maintenance</h2><div class="card">${m.charge ? `<span class="tirline">Lecture de l'état…</span>`
     : m.erreur ? `<span class="tirline">Pour utiliser le mode maintenance, lance d'abord une fois le script <b>maintenance.sql</b> dans Supabase.</span>`
-    : `<div class="bar"><span class="tirline">${m.actif ? `🛠 <b>Maintenance en cours${h ? " depuis " + h : ""}</b> : les archers ouvrent l'appli hors ligne avec un message. Toi, tu travailles normalement.` : "Pendant une mise à jour, mets l'appli en maintenance : les archers l'ouvrent hors ligne avec un message, et ce qu'ils notent part à la fin. Toi, tu continues normalement."}</span><span class="grow"></span>${(monAcces || []).length ? `<button class="btn" data-act="maint-apercu" title="Ouvre ton espace archer comme le voient les archers pendant la maintenance">👁 Voir comme un archer</button>` : ""}<button class="btn ${m.actif ? "primary" : ""}" data-act="maint">${m.actif ? "Terminer la maintenance" : "Mettre en maintenance"}</button></div>
+    : `<div class="bar"><span class="tirline">${m.actif ? `🛠 <b>Maintenance en cours${h ? " depuis " + h : ""}</b>${m.qui ? ` · 👷 <b>${esc(m.qui)}</b> travaille dessus${m.travail ? " : " + esc(m.travail) : ""}` : ""}. Les archers ouvrent l'appli hors ligne avec un message. Toi, tu travailles normalement.` : "Pendant une mise à jour, mets l'appli en maintenance : les archers l'ouvrent hors ligne avec un message, et ce qu'ils notent part à la fin. Toi, tu continues normalement."}</span><span class="grow"></span>${(monAcces || []).length ? `<button class="btn" data-act="maint-apercu" title="Ouvre ton espace archer comme le voient les archers pendant la maintenance">👁 Voir comme un archer</button>` : ""}<button class="btn ${m.actif ? "primary" : ""}" data-act="maint">${m.actif ? "Terminer la maintenance" : "Mettre en maintenance"}</button></div>
     <span class="tirline">Un archer qui a déjà l'appli ouverte passe en maintenance à sa prochaine ouverture. À la fin, son appli se remet en ligne toute seule dans la minute.</span>`}</div>`;
 }
 function monEspaceCard() {
@@ -12202,6 +12217,7 @@ document.addEventListener("click", (e) => {
     if (!t.dataset.ok) { t.dataset.ok = 1; t.textContent = a === "sai-ouvrir" ? `Confirmer : ouvrir ${t.dataset.lib} pour tous les carnets` : `Confirmer : refermer ${t.dataset.lib}`; return; }
     window.carnetSaisons[a === "sai-ouvrir" ? "ouvrir" : "fermer"](t.dataset.lib).then((l) => { SAISONS = l; toast(a === "sai-ouvrir" ? `Saison ${t.dataset.lib} ouverte` : `Saison ${t.dataset.lib} refermée`); render(); })
       .catch((e) => toast(/utilisee/.test(e.message) ? "Des archers sont déjà licenciés sur cette saison : elle reste ouverte" : "Impossible : " + e.message)); return; }
+  if (a === "maint" && window.carnetMaintenance && !maintEtat?.actif) { formMaintQui(); return; } // V.1.10.140 : qui travaille dessus ?
   if (a === "maint" && window.carnetMaintenance) { const on = !maintEtat?.actif; window.carnetMaintenance.basculer(on).then((e) => { maintEtat = e || { actif: on }; toast(on ? "Appli en maintenance pour les archers" : "Maintenance terminée : les archers repassent en ligne"); render(); }).catch((err) => toast("Impossible : " + err.message)); }
   if (a === "new-annonce") formAnnonce();
   if (a === "ia-new") { formInfoAdmin(); return; }
