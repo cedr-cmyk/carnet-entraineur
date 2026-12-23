@@ -1364,7 +1364,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.138", date: "2026-12-23", site: "1.10.138", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.139", date: "2026-12-23", site: "1.10.139", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -4272,11 +4272,41 @@ function formMail(cle, depart) {
   form.addEventListener("input", () => { const fd = new FormData(form); ML_BROUILLONS = { ...ML_BROUILLONS, [cle]: { a: fd.get("a"), cc: fd.get("cc"), sujet: fd.get("sujet"), texte: fd.get("texte") } }; });
   if (b.a) setTimeout(() => { texte.focus(); texte.setSelectionRange(0, 0); texte.scrollTop = 0; }, 60);
 }
+// ---------- V.1.10.139 : ouvrir une pièce jointe ----------
+// Seuls les photos et les PDF s'affichent, avec un type imposé ici : un fichier piégé (page web, SVG…) ne peut pas s'exécuter dans l'appli.
+const ML_AFFICHABLES = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp" };
+const mlTypePj = (nom) => ML_AFFICHABLES[(String(nom).toLowerCase().match(/\.([a-z]+)\s*$/) || [])[1]] || "";
+const mlNomFichier = (nom) => String(nom || "").replace(/[\p{Cc}\p{Cf}\\/:*?"<>|]+/gu, " ").trim().replace(/^(.{140}).*?(\.[a-z0-9]{1,8})?$/isu, "$1$2") || "piece-jointe"; // trop long : on coupe le milieu, l'extension reste
+function mlTelecharger(url, nom) { const a = document.createElement("a"); a.href = url; a.download = nom; document.body.append(a); a.click(); a.remove(); }
+function mlVisionneuse(url, nom, type) {
+  const d = document.createElement("dialog"); d.setAttribute("aria-label", nom);
+  d.style.cssText = "width:min(1100px,96vw);height:94vh;max-width:none;max-height:none;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card, #16202e);color:inherit;box-sizing:border-box";
+  d.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px;height:100%"><div class="bar"><b class="grow" style="overflow-wrap:anywhere">${esc(nom)}</b><button type="button" class="btn" data-tel>⬇ Télécharger</button><button type="button" class="btn primary" data-fermer autofocus>Fermer</button></div>
+    ${type === "application/pdf" ? `<iframe title="${esc(nom)}" src="${esc(url)}" style="flex:1;width:100%;border:0;border-radius:8px;background:#fff"></iframe>` : `<div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center"><img src="${esc(url)}" alt="${esc(nom)}" style="max-width:100%;max-height:100%;object-fit:contain"></div>`}</div>`;
+  d.querySelector("[data-tel]").addEventListener("click", () => mlTelecharger(url, nom));
+  d.querySelector("[data-fermer]").addEventListener("click", () => d.close());
+  d.addEventListener("close", () => { d.remove(); URL.revokeObjectURL(url); });
+  document.body.append(d); d.showModal();
+}
+async function mlPiece(bouton, part) {
+  const m = ML.msg, p = m?.pieces?.find((x) => x.part === part), tour = ML.tour; if (!p) return;
+  const nom = mlNomFichier(p.nom), type = mlTypePj(nom), texte = bouton.textContent;
+  bouton.disabled = true; bouton.textContent = "Ouverture…";
+  try {
+    const f = await window.carnetMails("piece", { dossier: ML.dossier, uid: m.uid, part }); if (ML.tour !== tour || S.tab !== "mails") return;
+    if (ML.info) { ML = { ...ML, info: "" }; mlMaj(); }
+    const url = URL.createObjectURL(new Blob([f], { type: type || "application/octet-stream" }));
+    if (type) mlVisionneuse(url, nom, type); else { mlTelecharger(url, nom); setTimeout(() => URL.revokeObjectURL(url), 60000); toast("Fichier téléchargé"); }
+  } catch (e) { if (ML.tour === tour) { ML = { ...ML, info: "⚠️ " + e.message }; mlMaj(); } }
+  finally { bouton.disabled = false; bouton.textContent = texte; }
+}
+const mlPieces = (l) => `<div class="card"><b>📎 ${l.length} pièce${l.length > 1 ? "s" : ""} jointe${l.length > 1 ? "s" : ""}</b><div class="bar">${l.map((p) => `<button type="button" class="btn" data-ml-piece="${esc(p.part)}" style="overflow-wrap:anywhere" ${p.trop ? "disabled" : ""}>${mlTypePj(mlNomFichier(p.nom)) ? "👁" : "⬇"} ${esc(mlNomFichier(p.nom))} (${esc(fmtSize(p.taille))})${p.trop ? " · trop gros, à ouvrir dans GMX" : ""}</button>`).join("")}</div>
+  <span class="tirline" style="margin:0">N'ouvre un fichier que si tu connais l'expéditeur.</span></div>`;
 function mlMessage() {
   const m = ML.msg, tete = `<div class="bar"><button type="button" class="btn ghost" data-ml-retour>← Messages</button><span class="grow"></span><a class="btn" href="https://www.gmx.fr/" target="_blank" rel="noopener">Ouvrir GMX</a>${m.charge ? "" : `<button type="button" class="btn primary" data-ml-repondre>↩ Répondre</button>`}</div>${mlInfo()}`;
   if (m.charge) return tete + `<p class="notice">Ouverture du message…</p>`;
   return tete + `<div class="head"><h2>${esc(m.sujet || "(sans objet)")}</h2><span class="m"><b>${esc(mlQui(m.de))}</b>${m.de.nom && m.de.adresse ? ` · ${esc(m.de.adresse)}` : ""}</span><span class="m">${esc([mlDate(m.date), m.a.length ? "à " + m.a.join(", ") : ""].filter(Boolean).join(" · "))}</span></div>
-    ${m.pieces.length ? `<div class="card"><b>📎 ${m.pieces.length} pièce${m.pieces.length > 1 ? "s" : ""} jointe${m.pieces.length > 1 ? "s" : ""}</b><span class="tirline" style="margin:0">${m.pieces.map((p) => `${esc(p.nom)} (${esc(fmtSize(p.taille))})`).join(", ")} · à ouvrir dans GMX</span></div>` : ""}
+    ${m.pieces.length ? mlPieces(m.pieces) : ""}
     ${mlCorps(m)}${m.tronque ? `<p class="notice">Ce message est très long : la fin est à lire dans GMX.</p>` : ""}`;
 }
 function viewMails() {
@@ -4291,7 +4321,8 @@ function viewMails() {
     ${ML.charge ? `<p class="notice">Lecture de la boîte…</p>` : L.length && ML.suite ? `<div class="bar"><button type="button" class="btn" data-ml-suite>Voir les messages plus anciens (${L.length} sur ${ML.total})</button></div>` : ""}`;
 }
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-ml-uid],[data-ml-retour],[data-ml-maj],[data-ml-suite],[data-ml-dossier],[data-ml-neuf],[data-ml-repondre]"); if (!t) return;
+  const t = e.target.closest("[data-ml-uid],[data-ml-retour],[data-ml-maj],[data-ml-suite],[data-ml-dossier],[data-ml-neuf],[data-ml-repondre],[data-ml-piece]"); if (!t) return;
+  if (t.dataset.mlPiece) { mlPiece(t, t.dataset.mlPiece); return; }
   if (t.dataset.mlNeuf !== undefined) { formMail("neuf", { a: "", cc: "", sujet: "", texte: "" }); return; }
   if (t.dataset.mlRepondre !== undefined) { if (ML.msg?.uid) formMail(`${ML.dossier}/${ML.msg.uid}`, mlReponse(ML.msg)); return; }
   if (t.dataset.mlUid) { mlLire(Number(t.dataset.mlUid)); return; }

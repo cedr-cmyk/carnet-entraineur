@@ -13,7 +13,7 @@ const env = (k) => Deno.env.get(k) || "";
 const HOTE = "imap.gmx.com", PORT = 993;
 const HOTE_ENVOI = "mail.gmx.com", PORT_ENVOI = 465, NOM_EXPEDITEUR = "Dumoulin Archery"; // les ports 25 et 587 sont fermés chez Supabase
 const MAX_DEST = 20, MAX_SUJET = 250, MAX_ENVOI = 100000;
-const PAR_PAGE = 30, MAX_MESSAGE = 5 * 1024 * 1024, MAX_TEXTE = 400000, DELAI = 20000;
+const PAR_PAGE = 30, MAX_MESSAGE = 5 * 1024 * 1024, MAX_TEXTE = 400000, MAX_PIECE = 10 * 1024 * 1024, DELAI = 20000;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 class Erreur extends Error { constructor(code, message, status = 400) { super(message); this.code = code; this.status = status; } }
@@ -49,25 +49,49 @@ async function avecBoite(faire) {
 }
 const ouvrir = async (c, dossier) => { try { return await c.mailboxOpen(dossier, { readOnly: true }); } catch (e) { throw new Erreur("dossier", "Ce dossier est introuvable."); } };
 const adresse = (l) => { const a = (l || [])[0] || {}; return { nom: a.name || "", adresse: a.address || "" }; };
-const aPieceJointe = (n) => !!n && (n.disposition === "attachment" || (n.childNodes || []).some(aPieceJointe));
+// Pièces jointes d'un message, d'après sa structure (sans télécharger leur contenu). « part » est leur numéro dans le message.
+function piecesDe(n) {
+  if (!n) return [];
+  if (n.childNodes?.length && n.type !== "message/rfc822") return n.childNodes.flatMap(piecesDe);
+  const nom = n.dispositionParameters?.filename || n.parameters?.name || "", jointe = n.disposition === "attachment";
+  const decor = !jointe && n.id && /^image\//.test(n.type || "") && (n.size || 0) < 60000; // petite image dans le texte (logo, signature) ; une vraie photo reste listée
+  if (decor || !(jointe || nom || n.type === "message/rfc822")) return [];
+  const taille = n.encoding === "base64" ? Math.round((n.size || 0) * 0.73) : n.size || 0; // le base64 grossit le fichier d'environ un tiers
+  return [{ part: n.part || "1", nom: nom || (n.type === "message/rfc822" ? "message.eml" : "pièce jointe"), type: n.type || "", taille, trop: taille > MAX_PIECE }];
+}
 
 async function liste(c, { dossier, page }) {
   const box = await ouvrir(c, dossier), fin = box.exists - page * PAR_PAGE, messages = [];
   if (fin > 0) for await (const m of c.fetch(`${Math.max(1, fin - PAR_PAGE + 1)}:${fin}`, { uid: true, envelope: true, flags: true, internalDate: true, bodyStructure: true })) {
-    messages.push({ uid: m.uid, sujet: m.envelope?.subject || "", de: adresse(m.envelope?.from), a: adresse(m.envelope?.to), date: new Date(m.envelope?.date || m.internalDate || 0).getTime() || 0, lu: m.flags.has("\\Seen"), pj: aPieceJointe(m.bodyStructure) });
+    messages.push({ uid: m.uid, sujet: m.envelope?.subject || "", de: adresse(m.envelope?.from), a: adresse(m.envelope?.to), date: new Date(m.envelope?.date || m.internalDate || 0).getTime() || 0, lu: m.flags.has("\\Seen"), pj: piecesDe(m.bodyStructure).length > 0 });
   }
   const dossiers = page ? null : (await c.list()).filter((d) => !d.flags?.has("\\Noselect")).map((d) => ({ chemin: d.path, nom: d.name, role: d.specialUse || (d.path.toUpperCase() === "INBOX" ? "\\Inbox" : "") }));
   return { messages: messages.reverse(), total: box.exists, suite: fin > PAR_PAGE, dossiers };
 }
 async function lire(c, { dossier, uid }) {
   await ouvrir(c, dossier);
-  const m = await c.fetchOne(String(uid), { uid: true, size: true, source: { maxLength: MAX_MESSAGE } }, { uid: true });
+  const m = await c.fetchOne(String(uid), { uid: true, size: true, bodyStructure: true, source: { maxLength: MAX_MESSAGE } }, { uid: true });
   if (!m) throw new Erreur("introuvable", "Ce message n'est plus dans la boîte.", 404);
   const p = await PostalMime.parse(m.source);
   return { uid: m.uid, sujet: p.subject || "", de: { nom: p.from?.name || "", adresse: p.from?.address || "" }, a: (p.to || []).map((x) => x.address || x.name).filter(Boolean), date: new Date(p.date || 0).getTime() || 0,
     repondre: p.replyTo?.[0]?.address || p.from?.address || "", messageId: p.messageId || "", references: String(p.references || "").slice(-4000),
     texte: (p.text || "").slice(0, MAX_TEXTE), html: (p.html || "").slice(0, MAX_TEXTE), tronque: m.size > MAX_MESSAGE || (p.html || p.text || "").length > MAX_TEXTE,
-    pieces: (p.attachments || []).filter((x) => x.disposition !== "inline" || !x.contentId).map((x) => ({ nom: x.filename || "pièce jointe", type: x.mimeType, taille: x.content?.byteLength ?? x.content?.length ?? 0 })) };
+    pieces: piecesDe(m.bodyStructure) };
+}
+// Le fichier lui-même (V.1.10.139) : toujours rendu comme un simple fichier à télécharger, jamais comme une page
+async function piece(c, { dossier, uid, part }) {
+  await ouvrir(c, dossier);
+  const m = await c.fetchOne(String(uid), { uid: true, bodyStructure: true }, { uid: true });
+  const p = m && piecesDe(m.bodyStructure).find((x) => x.part === part);
+  if (!p) throw new Erreur("introuvable", "Cette pièce jointe est introuvable.", 404);
+  const trop = () => new Erreur("taille", "Cette pièce jointe est trop grosse pour être ouverte ici : ouvre-la dans GMX.");
+  if (p.trop) throw trop();
+  const { content } = await c.download(String(uid), part, { uid: true, chunkSize: 1024 * 1024, maxBytes: MAX_PIECE + 1 });
+  if (!content) throw new Erreur("introuvable", "Cette pièce jointe est introuvable.", 404);
+  const blocs = []; let taille = 0;
+  for await (const b of content) { blocs.push(b); taille += b.length; }
+  if (taille > MAX_PIECE) throw trop();
+  return new Blob(blocs);
 }
 
 // ---------- Envoi (V.1.10.138) ----------
@@ -139,6 +163,11 @@ Deno.serve(async (req) => {
     if (b.action === "lire") {
       const uid = Number(b.uid); if (!Number.isInteger(uid) || uid < 1) throw new Erreur("demande", "Message incorrect.");
       return json(await avecBoite((c) => lire(c, { dossier, uid })));
+    }
+    if (b.action === "piece") {
+      const uid = Number(b.uid), part = String(b.part || ""); if (!Number.isInteger(uid) || uid < 1 || !/^\d{1,4}(\.\d{1,4}){0,20}$/.test(part)) throw new Erreur("demande", "Pièce jointe incorrecte.");
+      const fichier = await avecBoite((c) => piece(c, { dossier, uid, part }));
+      return new Response(fichier, { headers: { ...CORS, "Content-Type": "application/octet-stream", "Content-Disposition": "attachment", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" } });
     }
     if (b.action === "envoyer") return json(await envoyer(b));
     throw new Erreur("demande", "Demande inconnue.");

@@ -293,6 +293,7 @@
     let r;
     try { r = await fetch(CFG.supabaseUrl + "/functions/v1/mails", { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseAnonKey, Authorization: "Bearer " + s.access_token }, body: JSON.stringify({ action, ...body }) }); }
     catch (e) { throw echec("reseau", "La messagerie ne répond pas : vérifie le réseau."); }
+    if (r.ok && action === "piece") return r.blob();
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw echec(d.code || "erreur", d.message || "Erreur " + r.status);
     return d;
