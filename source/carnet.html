@@ -5753,6 +5753,7 @@ document.addEventListener("click", (e) => {
 // Demande de stage personnalisé d'un partenaire → séance dans un club de stages, l'archer y est invité
 function formStagePerso(rid) {
   const r = (S.retours || []).find((x) => x.id === rid); if (!r) return; const a = S.archers.find((x) => x.id === r.archerId); if (!a) return;
+  if (APP_ADMIN) return formStagePersoAdm(r, a);
   const clubsSt = S.clubs.filter((c) => c.stage), cl = clubsSt.length ? clubsSt : S.clubs;
   sheet(`Stage personnalisé · ${fullName(a)}`, `
     <p class="tirline" style="white-space:pre-wrap;margin:0">Sa demande : ${esc(r.texte)}</p>
@@ -5767,6 +5768,25 @@ function formStagePerso(rid) {
       save("seances", id, { clubId, date, heure: String(fd.get("heure") || "").trim(), lieu: String(fd.get("lieu") || "").trim(), theme: String(fd.get("theme") || "").trim(), groupe: "Stage personnalisé", public: "", periodeId: null, exercices: [], presents: [], invites: inv, createdAt: Date.now() });
       const up = { statut: "encours", reponse: `Stage prévu le ${fmtLong(date)}${fd.get("heure") ? " · " + String(fd.get("heure")).trim() : ""}. Tu le retrouves dans tes entraînements.`, reponseLe: Date.now() };
       Object.assign(r, up); patch("retours", r.id, up); S.seance = id; S.archer = null; toast("Stage créé, l'archer est invité"); render();
+    },
+  });
+}
+// V.1.10.142 : dans l'ADMIN, la demande de stage d'un partenaire devient un stage Dumoulin Archery (Prestations) ; l'archer reçoit la réponse dans son espace
+function formStagePersoAdm(r, a) {
+  sheet(`Stage personnalisé · ${fullName(a)}`, `
+    <p class="tirline" style="white-space:pre-wrap;margin:0">Sa demande : ${esc(r.texte)}</p>
+    <div class="grid2"><label class="f" for="sp-date">Date<input type="date" id="sp-date" name="date" required value="${todayISO()}"></label>
+      <label class="f" for="sp-h">Horaire<input type="text" id="sp-h" name="heure" placeholder="Ex. 9h–17h"></label></div>
+    <label class="f" for="sp-l">Lieu<input type="text" id="sp-l" name="lieu"></label>
+    <label class="f" for="sp-t">Nom du stage<input type="text" id="sp-t" name="nom" maxlength="120" value="Stage personnalisé · ${esc(a.prenom || "")}"></label>
+    <span class="tirline">Le stage est ajouté dans 🎯 Prestations. ${esc(a.prenom || "L'archer")} reçoit la date dans son espace (sa demande passe « En cours »).</span>`, {
+    saveLabel: "Créer le stage",
+    onSave(fd) {
+      const date = fd.get("date"); if (!date) { toast("Choisis une date"); return false; }
+      const t = (k) => String(fd.get(k) || "").trim(), id = newId("stages");
+      save("stages", id, { nom: t("nom") || "Stage personnalisé", date, dateFin: "", heure: t("heure"), lieu: t("lieu"), pour: [fullName(a), club((a.clubIds || [])[0])?.nom].filter(Boolean).join(" · "), public: "", nb: 1, statut: "confirme", notes: `Demande : ${r.texte}`, createdAt: Date.now(), updatedAt: Date.now() });
+      const up = { statut: "encours", reponse: `Stage prévu le ${fmtLong(date)}${t("heure") ? " · " + t("heure") : ""}${t("lieu") ? " · " + t("lieu") : ""}. Je te recontacte pour les détails.`, reponseLe: Date.now() };
+      Object.assign(r, up); patch("retours", r.id, up); toast("Stage créé, l'archer a la réponse"); render();
     },
   });
 }
@@ -6964,6 +6984,7 @@ const PREV_MODELES = [
 ];
 const siteRepo = () => (/github\.io$/.test(location.hostname) && location.pathname.split("/")[1]) || "carnet-entraineur";
 function prevenirCard() {
+  if (APP_ADMIN && window.carnetAdminAppli?.tels && !S.admTels && estAdmin()) { S.admTels = { charge: true }; window.carnetAdminAppli.tels().then((l) => { S.admTels = { l: l || [] }; (l || []).forEach((t) => { const a = S.archers.find((x) => x.id === t.id && x.owner); if (a) { a.tel = t.tel; a.tel2 = t.tel2; } }); render(); }).catch(() => { S.admTels = { l: [] }; }); }
   const cl = S.prevClub || "all", par = S.prevPar || "les2", m = S.prevModele || "panne";
   const ars = S.archers.filter((a) => a.actif !== false && (cl === "all" || (a.clubIds || []).includes(cl))).sort(byName);
   const nums = [...new Set(ars.flatMap((a) => [par !== "parents" ? telNorm(a.tel) : "", par !== "archers" ? telNorm(a.tel2) : ""]).filter((x) => x.length >= 8))];

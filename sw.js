@@ -1,5 +1,5 @@
 // Service worker : appli disponible hors connexion, et fichiers servis à l'adresse _blob/<id>
-const SHELL = "carnet-shell-v91", FILES = "carnet-fichiers-v1";
+const SHELL = "carnet-shell-v92", FILES = "carnet-fichiers-v1";
 const ASSETS = ["./", "./index.html", "./backend.js", "./archer.js", "./config.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 let auth = null;
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(SHELL).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
@@ -14,7 +14,9 @@ async function blob(req, id) {
   if (hit) return hit;
   if (!auth) await askAuth();
   if (!auth) return new Response("Fichier indisponible hors connexion", { status: 503 });
-  const r = await fetch(`${auth.url}/storage/v1/object/authenticated/fichiers/${auth.uid}/${id}`, { headers: { Authorization: "Bearer " + auth.token, apikey: auth.key } });
+  let r = await fetch(`${auth.url}/storage/v1/object/authenticated/fichiers/${auth.uid}/${id}`, { headers: { Authorization: "Bearer " + auth.token, apikey: auth.key } });
+  // V.1.10.142 : sinon dans le dossier de Dumoulin Archery (images des thèmes réglés dans l'ADMIN)
+  if (!r.ok && auth.admin && auth.admin !== auth.uid) r = await fetch(`${auth.url}/storage/v1/object/authenticated/fichiers/${auth.admin}/${id}`, { headers: { Authorization: "Bearer " + auth.token, apikey: auth.key } });
   if (r.ok) cache.put(id, r.clone());
   return r;
 }

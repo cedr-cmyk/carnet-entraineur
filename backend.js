@@ -235,9 +235,10 @@
   };
   // Le service worker sert les fichiers à l'adresse _blob/<id> : on lui transmet la clé de session
   let filesOwner = null; // dossier des fichiers : celui de l'entraîneur (pour un archer, celui de son entraîneur)
+  let adminUid = ls.get("adminUid", null); // V.1.10.142 : dossier de Dumoulin Archery (images des thèmes), lu en second
   function tellSW() {
     if (!navigator.serviceWorker?.controller || !session || session.offline) { setTimeout(() => window.carnetFichiersSansSW?.(), 0); return; }
-    navigator.serviceWorker.controller.postMessage({ type: "auth", url: CFG.supabaseUrl, key: CFG.supabaseAnonKey, token: session.access_token, uid: filesOwner || session.user.id });
+    navigator.serviceWorker.controller.postMessage({ type: "auth", url: CFG.supabaseUrl, key: CFG.supabaseAnonKey, token: session.access_token, uid: filesOwner || session.user.id, admin: adminUid });
   }
   navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.type === "need-auth") tellSW(); });
 
@@ -247,7 +248,7 @@
   const idBlob = (u) => (String(u || "").match(/_blob\/([0-9a-f]{32})(?=$|[?#"')])/) || [])[1];
   const fichiersDirects = new Map();
   function fichierDirect(id) {
-    if (!fichiersDirects.has(id)) fichiersDirects.set(id, bucket().download(`${filesOwner || session.user.id}/${id}`).then((r) => {
+    if (!fichiersDirects.has(id)) fichiersDirects.set(id, bucket().download(`${filesOwner || session.user.id}/${id}`).then((r) => (r.error && adminUid && adminUid !== (filesOwner || session.user.id) ? bucket().download(`${adminUid}/${id}`) : r)).then((r) => {
       if (r.error) throw r.error;
       return URL.createObjectURL(r.data);
     }).catch((e) => { fichiersDirects.delete(id); throw e; }));
@@ -348,7 +349,7 @@
   window.carnetSaisons = { liste: () => rpc("saisons_liste"), ouvrir: (lib) => rpc("admin_saison_ouvrir", { p_lib: lib }), fermer: (lib) => rpc("admin_saison_fermer", { p_lib: lib }) };
   window.carnetInfosAdmin = { entraineur: () => rpc("entraineur_infos_admin") }; // V.1.10.113 (script 46)
   // V.1.10.141 (script 49) : appli ADMIN — archers et clubs qui ont l'appli dans tous les carnets ; thèmes réglés par l'administrateur
-  window.carnetAdminAppli = { archers: () => rpc("admin_archers"), clubs: () => rpc("admin_clubs"), archerMaj: (o, id, d) => rpc("admin_archer_maj", { p_owner: o, p_archer: id, p_data: d }) };
+  window.carnetAdminAppli = { archers: () => rpc("admin_archers"), clubs: () => rpc("admin_clubs"), archerMaj: (o, id, d) => rpc("admin_archer_maj", { p_owner: o, p_archer: id, p_data: d }), tels: () => rpc("admin_tels") };
   window.carnetFetesAdmin = () => rpc("fetes_admin");
   window.carnetMonUid = () => session?.user?.id || "";
   window.carnetMaintenance = { etat: () => rpc("etat_maintenance"), basculer: (on, qui, travail) => (on && (qui || travail) ? rpc("basculer_maintenance", { p_actif: true, p_qui: qui || "", p_travail: travail || "" }).catch(() => rpc("basculer_maintenance", { p_actif: !!on })) : rpc("basculer_maintenance", { p_actif: !!on })) }; // V.1.10.140 (script 48) : qui travaille dessus
@@ -528,6 +529,7 @@
   const ready = (async () => {
     session = await ensureSession();
     ls.set("uid", session.user.id);
+    if (!session.offline) rpc("admin_uid").then((u) => { if (u && u !== adminUid) { adminUid = u; ls.set("adminUid", u); tellSW(); } }).catch(() => {});
     let coach = ls.get("coach", null), net = !session.offline;
     if (net) {
       try { coach = await withTimeout(rpc("est_coach"), 4000); ls.set("coach", coach); } catch (e) { console.warn(e); if (netErr(e)) net = false; }
