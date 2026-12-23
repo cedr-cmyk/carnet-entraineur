@@ -1344,7 +1344,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.135", date: "2026-12-23", site: "1.10.135", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.136", date: "2026-12-23", site: "1.10.136", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -3889,14 +3889,14 @@ const APP_ADMIN = !!window.CARNET_ADMIN_APP;
 // V.1.10.108 : l'appli ADMIN a sa propre adresse (une seule, branchée sur la version de tous les jours)
 const ADMIN_HOME = window.CARNET_ADMIN_HOME || "https://cedr-cmyk.github.io/carnet-admin-DUMOULIN-ARCHERY/";
 // V.1.10.128 : les animations sont réservées à l'appli ADMIN (plus d'onglet Animations dans les carnets)
-const ADMIN_TABS = [["admin", "Tableau de bord"], ["animations", "🎯 Prestations"], ["retours", "★ Partenaires et badges"], ["noisettes", "🌰 Noisettes"], ["comptes", "👤 Comptes"], ["infosadm", "📢 Infos et partages"], ["docsadm", "📄 Documents"], ["themes", "🖌 Thèmes et apparence"], ["canva", "🎨 Canva"], ["prevenir", "📣 Prévenir"], ["donnees", "💾 Données"]];
+const ADMIN_TABS = [["admin", "🏠 Tableau de bord"], ["animations", "🎯 Prestations"], ["retours", "★ Partenaires et badges"], ["noisettes", "🌰 Noisettes"], ["comptes", "👤 Comptes"], ["infosadm", "📢 Infos et partages"], ["docsadm", "📄 Documents"], ["themes", "🖌 Thèmes et apparence"], ["canva", "🎨 Canva"], ["prevenir", "📣 Prévenir"], ["donnees", "💾 Données"]];
 let admMarque = false;
 function marqueAdmin() {
   if (!APP_ADMIN || admMarque) return; const b = document.querySelector(".brand"); if (!b) return; admMarque = true;
   document.documentElement.dataset.app = "admin"; styleAdmin();
   b.querySelector(".logo")?.replaceWith(Object.assign(document.createElement("img"), { src: ADMIN_HOME + "icon-192.png", alt: "", width: 38, height: 38, style: "border-radius:10px;background:#fff;flex:none" }));
   const h = b.querySelector("h1"); if (h) h.innerHTML = "Carnet Dumoulin Archery <em>ADMIN</em>";
-  b.querySelector('[data-act="chrono"]')?.remove();
+  b.querySelector('[data-act="chrono"]')?.remove(); document.getElementById("tabs")?.setAttribute("aria-orientation", "vertical");
   const tb = document.createElement("button"); tb.type = "button"; tb.className = "btn top-chrono adm-theme";
   tb.addEventListener("click", () => { const i = ADM_THEMES.findIndex(([k]) => k === admThemeChoix()); LS.set("adm-theme", ADM_THEMES[(i + 1) % ADM_THEMES.length][0]); admTheme(); toast(ADM_THEMES.find(([k]) => k === admThemeChoix())[2]); });
   b.querySelector('[data-act="rafraichir"]')?.before(tb);
@@ -3937,7 +3937,25 @@ html[data-app="admin"][data-adm-theme="dark"] .top { background: #1B2E4B !import
 html[data-app="admin"][data-adm-theme="dark"] .btn.primary { background: #7FA2D6 !important; color: #0E1624 !important; border-color: #7FA2D6 !important; }
 html[data-app="admin"][data-adm-theme="dark"] .pill, html[data-app="admin"][data-adm-theme="dark"] h2.sec { color: #AFC0D8 !important; border-color: #34496A !important; background: #1C2A3F !important; }
 html[data-app="admin"][data-adm-theme="dark"] .card, html[data-app="admin"][data-adm-theme="dark"] .row { box-shadow: none; }
-html[data-app="admin"] .adm-theme { min-width: 40px; }`;
+html[data-app="admin"] .adm-theme { min-width: 40px; }
+/* V.1.10.136 : sur ordinateur, les onglets sont dans une colonne à gauche, toujours visible (plus de menu « 3 traits ») */
+@media screen and (min-width: 1000px) {
+  html[data-app="admin"] { --adm-col: 248px; }
+  html[data-app="admin"] .top { position: fixed; inset: 0 auto 0 0; width: var(--adm-col); padding: 0; overflow-y: auto; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html[data-app="admin"] .top .top-in { max-width: none; margin: 0; padding: 16px 12px; gap: 16px; }
+  html[data-app="admin"] .top .brand { flex-wrap: wrap; gap: 10px; }
+  html[data-app="admin"] .top .brand h1 { flex: 1 0 calc(100% - 50px); max-width: calc(100% - 50px); font-size: 1.05rem; line-height: 1.25; white-space: normal; }
+  html[data-app="admin"] .top .brand .sub { order: 3; flex: 1 0 auto; margin: 0; text-align: left; }
+  html[data-app="admin"] .top .brand .btn { order: 4; margin: 0; }
+  html[data-app="admin"] .top .tabs-menu { display: none; }
+  html[data-app="admin"] .top .tabs, html[data-app="admin"] .top.tabs-repli .tabs { display: flex; flex-direction: column; gap: 2px; overflow: visible; }
+  html[data-app="admin"] .top .tab { justify-content: flex-start; text-align: left; white-space: normal; margin: 0; padding: 10px 12px; border: 0; border-radius: 10px; }
+  html[data-app="admin"] .top .tab .tab-ic { display: none; }
+  html[data-app="admin"] .top .tab:hover { background: rgba(255,255,255,.09) !important; }
+  html[data-app="admin"] .top .tab[aria-selected="true"] { background: rgba(255,255,255,.18) !important; box-shadow: inset 3px 0 0 #fff; }
+  html[data-app="admin"] .top .tab:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  html[data-app="admin"] main, html[data-app="admin"] .test-band { margin-left: var(--adm-col); }
+}`;
 const ADM_THEMES = [["auto", "🌓", "Thème : comme l'ordinateur"], ["light", "☀️", "Thème : clair"], ["dark", "🌙", "Thème : sombre"]];
 const admThemeChoix = () => { const v = LS.get("adm-theme", "auto"); return ADM_THEMES.some(([k]) => k === v) ? v : "auto"; };
 function admTheme() {
