@@ -1,15 +1,18 @@
 // @ts-nocheck — code JavaScript simple, sans types
-// Fonction Supabase « mails » (V.1.10.137) : la boîte GMX de Dumoulin Archery, en lecture seule, dans l'appli ADMIN.
-// Seul l'administrateur peut l'appeler (est_admin, script 36). La boîte est ouverte en lecture seule : rien n'est envoyé,
-// supprimé, ni marqué comme lu. Le mot de passe ne quitte jamais le serveur et n'est jamais écrit dans les journaux.
+// Fonction Supabase « mails » (V.1.10.137, envoi V.1.10.138) : la boîte GMX de Dumoulin Archery dans l'appli ADMIN.
+// Seul l'administrateur peut l'appeler (est_admin, script 36). La boîte est ouverte en lecture seule : rien n'est supprimé
+// ni marqué comme lu. Un message ne part que sur l'action « envoyer », puis il est rangé dans le dossier Envoyés. Le mot de passe ne quitte jamais le serveur et n'est jamais écrit dans les journaux.
 //
 // Réglages (Supabase › Edge Functions › Secrets) : GMX_EMAIL, GMX_PASSWORD. Dans GMX : autoriser « POP3 & IMAP ».
 // À déployer SANS « Verify JWT », comme « canva » : la fonction vérifie elle-même la personne à chaque demande.
 import { ImapFlow } from "npm:imapflow@1.7.8";
 import PostalMime from "npm:postal-mime@2.7.6";
+import nodemailer from "npm:nodemailer@11.1.0";
 
 const env = (k) => Deno.env.get(k) || "";
 const HOTE = "imap.gmx.com", PORT = 993;
+const HOTE_ENVOI = "mail.gmx.com", PORT_ENVOI = 465, NOM_EXPEDITEUR = "Dumoulin Archery"; // les ports 25 et 587 sont fermés chez Supabase
+const MAX_DEST = 20, MAX_SUJET = 250, MAX_ENVOI = 100000;
 const PAR_PAGE = 30, MAX_MESSAGE = 5 * 1024 * 1024, MAX_TEXTE = 400000, DELAI = 20000;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -28,13 +31,18 @@ async function verifierAdmin(req) {
   if (!r.ok || (await r.json()) !== true) throw new Erreur("droits", "Réservé à l'administrateur.", 403);
 }
 
-async function avecBoite(faire) {
+const REFUS = "GMX refuse la connexion : vérifie l'adresse, le mot de passe et l'accès « POP3 & IMAP ».";
+function compte() {
   const user = env("GMX_EMAIL"), pass = env("GMX_PASSWORD");
   if (!user || !pass) throw new Erreur("reglage", "La boîte GMX n'est pas encore reliée.");
+  return { user, pass };
+}
+async function avecBoite(faire) {
+  const { user, pass } = compte();
   const c = new ImapFlow({ host: HOTE, port: PORT, secure: true, auth: { user, pass }, logger: false, connectionTimeout: DELAI, greetingTimeout: DELAI, socketTimeout: DELAI * 2 });
   c.on("error", () => {}); // une coupure en cours de route fait déjà échouer la demande
   try { await c.connect(); } catch (e) {
-    if (e?.authenticationFailed) throw new Erreur("identifiants", "GMX refuse la connexion : vérifie l'adresse, le mot de passe et l'accès « POP3 & IMAP ».");
+    if (e?.authenticationFailed) throw new Erreur("identifiants", REFUS);
     throw new Erreur("gmx", "GMX ne répond pas pour l'instant.", 502);
   }
   try { return await faire(c); } finally { await c.logout().catch(() => c.close()); }
@@ -57,8 +65,64 @@ async function lire(c, { dossier, uid }) {
   if (!m) throw new Erreur("introuvable", "Ce message n'est plus dans la boîte.", 404);
   const p = await PostalMime.parse(m.source);
   return { uid: m.uid, sujet: p.subject || "", de: { nom: p.from?.name || "", adresse: p.from?.address || "" }, a: (p.to || []).map((x) => x.address || x.name).filter(Boolean), date: new Date(p.date || 0).getTime() || 0,
+    repondre: p.replyTo?.[0]?.address || p.from?.address || "", messageId: p.messageId || "", references: String(p.references || "").slice(-4000),
     texte: (p.text || "").slice(0, MAX_TEXTE), html: (p.html || "").slice(0, MAX_TEXTE), tronque: m.size > MAX_MESSAGE || (p.html || p.text || "").length > MAX_TEXTE,
     pieces: (p.attachments || []).filter((x) => x.disposition !== "inline" || !x.contentId).map((x) => ({ nom: x.filename || "pièce jointe", type: x.mimeType, taille: x.content?.byteLength ?? x.content?.length ?? 0 })) };
+}
+
+// ---------- Envoi (V.1.10.138) ----------
+const ADRESSE = /^[^\s@<>,;:"()[\]\\]+@[^\s@<>,;:"()[\]\\]+\.[^\s@<>,;:"()[\]\\]+$/;
+const INVISIBLES = /[\p{Cc}\p{Cf}]/u; // caractères cachés : l'adresse affichée ne serait pas la vraie
+const ID_MESSAGE = /^<[^\s<>]{1,900}>$/;
+function adresses(v, champ) {
+  const l = [...new Set(String(v || "").split(/[,;\s]+/).filter(Boolean))], faux = l.find((x) => x.length > 254 || INVISIBLES.test(x) || !ADRESSE.test(x));
+  if (faux) throw new Erreur("demande", `Adresse incorrecte dans « ${champ} » : ${faux.slice(0, 80)}`);
+  return l;
+}
+async function preparer(b, user) {
+  const to = adresses(b.a, "À"), cc = adresses(b.cc, "Copie").filter((x) => !to.includes(x));
+  if (!to.length) throw new Erreur("demande", "Indique au moins un destinataire.");
+  if (to.length + cc.length > MAX_DEST) throw new Erreur("demande", `Pas plus de ${MAX_DEST} destinataires à la fois.`);
+  const text = String(b.texte || ""), subject = String(b.sujet || "").replace(/[\r\n]+/g, " ").trim().slice(0, MAX_SUJET);
+  if (!text.trim()) throw new Erreur("demande", "Le message est vide.");
+  if (text.length > MAX_ENVOI) throw new Erreur("demande", "Le message est trop long.");
+  const repondA = ID_MESSAGE.test(b.repondA || "") ? b.repondA : "", suite = String(b.references || "").split(/\s+/).filter((x) => ID_MESSAGE.test(x)).slice(-20);
+  const messageId = `<${crypto.randomUUID()}@${user.split("@")[1] || "gmx.com"}>`;
+  // le message est fabriqué une seule fois : la copie rangée dans Envoyés est exactement celle qui part
+  const { message } = await nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" }).sendMail({
+    from: { name: NOM_EXPEDITEUR, address: user }, to, cc, subject, text, messageId, disableFileAccess: true, disableUrlAccess: true,
+    ...(repondA ? { inReplyTo: repondA, references: [...new Set([...suite, repondA])] } : {}),
+  });
+  return { message, messageId, dest: [...to, ...cc] };
+}
+async function expedier({ message, dest }, { user, pass }) {
+  const t = nodemailer.createTransport({ host: HOTE_ENVOI, port: PORT_ENVOI, secure: true, auth: { user, pass }, connectionTimeout: DELAI, greetingTimeout: DELAI, socketTimeout: DELAI * 2, logger: false });
+  try {
+    // connexion vérifiée d'abord : un échec ici veut dire à coup sûr que rien n'est parti
+    try { await t.verify(); } catch (e) {
+      if (e?.code === "EAUTH") throw new Erreur("identifiants", REFUS);
+      throw new Erreur("gmx", "Le message n'est pas parti : GMX ne répond pas pour l'instant.", 502);
+    }
+    return ((await t.sendMail({ envelope: { from: user, to: dest }, raw: message })).rejected || []).map(String);
+  } catch (e) {
+    if (e instanceof Erreur) throw e;
+    if (e?.code === "EENVELOPE") throw new Erreur("destinataire", "Le message n'est pas parti : GMX refuse l'adresse d'un destinataire.");
+    if (e?.responseCode >= 400) throw new Erreur("refus", "Le message n'est pas parti : GMX l'a refusé.");
+    throw new Erreur("incertain", "La connexion à GMX a été coupée pendant l'envoi.", 502);
+  } finally { t.close(); }
+}
+// Range la copie dans Envoyés, sauf si GMX l'a déjà fait de son côté
+const ranger = ({ message, messageId }) => avecBoite(async (c) => {
+  const envoyes = (await c.list()).find((d) => d.specialUse === "\\Sent"); if (!envoyes) return false;
+  await c.mailboxOpen(envoyes.path, { readOnly: true });
+  if ((await c.search({ header: { "message-id": messageId } }, { uid: true }) || []).length) return true;
+  await c.mailboxClose(); // sinon la lecture seule empêche de marquer la copie comme lue
+  return !!(await c.append(envoyes.path, message, ["\\Seen"]));
+});
+async function envoyer(b) {
+  const acces = compte(), m = await preparer(b, acces.user), refuses = await expedier(m, acces);
+  const copie = await ranger(m).catch(() => false); // le message est déjà parti : une copie manquée ne doit pas faire croire à un échec
+  return { envoye: true, refuses, copie };
 }
 
 Deno.serve(async (req) => {
@@ -76,10 +140,11 @@ Deno.serve(async (req) => {
       const uid = Number(b.uid); if (!Number.isInteger(uid) || uid < 1) throw new Erreur("demande", "Message incorrect.");
       return json(await avecBoite((c) => lire(c, { dossier, uid })));
     }
+    if (b.action === "envoyer") return json(await envoyer(b));
     throw new Erreur("demande", "Demande inconnue.");
   } catch (e) {
     if (e instanceof Erreur) return json({ code: e.code, message: e.message }, e.status);
     console.error("mails :", e?.code || e?.name || "erreur");
-    return json({ code: "serveur", message: "La lecture des mails a échoué." }, 500);
+    return json({ code: "serveur", message: "La messagerie a rencontré un problème." }, 500);
   }
 });

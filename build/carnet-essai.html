@@ -1348,7 +1348,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.137.243", date: "2026-12-23", site: "1.10.136", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.138.244", date: "2026-12-23", site: "1.10.137", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -4158,15 +4158,15 @@ function viewCanvaAdmin() {
     <h2 class="sec">Bannières des thèmes</h2>
     <div class="card">${themes.length ? themes.map((k) => `<div class="bar"><span class="grow">${esc(feteNom(k, prm().fetes))}${ft[k].image?.canva ? ` · <span class="tirline" style="margin:0">reliée à « ${esc(ft[k].image.canva.titre)} »</span>` : ""}</span><button class="btn ghost" data-fete-canva="${esc(k)}">${ft[k].image?.canva ? "Changer de design Canva" : "Bannière depuis Canva"}</button></div>`).join("") : `<span class="tirline">Aucun thème.</span>`}</div>`;
 }
-// ---------- V.1.10.137 : appli ADMIN › Mails : la boîte GMX en lecture seule (fonction Supabase « mails ») ----------
-// Les messages ne sont jamais enregistrés sur l'appareil : ils restent en mémoire tant que la page est ouverte.
-let ML = { dossier: "INBOX", dossiers: [], messages: null, total: 0, suite: false, page: 0, charge: false, err: null, msg: null, tour: 0 };
+// ---------- V.1.10.137 : appli ADMIN › Mails : la boîte GMX (fonction Supabase « mails »), avec réponse et envoi depuis la V.1.10.138 ----------
+// Les messages et les brouillons ne sont jamais enregistrés sur l'appareil : ils restent en mémoire tant que la page est ouverte.
+let ML = { dossier: "INBOX", dossiers: [], messages: null, total: 0, suite: false, page: 0, charge: false, err: null, msg: null, info: "", tour: 0 };
 const ML_ROLES = { "\\Inbox": "📥 Réception", "\\Sent": "📤 Envoyés", "\\Drafts": "📝 Brouillons", "\\Junk": "🚫 Indésirables", "\\Trash": "🗑 Corbeille", "\\Archive": "🗄 Archives" };
 const mlMaj = () => { if (S.tab === "mails") render(); };
 const mlQui = (x) => x?.nom || x?.adresse || "Expéditeur inconnu";
 const mlDate = (t) => (t ? new Date(t).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 async function mlListe(page = 0) {
-  const tour = ML.tour + 1; ML = { ...ML, tour, charge: true, err: null, msg: null, ...(page ? {} : { messages: null }) }; mlMaj();
+  const tour = ML.tour + 1; ML = { ...ML, tour, charge: true, err: null, msg: null, info: "", ...(page ? {} : { messages: null }) }; mlMaj();
   try {
     const r = await window.carnetMails("liste", { dossier: ML.dossier, page }); if (ML.tour !== tour) return;
     const vus = new Set((page ? ML.messages || [] : []).map((m) => m.uid));
@@ -4175,7 +4175,7 @@ async function mlListe(page = 0) {
   mlMaj();
 }
 async function mlLire(uid) {
-  const tour = ML.tour + 1; ML = { ...ML, tour, charge: false, err: null, msg: { charge: true } }; mlMaj(); window.scrollTo(0, 0);
+  const tour = ML.tour + 1; ML = { ...ML, tour, charge: false, err: null, info: "", msg: { charge: true } }; mlMaj(); window.scrollTo(0, 0);
   try { const r = await window.carnetMails("lire", { dossier: ML.dossier, uid }); if (ML.tour !== tour) return; ML = { ...ML, msg: r }; }
   catch (e) { if (ML.tour !== tour) return; ML = { ...ML, msg: null, err: { code: e.code, message: e.message } }; }
   mlMaj();
@@ -4204,8 +4204,60 @@ function mlCorps(m) {
   return `<iframe title="Contenu du message" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc="${esc(doc)}" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
     <span class="tirline" style="margin:0">Les images venues d'internet sont bloquées, pour que l'expéditeur ne sache pas que tu as ouvert le message.</span>`;
 }
+// ---------- V.1.10.138 : écrire un message ----------
+let ML_BROUILLONS = {};
+const ML_EN_COURS = new Set(); // envois pas encore confirmés : empêche de renvoyer le même message en rouvrant la fenêtre
+const mlBrut = (t) => String(t || "").replace(/\s+/g, " ").trim();
+const ML_CITATION = 20000;
+const mlInfo = () => (ML.info ? `<div class="card" role="status"><b>${esc(ML.info)}</b></div>` : "");
+function mlTexte(m) {
+  if (m.texte || !m.html) return m.texte || "";
+  const d = new DOMParser().parseFromString(m.html, "text/html"); d.querySelectorAll("style, script, title, template").forEach((n) => n.remove());
+  d.querySelectorAll("br").forEach((n) => n.replaceWith("\n")); d.querySelectorAll("p, div, tr, li, h1, h2, h3").forEach((n) => n.append("\n"));
+  return (d.body?.textContent || "").slice(0, ML_CITATION * 4).replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+function mlReponse(m) {
+  const envoye = ML.dossiers.find((d) => d.chemin === ML.dossier)?.role === "\\Sent", cite = mlTexte(m).slice(0, ML_CITATION).replace(/\r/g, "").split("\n").map((l) => "> " + l).join("\n");
+  return { a: envoye ? m.a.join(", ") : m.repondre || m.de.adresse, cc: "", sujet: /^\s*re\s*:/i.test(m.sujet) ? m.sujet : "Re: " + m.sujet, texte: `\n\n\nLe ${mlDate(m.date)}, ${mlQui(m.de)} a écrit :\n${cite}`, repondA: m.messageId || "", references: m.references || "" };
+}
+function formMail(cle, depart) {
+  if (ML_EN_COURS.has(cle)) { toast("Envoi en cours, patiente…"); return; }
+  const b = { ...depart, ...ML_BROUILLONS[cle] }; let envoi = false;
+  sheet(depart.repondA || cle !== "neuf" ? "Répondre" : "Nouveau message", `
+    <label class="f" for="ml-a">À<input type="text" inputmode="email" autocomplete="off" id="ml-a" name="a" value="${esc(b.a)}" placeholder="club@exemple.fr, autre@exemple.fr"></label>
+    <label class="f" for="ml-cc">Copie (facultatif)<input type="text" inputmode="email" autocomplete="off" id="ml-cc" name="cc" value="${esc(b.cc)}"></label>
+    <label class="f" for="ml-sujet">Objet<input type="text" id="ml-sujet" name="sujet" maxlength="250" value="${esc(b.sujet)}"></label>
+    <label class="f" for="ml-texte">Message<textarea id="ml-texte" name="texte" rows="12" style="min-height:34vh">\n${esc(b.texte)}</textarea></label>
+    <p class="notice" id="ml-err" role="alert" hidden></p>
+    <span class="tirline" style="margin:0">Envoyé depuis ton adresse GMX. Si tu fermes, ton texte est gardé tant que la page reste ouverte.</span>`, {
+    saveLabel: "Envoyer",
+    onSave: (fd, form) => {
+      if (envoi) return false;
+      const d = { a: fd.get("a").trim(), cc: fd.get("cc").trim(), sujet: fd.get("sujet").trim(), texte: fd.get("texte") }, err = form.querySelector("#ml-err"), ok = form.querySelector("[type=submit]");
+      const dire = (t) => { err.textContent = t; err.hidden = !t; if (t && !form.isConnected) { ML = { ...ML, info: "⚠️ " + t }; mlMaj(); } };
+      const manque = !d.a ? "Indique au moins un destinataire." : !d.texte.trim() ? "Le message est vide." : depart.texte && mlBrut(d.texte) === mlBrut(depart.texte) ? "Écris d'abord ta réponse." : "";
+      if (manque) { dire(manque); return false; }
+      if (!d.sujet && !form.dataset.sansObjet) { form.dataset.sansObjet = 1; dire("Il n'y a pas d'objet. Touche encore « Envoyer » pour l'envoyer comme ça."); return false; }
+      envoi = true; ML_EN_COURS.add(cle); dire(""); ok.disabled = true; ok.textContent = "Envoi…";
+      window.carnetMails("envoyer", { ...d, repondA: depart.repondA || "", references: depart.references || "" }).then((r) => {
+        ML_EN_COURS.delete(cle);
+        const { [cle]: _, ...reste } = ML_BROUILLONS; ML_BROUILLONS = reste;
+        ML = { ...ML, info: r.refuses.length ? `⚠️ Message envoyé, sauf à : ${r.refuses.join(", ")} (adresse refusée).` : "✅ Message envoyé." + (r.copie ? "" : " La copie n'a pas pu être rangée dans « Envoyés ».") };
+        if (form.isConnected) form.querySelector(".acts [data-close]").click();
+        toast("Message envoyé"); mlMaj();
+      }).catch((e) => {
+        envoi = false; ML_EN_COURS.delete(cle); ok.disabled = false; ok.textContent = "Envoyer";
+        dire(e.message + (["reseau", "incertain", "serveur", "erreur"].includes(e.code) || !e.code ? " Regarde dans « Envoyés » avant de recommencer : il est peut-être parti." : ""));
+      });
+      return false;
+    },
+  });
+  const form = $("#sheet-form"), texte = form.querySelector("#ml-texte");
+  form.addEventListener("input", () => { const fd = new FormData(form); ML_BROUILLONS = { ...ML_BROUILLONS, [cle]: { a: fd.get("a"), cc: fd.get("cc"), sujet: fd.get("sujet"), texte: fd.get("texte") } }; });
+  if (b.a) setTimeout(() => { texte.focus(); texte.setSelectionRange(0, 0); texte.scrollTop = 0; }, 60);
+}
 function mlMessage() {
-  const m = ML.msg, tete = `<div class="bar"><button type="button" class="btn ghost" data-ml-retour>← Messages</button><span class="grow"></span><a class="btn" href="https://www.gmx.fr/" target="_blank" rel="noopener">Répondre dans GMX</a></div>`;
+  const m = ML.msg, tete = `<div class="bar"><button type="button" class="btn ghost" data-ml-retour>← Messages</button><span class="grow"></span><a class="btn" href="https://www.gmx.fr/" target="_blank" rel="noopener">Ouvrir GMX</a>${m.charge ? "" : `<button type="button" class="btn primary" data-ml-repondre>↩ Répondre</button>`}</div>${mlInfo()}`;
   if (m.charge) return tete + `<p class="notice">Ouverture du message…</p>`;
   return tete + `<div class="head"><h2>${esc(m.sujet || "(sans objet)")}</h2><span class="m"><b>${esc(mlQui(m.de))}</b>${m.de.nom && m.de.adresse ? ` · ${esc(m.de.adresse)}` : ""}</span><span class="m">${esc([mlDate(m.date), m.a.length ? "à " + m.a.join(", ") : ""].filter(Boolean).join(" · "))}</span></div>
     ${m.pieces.length ? `<div class="card"><b>📎 ${m.pieces.length} pièce${m.pieces.length > 1 ? "s" : ""} jointe${m.pieces.length > 1 ? "s" : ""}</b><span class="tirline" style="margin:0">${m.pieces.map((p) => `${esc(p.nom)} (${esc(fmtSize(p.taille))})`).join(", ")} · à ouvrir dans GMX</span></div>` : ""}
@@ -4216,14 +4268,16 @@ function viewMails() {
   if (ML.msg) return mlMessage();
   if (!ML.messages && !ML.charge && !ML.err) setTimeout(() => { if (!ML.messages && !ML.charge && !ML.err) mlListe(); }, 0);
   const envoyes = ML.dossiers.find((d) => d.chemin === ML.dossier)?.role === "\\Sent", L = ML.messages || [];
-  return `<div class="bar"><div class="head"><h2>✉️ Mails</h2><span class="m">Ta boîte GMX, en lecture seule : un message lu ici reste « non lu » dans GMX.</span></div><span class="grow"></span><button type="button" class="btn" data-ml-maj ${ML.charge ? "disabled" : ""}>↻ Actualiser</button></div>
+  return `<div class="bar"><div class="head"><h2>✉️ Mails</h2><span class="m">Ta boîte GMX. Un message lu ici reste « non lu » dans GMX.</span></div><span class="grow"></span><button type="button" class="btn primary" data-ml-neuf>✏️ Nouveau message</button><button type="button" class="btn" data-ml-maj ${ML.charge ? "disabled" : ""}>↻ Actualiser</button></div>
     ${ML.dossiers.length > 1 ? `<div class="chips" role="group" aria-label="Dossier">${ML.dossiers.map((d) => `<button type="button" class="chip" data-ml-dossier="${esc(d.chemin)}" aria-pressed="${d.chemin === ML.dossier}">${ML_ROLES[d.role] || "📁 " + esc(d.nom)}</button>`).join("")}</div>` : ""}
-    ${mlErreur()}
+    ${mlInfo()}${mlErreur()}
     ${L.length ? `<div class="list">${L.map((m) => `<button type="button" class="row" data-ml-uid="${Number(m.uid)}"><span class="main"><span class="t"${m.lu ? ` style="font-weight:500"` : ""}>${m.lu ? "" : `<span class="tag">Non lu</span> `}${esc(envoyes ? "À : " + mlQui(m.a) : mlQui(m.de))}</span><span class="m">${esc(m.sujet || "(sans objet)")}${m.pj ? " 📎" : ""}</span></span><span class="tirline" style="margin:0">${esc(mlDate(m.date))}</span></button>`).join("")}</div>` : ML.messages && !ML.err ? `<p class="notice">Aucun message dans ce dossier.</p>` : ""}
     ${ML.charge ? `<p class="notice">Lecture de la boîte…</p>` : L.length && ML.suite ? `<div class="bar"><button type="button" class="btn" data-ml-suite>Voir les messages plus anciens (${L.length} sur ${ML.total})</button></div>` : ""}`;
 }
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-ml-uid],[data-ml-retour],[data-ml-maj],[data-ml-suite],[data-ml-dossier]"); if (!t) return;
+  const t = e.target.closest("[data-ml-uid],[data-ml-retour],[data-ml-maj],[data-ml-suite],[data-ml-dossier],[data-ml-neuf],[data-ml-repondre]"); if (!t) return;
+  if (t.dataset.mlNeuf !== undefined) { formMail("neuf", { a: "", cc: "", sujet: "", texte: "" }); return; }
+  if (t.dataset.mlRepondre !== undefined) { if (ML.msg?.uid) formMail(`${ML.dossier}/${ML.msg.uid}`, mlReponse(ML.msg)); return; }
   if (t.dataset.mlUid) { mlLire(Number(t.dataset.mlUid)); return; }
   if (t.dataset.mlRetour !== undefined) { ML = { ...ML, tour: ML.tour + 1, msg: null }; render(); return; }
   if (t.dataset.mlDossier) { ML = { ...ML, dossier: t.dataset.mlDossier }; mlListe(); return; }

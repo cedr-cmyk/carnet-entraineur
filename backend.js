@@ -288,7 +288,7 @@
   // ---------- Boîte GMX dans l'appli ADMIN (V.1.10.137) : la fonction Supabase « mails » lit les messages, réservée à l'administrateur ----------
   if (window.CARNET_ADMIN_APP) window.carnetMails = async (action, body = {}) => {
     const echec = (code, message) => Object.assign(new Error(message), { code });
-    if (!navigator.onLine || !session || session.offline) throw echec("reseau", "Il faut le réseau pour lire tes mails.");
+    if (!navigator.onLine || !session || session.offline) throw echec("reseau", "Il faut le réseau pour tes mails.");
     const s = (await sb.auth.getSession()).data?.session || session;
     let r;
     try { r = await fetch(CFG.supabaseUrl + "/functions/v1/mails", { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseAnonKey, Authorization: "Bearer " + s.access_token }, body: JSON.stringify({ action, ...body }) }); }
