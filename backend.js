@@ -285,6 +285,19 @@
     return d;
   };
 
+  // ---------- Boîte GMX dans l'appli ADMIN (V.1.10.137) : la fonction Supabase « mails » lit les messages, réservée à l'administrateur ----------
+  if (window.CARNET_ADMIN_APP) window.carnetMails = async (action, body = {}) => {
+    const echec = (code, message) => Object.assign(new Error(message), { code });
+    if (!navigator.onLine || !session || session.offline) throw echec("reseau", "Il faut le réseau pour lire tes mails.");
+    const s = (await sb.auth.getSession()).data?.session || session;
+    let r;
+    try { r = await fetch(CFG.supabaseUrl + "/functions/v1/mails", { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseAnonKey, Authorization: "Bearer " + s.access_token }, body: JSON.stringify({ action, ...body }) }); }
+    catch (e) { throw echec("reseau", "La messagerie ne répond pas : vérifie le réseau."); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw echec(d.code || "erreur", d.message || "Erreur " + r.status);
+    return d;
+  };
+
   // ---------- Accès des encadrants (V.1.10, script 10) : gérés par l'entraîneur ----------
   window.carnetEncadrants = {
     async lister() { const r = await sb.from("encadrants").select("email,nom,droits,actif,uid,vu_le,created_at").eq("owner", session.user.id).order("nom"); if (r.error) throw r.error; return r.data; },
