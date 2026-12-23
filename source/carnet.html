@@ -6984,7 +6984,9 @@ const PREV_MODELES = [
 ];
 const siteRepo = () => (/github\.io$/.test(location.hostname) && location.pathname.split("/")[1]) || "carnet-entraineur";
 function prevenirCard() {
-  if (APP_ADMIN && window.carnetAdminAppli?.tels && !S.admTels && estAdmin()) { S.admTels = { charge: true }; window.carnetAdminAppli.tels().then((l) => { S.admTels = { l: l || [] }; (l || []).forEach((t) => { const a = S.archers.find((x) => x.id === t.id && x.owner); if (a) { a.tel = t.tel; a.tel2 = t.tel2; } }); render(); }).catch(() => { S.admTels = { l: [] }; }); }
+  if (APP_ADMIN && window.carnetAdminAppli?.tels && !S.admTels && estAdmin()) { S.admTels = { charge: true }; window.carnetAdminAppli.tels().then((l) => { S.admTels = { l: l || [] }; render(); }).catch(() => { S.admTels = { l: [] }; }); }
+  // les numéros sont remis à chaque affichage (la liste des archers de l'ADMIN se recharge)
+  if (APP_ADMIN && S.admTels?.l) S.admTels.l.forEach((t) => { const a = S.archers.find((x) => x.id === t.id && x.owner); if (a) { a.tel = t.tel; a.tel2 = t.tel2; } });
   const cl = S.prevClub || "all", par = S.prevPar || "les2", m = S.prevModele || "panne";
   const ars = S.archers.filter((a) => a.actif !== false && (cl === "all" || (a.clubIds || []).includes(cl))).sort(byName);
   const nums = [...new Set(ars.flatMap((a) => [par !== "parents" ? telNorm(a.tel) : "", par !== "archers" ? telNorm(a.tel2) : ""]).filter((x) => x.length >= 8))];
