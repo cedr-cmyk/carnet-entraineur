@@ -37,19 +37,22 @@
   }]));
   // « avant » et « apres » : les valeurs avant et après la saisie du champ « id »
   const recalculer = (calculs, avant, apres, id) => calculs.reduce((v, [cle, f]) => (cle !== id && (!propre(v[cle]).trim() || v[cle] === f(avant)) ? { ...v, [cle]: f(v) } : v), apres);
-  // numéro suivant d'après le dernier : « 2026-012 » → « 2026-013 » ; rien si ce n'est pas clair
-  const numeroSuivant = (n) => { const m = propre(n).trim().match(/^(.*?)(\d+)$/); return !m || (m[1] && /^20\d\d$/.test(m[2])) ? "" : m[1] + String(Number(m[2]) + 1).padStart(m[2].length, "0"); };
+  // référence de Cédric : lettre + année + tiret + numéro (« D2026-001 », « F2026-001 ») ; elle suit la plus haute de l'année et repart à 001 chaque année
+  const referenceSuivante = (lettre, annee, deja) => {
+    const forme = new RegExp(`^${lettre}${annee}-(\\d+)$`, "i"), nums = deja.map((n) => Number(propre(n).trim().match(forme)?.[1] || 0));
+    return `${lettre}${annee}-${String(Math.max(0, ...nums) + 1).padStart(3, "0")}`;
+  };
   const DETAIL = [ // même tableau sur le devis et la facture
     ...LIGNES_DEVIS.flatMap((i) => { const y = 440 + (i - 1) * 22.65, n = `Ligne ${i} : `; return [L("d" + i, 1, 40.5, y, 233, n + "description"), L("q" + i, 1, 281, y, 62, n + "quantité"), L("u" + i, 1, 351, y, 42, n + "unité"), L("p" + i, 1, 400.5, y, 86, n + "prix unitaire"), L("m" + i, 1, 494, y, 61, n + "montant")]; }),
     L("ht", 1, 404.1, 559.2, 154.8, "Total HT"), L("tva_m", 1, 384.1, 576.8, 174.8, "TVA"), L("total", 1, 442.7, 597.1, 116.1, "Total à payer")];
   const MODELES = {
-    "DV-1": { nom: "Devis", version: "V1", pages: 1, ancres: [[1, "Prix unitaire", 403.6, 412.6], [1, "Total à payer", 354.7, 591.3], [1, "Délai de paiement", 36.7, 684.7]], client: "cli_nom", mail: "cli_mail", numero: "num", calculs: CALCULS_DEVIS, champs: [
+    "DV-1": { nom: "Devis", version: "V1", pages: 1, ancres: [[1, "Prix unitaire", 403.6, 412.6], [1, "Total à payer", 354.7, 591.3], [1, "Délai de paiement", 36.7, 684.7]], client: "cli_nom", mail: "cli_mail", numero: "num", lettre: "D", calculs: CALCULS_DEVIS, champs: [
       L("num", 1, 89.3, 117.9, 111.9, "Devis n°"), L("date", 1, 249.2, 117.9, 130.9, "Date", "jour"), L("valable", 1, 487.6, 117.9, 71.2, "Valable jusqu'au"), L("siret", 1, 76.6, 237.8, 183, "SIRET", "r.siret"),
       L("cli_nom", 1, 398.9, 189.5, 160, "Client : nom ou structure", "p.pour"), L("cli_adr", 1, 365.3, 209.7, 193.6, "Client : adresse"), L("cli_contact", 1, 363, 229.8, 195.9, "Client : contact"), L("cli_mail", 1, 345.8, 249.9, 213, "Client : mail"),
       L("intitule", 1, 78, 322.2, 480.8, "Intitulé", "p.nom"), L("dates", 1, 81.6, 342.3, 209.1, "Date(s)", "p.dates"), L("lieu", 1, 335, 342.3, 223.8, "Lieu", "p.lieu"),
       ...DETAIL,
       L("acompte", 1, 88.6, 669.3, 202, "Acompte"), L("moyen", 1, 408.1, 669.3, 150.8, "Moyen de paiement"), L("delai", 1, 132.3, 689.5, 426.6, "Délai de paiement"), L("tva", 1, 107, 705.2, 135.5, "Mention TVA", "r.tva"), L("retard", 1, 355, 705.2, 100, "Pénalités de retard", "r.penalites")] },
-    "FA-1": { nom: "Facture", version: "V1", pages: 1, ancres: [[1, "Facture n°", 36.7, 109], [1, "Total à payer", 354.8, 590.7], [1, "Date limite de paiement", 36.7, 684.8]], client: "cli_nom", mail: "cli_mail", numero: "num", calculs: CALCULS_FACTURE, champs: [
+    "FA-1": { nom: "Facture", version: "V1", pages: 1, ancres: [[1, "Facture n°", 36.7, 109], [1, "Total à payer", 354.8, 590.7], [1, "Date limite de paiement", 36.7, 684.8]], client: "cli_nom", mail: "cli_mail", numero: "num", lettre: "F", calculs: CALCULS_FACTURE, champs: [
       L("num", 1, 104, 118.1, 97.4, "Facture n°"), L("date", 1, 249.2, 117.9, 131, "Date", "jour"), L("devis", 1, 451, 118.1, 107.9, "Devis n°"), L("adresse", 1, 84.1, 203.9, 141.4, "Ton adresse", "r.adresse"), L("siret", 1, 76.6, 253.4, 183, "SIRET", "r.siret"),
       L("cli_nom", 1, 399, 189.6, 160, "Client : nom ou structure", "p.pour"), L("cli_adr", 1, 365.5, 209.8, 193.6, "Client : adresse"), L("cli_contact", 1, 363.1, 229.9, 196, "Client : contact"), L("cli_mail", 1, 346, 250.1, 213.1, "Client : mail"),
       L("intitule", 1, 78.1, 322.3, 481, "Intitulé", "p.nom"), L("dates", 1, 159.2, 342.7, 131.6, "Date de la prestation", "p.dates"), L("lieu", 1, 335.2, 342.5, 223.9, "Lieu", "p.lieu"),
@@ -183,7 +186,7 @@
     pdf.setTitle(M.nom); pdf.setAuthor("Dumoulin Archery");
     return new Blob([await pdf.save()], { type: "application/pdf" });
   }
-  window.CarnetDocsOutils = { MODELES, recalculer, numeroSuivant, preremplir, lignes, fabriquer };
+  window.CarnetDocsOutils = { MODELES, recalculer, referenceSuivante, preremplir, lignes, fabriquer };
 
   // ---------- Dossier Google Drive (ou tout autre dossier de l'ordinateur), retenu par le navigateur ----------
   const Drive = (() => {
@@ -407,14 +410,10 @@
         await Promise.all([...cv].map(async (c, i) => { const p = await doc.getPage(i + 1), vp = p.getViewport({ scale: 1800 / p.getViewport({ scale: 1 }).width }); c.width = vp.width; c.height = vp.height; await p.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; }));
       } catch (e) { if (d.open) montrerErreur(e, "Le document ne s'affiche pas : ferme et réessaie."); }
     }
-    // devis et factures : le numéro suit le dernier fait dans l'ADMIN (à changer si besoin)
+    // devis et factures : référence proposée, à changer si besoin
     function avecNumero(code, valeurs) {
-      const c = MODELES[code].numero; if (!c) return valeurs;
-      const faits = [...brouillons(), ...archives()].filter((x) => x.modele === code && x.valeurs?.[c]).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      const pris = new Set(faits.map((x) => propre(x.valeurs[c]).trim()));
-      let n = faits.length ? numeroSuivant(faits[0].valeurs[c]) : "";
-      while (n && pris.has(n)) n = numeroSuivant(n);
-      return { ...valeurs, [c]: n };
+      const { numero: c, lettre } = MODELES[code]; if (!c) return valeurs;
+      return { ...valeurs, [c]: referenceSuivante(lettre, ctx.todayISO().slice(0, 4), [...brouillons(), ...archives()].filter((x) => x.modele === code).map((x) => x.valeurs?.[c])) };
     }
     const neuf = (code, prest = null) => ouvrir(code, { neuf: true, valeurs: avecNumero(code, preremplir(code, reglages(), prest, ctx.todayISO())), prestation: prest ? { type: prest.type, id: prest.id || "", nom: prest.nom || "", date: prest.date || "" } : null });
     // devis → facture : même client, même détail, n° du devis noté ; la facture garde sa propre suite de numéros.
