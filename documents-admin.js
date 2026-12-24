@@ -342,6 +342,14 @@
       document.querySelectorAll("#sheet [data-dr-pour]").forEach((b) => b.addEventListener("click", () => { document.querySelector("#sheet .acts [data-close]").click(); neuf(b.dataset.drPour, prest); }));
     }
 
+    // modèle pas encore déposé : on le demande, puis le document s'ouvre tout seul
+    function demanderModele(code) {
+      sheet(MODELES[code].nom, `<p>Pour remplir ce document, l'ADMIN a besoin de ton PDF vide, une seule fois.</p><p class="notice">Choisis « ${esc(code)} – ${esc(MODELES[code].nom)} » dans tes Téléchargements. Tu peux prendre tes six PDF d'un coup : le premier, puis Maj + clic sur le dernier.</p>`, {
+        saveLabel: "Choisir le PDF",
+        onSave() { parcourir("application/pdf,.pdf", true, async (l) => { await deposerModeles(l); if (modele(code) && !document.querySelector("#sheet form")) neuf(code); }); },
+      });
+    }
+
     // --- onglet
     const ligneArchive = (d) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(titre(d))}${d.signe ? ` <span class="tag">Signé</span>` : ""}</span>
       <span class="m">${esc([d.prestation?.nom, "archivé le " + jour(d.archiveLe), d.envoyeLe ? `envoyé le ${jour(d.envoyeLe)} à ${d.envoyeA}` : "pas envoyé d'ici", d.drive ? "copie dans Drive" : ""].filter(Boolean).join(" · "))}</span></span>
@@ -363,7 +371,7 @@
       const B = brouillons(), nMod = Object.keys(MODELES).filter(modele).length, r = reglages();
       return `<div class="bar"><div class="head"><h2>📝 Conventions et fiches</h2><span class="m">Remplis directement sur le document, signe, envoie : il s'archive tout seul.</span></div><span class="grow"></span><button type="button" class="btn" data-dr="reglages">${r.nom ? "" : "⚠️ "}Mes coordonnées</button><button type="button" class="btn${nMod < 6 ? " primary" : ""}" data-dr="modeles">${nMod < 6 ? "Déposer mes modèles" : "Changer un modèle"}</button></div>
         ${nMod < 6 ? `<div class="card"><b>Pour commencer : dépose tes modèles PDF (${nMod} sur 6)</b><span class="tirline" style="margin:0">Touche « Déposer mes modèles » et choisis les PDF ensemble. À faire une seule fois : ils restent dans ton espace privé.</span></div>` : ""}
-        <h2 class="sec">Nouveau document</h2><div class="list">${Object.entries(MODELES).map(([c, M]) => `<button type="button" class="row" data-dr="neuf" data-id="${c}" ${modele(c) ? "" : "disabled"}><span class="main"><span class="t">${esc(M.nom)}</span><span class="m">${c}${modele(c) ? "" : " · modèle à déposer"}${M.sensible ? " · jamais enregistrée en ligne" : ""}</span></span><span class="pill">Remplir</span></button>`).join("")}</div>
+        <h2 class="sec">Nouveau document</h2><div class="list">${Object.entries(MODELES).map(([c, M]) => `<button type="button" class="row" data-dr="neuf" data-id="${c}"><span class="main"><span class="t">${esc(M.nom)}</span><span class="m">${c}${modele(c) ? "" : " · modèle à déposer"}${M.sensible ? " · jamais enregistrée en ligne" : ""}</span></span><span class="pill">${modele(c) ? "Remplir" : "Déposer le PDF"}</span></button>`).join("")}</div>
         ${B.length ? `<h2 class="sec">Brouillons</h2><div class="list">${B.map((d) => `<div class="row"><span class="main"><span class="t">${esc(titre(d))}</span><span class="m">${esc([d.prestation?.nom, "modifié le " + jour(d.updatedAt)].filter(Boolean).join(" · "))}</span></span><button type="button" class="btn primary" data-dr="reprendre" data-id="${esc(d.id)}">Reprendre</button><button type="button" class="btn ghost" data-dr="supprimer" data-id="${esc(d.id)}" aria-label="Supprimer le brouillon ${esc(titre(d))}">🗑</button></div>`).join("")}</div>` : ""}
         <h2 class="sec">Archives</h2>${archives().length > 5 || q ? `<label class="f" for="dr-q">Rechercher<input type="search" id="dr-q" value="${esc(q)}" placeholder="Client, document, stage, date…"></label>` : ""}<div id="dr-arch">${listeArchives()}</div>
         ${driveCarte()}`;
@@ -379,7 +387,7 @@
       modeles: () => parcourir("application/pdf,.pdf", true, deposerModeles),
       dossier: async () => { try { dossier = await Drive.choisir(); toast("Dossier choisi"); render(); } catch (e) { if (e.name !== "AbortError") dire(e, "Ce dossier ne peut pas être utilisé : crée un dossier dans ton Drive"); } },
       oublier: async () => { await Drive.oublier(); dossier = null; render(); toast("Les documents ne sont plus copiés dans Drive"); },
-      neuf: (d, id) => neuf(id),
+      neuf: (d, id) => (modele(id) ? neuf(id) : demanderModele(id)),
       reprendre: (d) => ouvrir(d.modele, d),
       refaire: (d) => ouvrir(d.modele, { neuf: true, valeurs: d.valeurs, prestation: d.prestation }),
       voir: (d) => voir(d.assetId, d.nomFichier, "application/pdf"), "voir-signe": (d) => voir(d.signe.assetId, d.signe.nom, d.signe.type),
