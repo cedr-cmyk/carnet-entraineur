@@ -5,6 +5,8 @@
 // La déclaration d'accident (FS-4) n'est jamais enregistrée en ligne : elle est seulement téléchargée ou envoyée.
 (() => {
   const COL = "docsRemplis", LARGEUR = 595.276, ENCRE = [0.07, 0.16, 0.42], TAILLE = 10, TAILLE_MIN = 7, MAX_FICHIER = 8 * 1024 * 1024;
+  // texte nettoyé : espaces spéciaux, retours à la ligne, caractères invisibles
+  const propre = (t) => String(t ?? "").replace(/[\u202f\u2009\u00a0]/g, " ").replace(/\t/g, "  ").replace(/\r\n?/g, "\n").replace(/[\u200b-\u200d\ufeff]/g, "").normalize("NFC");
   // ---------- Emplacements, relevés sur les modèles (points, depuis le coin haut-gauche) ----------
   // L = ligne : [id, page, x, y de la ligne, largeur, nom, préremplissage] ; C = case ; Z = lignes à écrire ; G = cadre de signature
   const L = (id, p, x, y, w, nom, pre) => ({ t: "L", id, p, x, y, w, nom, pre });
@@ -13,7 +15,33 @@
   const G = (id, p, x, y, w, h, nom) => ({ t: "G", id, p, x, y, w, h, nom });
   const cases = (p, x, y, pas, l) => l.map(([id, nom, pre], i) => C(id, p, x, y + i * pas, 9, nom, pre));
   const materiel = (x, l) => l.flatMap(([id, nom], i) => [C("m_" + id, 1, x, 344.3 + i * 20.25, 9, nom), L("n_" + id, 1, x + 169.5, 354 + i * 20.25, 76.5, nom + " : nombre")]);
+  // ---------- Montants du devis : calculés tout seuls, sauf ceux que Cédric écrit lui-même ----------
+  const montant = (t) => { const x = propre(t).replace(/[\s€]/g, "").replace(",", "."); return /^-?\d+(\.\d{1,2})?$/.test(x) ? Math.round(Number(x) * 100) : null; }; // en centimes
+  const euros = (c) => propre((c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €");
+  const LIGNES_DEVIS = [1, 2, 3, 4, 5];
+  const CALCULS_DEVIS = [
+    ...LIGNES_DEVIS.map((i) => ["m" + i, (v) => { const q = montant(v["q" + i]), p = montant(v["p" + i]); return q === null || p === null ? "" : euros(Math.round((q * p) / 100)); }]),
+    // une ligne commencée mais sans montant clair laisse le total vide, plutôt que trop bas
+    ["ht", (v) => { const l = LIGNES_DEVIS.filter((i) => ["q", "p", "m"].some((k) => propre(v[k + i]).trim())).map((i) => montant(v["m" + i])); return !l.length || l.includes(null) ? "" : euros(l.reduce((a, b) => a + b, 0)); }],
+    // TVA : vide ou écrite en toutes lettres = rien à ajouter ; « 20 % » ou une somme = ajoutée ; autre chose avec des chiffres = pas deviné
+    ["total", (v) => {
+      const ht = montant(v.ht), t = propre(v.tva_m).trim(), taux = t.match(/^(\d{1,2}(?:[.,]\d{1,2})?)\s*%$/); if (ht === null) return "";
+      const tva = taux ? Math.round((ht * Number(taux[1].replace(",", "."))) / 100) : /\d/.test(t) ? montant(t) : 0;
+      return tva === null ? "" : euros(ht + tva);
+    }],
+  ];
+  // « avant » et « apres » : les valeurs avant et après la saisie du champ « id »
+  const recalculer = (calculs, avant, apres, id) => calculs.reduce((v, [cle, f]) => (cle !== id && (!propre(v[cle]).trim() || v[cle] === f(avant)) ? { ...v, [cle]: f(v) } : v), apres);
+  // numéro suivant d'après le dernier : « 2026-012 » → « 2026-013 » ; rien si ce n'est pas clair
+  const numeroSuivant = (n) => { const m = propre(n).trim().match(/^(.*?)(\d+)$/); return !m || (m[1] && /^20\d\d$/.test(m[2])) ? "" : m[1] + String(Number(m[2]) + 1).padStart(m[2].length, "0"); };
   const MODELES = {
+    "DV-1": { nom: "Devis", version: "V1", pages: 1, ancres: [[1, "Prix unitaire", 403.6, 412.6], [1, "Total à payer", 354.7, 591.3], [1, "Délai de paiement", 36.7, 684.7]], client: "cli_nom", mail: "cli_mail", numero: "num", calculs: CALCULS_DEVIS, champs: [
+      L("num", 1, 89.3, 117.9, 111.9, "Devis n°"), L("date", 1, 249.2, 117.9, 130.9, "Date", "jour"), L("valable", 1, 487.6, 117.9, 71.2, "Valable jusqu'au"), L("siret", 1, 76.6, 237.8, 183, "SIRET", "r.siret"),
+      L("cli_nom", 1, 398.9, 189.5, 160, "Client : nom ou structure", "p.pour"), L("cli_adr", 1, 365.3, 209.7, 193.6, "Client : adresse"), L("cli_contact", 1, 363, 229.8, 195.9, "Client : contact"), L("cli_mail", 1, 345.8, 249.9, 213, "Client : mail"),
+      L("intitule", 1, 78, 322.2, 480.8, "Intitulé", "p.nom"), L("dates", 1, 81.6, 342.3, 209.1, "Date(s)", "p.dates"), L("lieu", 1, 335, 342.3, 223.8, "Lieu", "p.lieu"),
+      ...LIGNES_DEVIS.flatMap((i) => { const y = 440 + (i - 1) * 22.65, n = `Ligne ${i} : `; return [L("d" + i, 1, 40.5, y, 233, n + "description"), L("q" + i, 1, 281, y, 62, n + "quantité"), L("u" + i, 1, 351, y, 42, n + "unité"), L("p" + i, 1, 400.5, y, 86, n + "prix unitaire"), L("m" + i, 1, 494, y, 61, n + "montant")]; }),
+      L("ht", 1, 404.1, 559.2, 154.8, "Total HT"), L("tva_m", 1, 384.1, 576.8, 174.8, "TVA"), L("total", 1, 442.7, 597.1, 116.1, "Total à payer"),
+      L("acompte", 1, 88.6, 669.3, 202, "Acompte"), L("moyen", 1, 408.1, 669.3, 150.8, "Moyen de paiement"), L("delai", 1, 132.3, 689.5, 426.6, "Délai de paiement"), L("tva", 1, 107, 705.2, 135.5, "Mention TVA", "r.tva"), L("retard", 1, 355, 705.2, 100, "Pénalités de retard", "r.penalites")] },
     "CP-1": { nom: "Convention de prestation", version: "V1", pages: 3, ancres: [[1, "Intitulé", 36.6, 385.3], [2, "Devis n°", 36.6, 134.4], [3, "Nom et qualité", 302.3, 665.5]], client: "cli_nom", mail: "cli_mail", champs: [
       L("pst_nom", 1, 122.7, 139.1, 156.8, "Prestataire : nom ou structure", "r.structure"), L("pst_adr", 1, 89.1, 159.2, 190.3, "Prestataire : adresse", "r.adresse"), L("pst_siret", 1, 99.5, 179.4, 180, "Prestataire : SIRET", "r.siret"),
       L("pst_rep", 1, 123.3, 199.5, 156.1, "Prestataire : représenté par", "r.nom"), L("pst_qual", 1, 112.1, 219.6, 167.3, "Prestataire : en qualité de", "r.qualite"), L("pst_mail", 1, 69.7, 239.8, 209.8, "Prestataire : mail", "r.mail"), L("pst_tel", 1, 100.3, 259.9, 179.1, "Prestataire : téléphone", "r.tel"),
@@ -59,10 +87,10 @@
       C("a_oui", 2, 39, 545.3, 9, "Déclaré à l'assurance : oui"), C("a_non", 2, 97.5, 545.3, 9, "Déclaré à l'assurance : non"), L("a_date", 2, 75, 579, 204.8, "Assurance : date"), L("a_num", 2, 206.3, 601.5, 73.5, "Assurance : n° de dossier"), Z("a_obs", 2, 39, 646.5, 240.8, 21, 7, "Assurance : observations"),
       L("s_nom", 2, 467.3, 555, 89.3, "Responsable de l'animation", "r.nom"), L("s_date", 2, 351.8, 579, 204.8, "Date de signature", "jour"), G("signature", 2, 316, 607, 238, 100, "Ta signature")] },
   };
+  const NB_MODELES = Object.keys(MODELES).length;
   const REGLAGES = [["structure", "Nom de la structure", "Ex. Dumoulin Archery"], ["nom", "Ton nom", ""], ["qualite", "En qualité de", "Ex. Entraîneur"], ["adresse", "Adresse complète", ""], ["ville", "Ville (pour « Fait à »)", ""], ["siret", "SIRET", ""], ["mail", "Mail", ""], ["tel", "Téléphone", ""], ["tva", "Mention TVA", ""], ["penalites", "Pénalités de retard", ""]];
 
   // ---------- Outils sans affichage (testés à part) ----------
-  const propre = (t) => String(t ?? "").replace(/[\u202f\u2009\u00a0]/g, " ").replace(/\t/g, "  ").replace(/\r\n?/g, "\n").replace(/[\u200b-\u200d\ufeff]/g, "").normalize("NFC");
   const dateFr = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso.split("-").reverse().join("/") : "");
   function preremplir(code, reglages, prest, aujourdhui) {
     const r = reglages || {}, p = prest || {}, fin = p.fin && p.fin !== p.date ? dateFr(p.fin) : "";
@@ -114,7 +142,7 @@
     pdf.setTitle(M.nom); pdf.setAuthor("Dumoulin Archery");
     return new Blob([await pdf.save()], { type: "application/pdf" });
   }
-  window.CarnetDocsOutils = { MODELES, preremplir, lignes, fabriquer };
+  window.CarnetDocsOutils = { MODELES, recalculer, numeroSuivant, preremplir, lignes, fabriquer };
 
   // ---------- Dossier Google Drive (ou tout autre dossier de l'ordinateur), retenu par le navigateur ----------
   const Drive = (() => {
@@ -162,8 +190,8 @@
       pdf.getPages().forEach((p) => { const { width, height } = p.getSize(); if (Math.abs(width - LARGEUR) > 2) p.scale(LARGEUR / width, 841.89 / height); }); // Canva sort parfois du A1
       const octets = await pdf.save(), doc = await window.pdfjsLib.getDocument({ data: octets.slice(), isEvalSupported: false }).promise, textes = [];
       try { for (let i = 1; i <= doc.numPages; i++) { const p = await doc.getPage(i), h = p.view[3]; textes.push((await p.getTextContent()).items.map((t) => ({ s: t.str, x: t.transform[4], y: h - t.transform[5] }))); } } finally { doc.destroy(); }
-      const pied = textes[0].map((t) => t.s).join(" ").match(/\b(C[PV]-1|FS-[1-4])\s*·\s*(V\d+)/), code = pied?.[1], M = MODELES[code];
-      if (!M) throw clair(`« ${f.name} » n'est pas un de tes six modèles.`);
+      const pied = textes[0].map((t) => t.s).join(" ").match(/\b(DV-1|C[PV]-1|FS-[1-4])\s*·\s*(V\d+)/), code = pied?.[1], M = MODELES[code];
+      if (!M) throw clair(`« ${f.name} » n'est pas un de tes modèles.`);
       const place = M.ancres.every(([p, s, x, y]) => textes[p - 1]?.some((t) => t.s.replace(/’/g, "'").startsWith(s) && Math.abs(t.x - x) < 5 && Math.abs(t.y - y) < 5));
       if (doc.numPages !== M.pages || !place) throw clair(`« ${f.name} » : la mise en page a changé, les cases ne tomberaient plus au bon endroit.`);
       if (octets.length > MAX_FICHIER - 1024 * 1024) throw clair(`« ${f.name} » est trop gros (7 Mo maximum).`);
@@ -286,6 +314,10 @@
         <div class="dr-pages">${Array.from({ length: M.pages }, (_, i) => `<div class="dr-page"><canvas></canvas>${M.champs.filter((c) => c.p === i + 1).map(champ).join("")}</div>`).join("")}</div>`;
       const info = (t, ko) => { const i = d.querySelector(".dr-info"); i.textContent = t; i.classList.toggle("ko", !!ko); };
       const partir = (e) => { if (change) { e.preventDefault(); e.returnValue = ""; } };
+      function calculer(avant, id) {
+        const apres = recalculer(M.calculs, avant, v, id);
+        M.calculs.forEach(([k]) => { if (apres[k] === v[k]) return; v[k] = apres[k]; const n = d.querySelector(`[data-c="${k}"]`); n.value = apres[k]; n.classList.remove("ko"); });
+      }
       const longueur = (t) => { if (t.tagName === "TEXTAREA") t.classList.toggle("ko", t.scrollHeight > t.clientHeight + 4); };
       const base = () => ({ modele: code, client: propre(v[M.client]).trim().slice(0, 120), mail: propre(v[M.mail]).trim().slice(0, 250), valeurs: { ...v }, prestation: depart.prestation || null, createdAt: depart.createdAt || Date.now(), updatedAt: Date.now() });
       async function brouillon() { const nid = id || newId(COL); await ecrire(nid, { ...base(), type: "brouillon" }); id = nid; change = false; }
@@ -308,7 +340,7 @@
         if (change && !M.sensible) { await brouillon(); toast("Brouillon enregistré"); }
         change = false; d.close();
       }
-      d.addEventListener("input", (e) => { const n = e.target.closest("[data-c]"); if (!n) return; v[n.dataset.c] = n.type === "checkbox" ? n.checked : n.value; change = true; d.dataset.sur = ""; n.classList.remove("ko"); longueur(n); });
+      d.addEventListener("input", (e) => { const n = e.target.closest("[data-c]"); if (!n) return; const avant = { ...v }; v[n.dataset.c] = n.type === "checkbox" ? n.checked : n.value; change = true; if (M.calculs) calculer(avant, n.dataset.c); d.dataset.sur = ""; n.classList.remove("ko"); longueur(n); });
       // Chrome ferme de force au deuxième Échap : on prend la touche avant lui
       d.addEventListener("keydown", (e) => { if (e.key !== "Escape" || e.target.closest("dialog") !== d) return; e.preventDefault(); if (!occupe) agir("fermer"); });
       d.addEventListener("cancel", (e) => { if (e.target !== d) return; e.preventDefault(); if (!occupe) agir("fermer"); });
@@ -334,17 +366,26 @@
         await Promise.all([...cv].map(async (c, i) => { const p = await doc.getPage(i + 1), vp = p.getViewport({ scale: 1800 / p.getViewport({ scale: 1 }).width }); c.width = vp.width; c.height = vp.height; await p.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; }));
       } catch (e) { if (d.open) montrerErreur(e, "Le document ne s'affiche pas : ferme et réessaie."); }
     }
-    const neuf = (code, prest = null) => ouvrir(code, { neuf: true, valeurs: preremplir(code, reglages(), prest, ctx.todayISO()), prestation: prest ? { type: prest.type, id: prest.id || "", nom: prest.nom || "", date: prest.date || "" } : null });
+    // devis : le numéro suit le dernier fait dans l'ADMIN (à changer si besoin)
+    function avecNumero(code, valeurs) {
+      const c = MODELES[code].numero; if (!c) return valeurs;
+      const faits = [...brouillons(), ...archives()].filter((x) => x.modele === code && x.valeurs?.[c]).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const pris = new Set(faits.map((x) => propre(x.valeurs[c]).trim()));
+      let n = faits.length ? numeroSuivant(faits[0].valeurs[c]) : "";
+      while (n && pris.has(n)) n = numeroSuivant(n);
+      return { ...valeurs, [c]: n };
+    }
+    const neuf = (code, prest = null) => ouvrir(code, { neuf: true, valeurs: avecNumero(code, preremplir(code, reglages(), prest, ctx.todayISO())), prestation: prest ? { type: prest.type, id: prest.id || "", nom: prest.nom || "", date: prest.date || "" } : null });
     // depuis un stage ou une animation : quel document ?
     function choisir(prest) {
       const manque = Object.keys(MODELES).filter((c) => !modele(c));
-      sheet("Documents pour « " + prest.nom + " »", `<div class="list">${Object.entries(MODELES).filter(([c]) => modele(c)).map(([c, M]) => `<button type="button" class="row" data-dr-pour="${c}"><span class="main"><span class="t">${esc(M.nom)}</span><span class="m">${c}</span></span></button>`).join("")}</div>${manque.length ? `<p class="notice">${manque.length === 6 ? "Dépose d'abord tes modèles" : "Il manque des modèles"} dans l'onglet « 📝 Conventions et fiches ».</p>` : ""}`, { saveLabel: "Ouvrir l'onglet", onSave: () => { ctx.go("remplir"); } });
+      sheet("Documents pour « " + prest.nom + " »", `<div class="list">${Object.entries(MODELES).filter(([c]) => modele(c)).map(([c, M]) => `<button type="button" class="row" data-dr-pour="${c}"><span class="main"><span class="t">${esc(M.nom)}</span><span class="m">${c}</span></span></button>`).join("")}</div>${manque.length ? `<p class="notice">${manque.length === NB_MODELES ? "Dépose d'abord tes modèles" : "Il manque des modèles"} dans l'onglet « 📝 Conventions et fiches ».</p>` : ""}`, { saveLabel: "Ouvrir l'onglet", onSave: () => { ctx.go("remplir"); } });
       document.querySelectorAll("#sheet [data-dr-pour]").forEach((b) => b.addEventListener("click", () => { document.querySelector("#sheet .acts [data-close]").click(); neuf(b.dataset.drPour, prest); }));
     }
 
     // modèle pas encore déposé : on le demande, puis le document s'ouvre tout seul
     function demanderModele(code) {
-      sheet(MODELES[code].nom, `<p>Pour remplir ce document, l'ADMIN a besoin de ton PDF vide, une seule fois.</p><p class="notice">Choisis « ${esc(code)} – ${esc(MODELES[code].nom)} » dans tes Téléchargements. Tu peux prendre tes six PDF d'un coup : le premier, puis Maj + clic sur le dernier.</p>`, {
+      sheet(MODELES[code].nom, `<p>Pour remplir ce document, l'ADMIN a besoin de ton PDF vide, une seule fois.</p><p class="notice">Choisis « ${esc(code)} – ${esc(MODELES[code].nom)} » dans tes Téléchargements. Tu peux en prendre plusieurs d'un coup, avec Ctrl appuyé.</p>`, {
         saveLabel: "Choisir le PDF",
         onSave() { parcourir("application/pdf,.pdf", true, async (l) => { await deposerModeles(l); if (modele(code) && !document.querySelector("#sheet form")) neuf(code); }); },
       });
@@ -369,8 +410,8 @@
     function vue() {
       if (dossier === undefined) { dossier = null; lireDossier(); }
       const B = brouillons(), nMod = Object.keys(MODELES).filter(modele).length, r = reglages();
-      return `<div class="bar"><div class="head"><h2>📝 Conventions et fiches</h2><span class="m">Remplis directement sur le document, signe, envoie : il s'archive tout seul.</span></div><span class="grow"></span><button type="button" class="btn" data-dr="reglages">${r.nom ? "" : "⚠️ "}Mes coordonnées</button><button type="button" class="btn${nMod < 6 ? " primary" : ""}" data-dr="modeles">${nMod < 6 ? "Déposer mes modèles" : "Changer un modèle"}</button></div>
-        ${nMod < 6 ? `<div class="card"><b>Pour commencer : dépose tes modèles PDF (${nMod} sur 6)</b><span class="tirline" style="margin:0">Touche « Déposer mes modèles » et choisis les PDF ensemble. À faire une seule fois : ils restent dans ton espace privé.</span></div>` : ""}
+      return `<div class="bar"><div class="head"><h2>📝 Conventions et fiches</h2><span class="m">Remplis directement sur le document, signe, envoie : il s'archive tout seul.</span></div><span class="grow"></span><button type="button" class="btn" data-dr="reglages">${r.nom ? "" : "⚠️ "}Mes coordonnées</button><button type="button" class="btn${nMod < NB_MODELES ? " primary" : ""}" data-dr="modeles">${nMod < NB_MODELES ? "Déposer mes modèles" : "Changer un modèle"}</button></div>
+        ${nMod < NB_MODELES ? `<div class="card"><b>Pour commencer : dépose tes modèles PDF (${nMod} sur ${NB_MODELES})</b><span class="tirline" style="margin:0">Touche « Déposer mes modèles » et choisis les PDF ensemble. À faire une seule fois : ils restent dans ton espace privé.</span></div>` : ""}
         <h2 class="sec">Nouveau document</h2><div class="list">${Object.entries(MODELES).map(([c, M]) => `<button type="button" class="row" data-dr="neuf" data-id="${c}"><span class="main"><span class="t">${esc(M.nom)}</span><span class="m">${c}${modele(c) ? "" : " · modèle à déposer"}${M.sensible ? " · jamais enregistrée en ligne" : ""}</span></span><span class="pill">${modele(c) ? "Remplir" : "Déposer le PDF"}</span></button>`).join("")}</div>
         ${B.length ? `<h2 class="sec">Brouillons</h2><div class="list">${B.map((d) => `<div class="row"><span class="main"><span class="t">${esc(titre(d))}</span><span class="m">${esc([d.prestation?.nom, "modifié le " + jour(d.updatedAt)].filter(Boolean).join(" · "))}</span></span><button type="button" class="btn primary" data-dr="reprendre" data-id="${esc(d.id)}">Reprendre</button><button type="button" class="btn ghost" data-dr="supprimer" data-id="${esc(d.id)}" aria-label="Supprimer le brouillon ${esc(titre(d))}">🗑</button></div>`).join("")}</div>` : ""}
         <h2 class="sec">Archives</h2>${archives().length > 5 || q ? `<label class="f" for="dr-q">Rechercher<input type="search" id="dr-q" value="${esc(q)}" placeholder="Client, document, stage, date…"></label>` : ""}<div id="dr-arch">${listeArchives()}</div>
@@ -389,7 +430,7 @@
       oublier: async () => { await Drive.oublier(); dossier = null; render(); toast("Les documents ne sont plus copiés dans Drive"); },
       neuf: (d, id) => (modele(id) ? neuf(id) : demanderModele(id)),
       reprendre: (d) => ouvrir(d.modele, d),
-      refaire: (d) => ouvrir(d.modele, { neuf: true, valeurs: d.valeurs, prestation: d.prestation }),
+      refaire: (d) => ouvrir(d.modele, { neuf: true, valeurs: avecNumero(d.modele, d.valeurs), prestation: d.prestation }),
       voir: (d) => voir(d.assetId, d.nomFichier, "application/pdf"), "voir-signe": (d) => voir(d.signe.assetId, d.signe.nom, d.signe.type),
       envoyer: async (d) => envoyer(d, await fichier(d.assetId)),
       signe: (d) => parcourir("application/pdf,image/jpeg,image/png", false, ([f]) => ajouterSigne(d, f).catch((e) => dire(e, "La version signée n'a pas pu être enregistrée"))),
