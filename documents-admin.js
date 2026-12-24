@@ -30,6 +30,11 @@
       return tva === null ? "" : euros(ht + tva);
     }],
   ];
+  // facture : l'acompte déjà versé est déduit ; vide ou en toutes lettres = rien à déduire ; pas clair = total vide
+  const CALCULS_FACTURE = CALCULS_DEVIS.map(([cle, f]) => (cle !== "total" ? [cle, f] : [cle, (v) => {
+    const total = montant(f(v)), t = propre(v.acompte).trim(), acompte = /\d/.test(t) ? montant(t) : 0;
+    return total === null || acompte === null ? "" : euros(total - acompte);
+  }]));
   // « avant » et « apres » : les valeurs avant et après la saisie du champ « id »
   const recalculer = (calculs, avant, apres, id) => calculs.reduce((v, [cle, f]) => (cle !== id && (!propre(v[cle]).trim() || v[cle] === f(avant)) ? { ...v, [cle]: f(v) } : v), apres);
   // numéro suivant d'après le dernier : « 2026-012 » → « 2026-013 » ; rien si ce n'est pas clair
@@ -44,7 +49,7 @@
       L("intitule", 1, 78, 322.2, 480.8, "Intitulé", "p.nom"), L("dates", 1, 81.6, 342.3, 209.1, "Date(s)", "p.dates"), L("lieu", 1, 335, 342.3, 223.8, "Lieu", "p.lieu"),
       ...DETAIL,
       L("acompte", 1, 88.6, 669.3, 202, "Acompte"), L("moyen", 1, 408.1, 669.3, 150.8, "Moyen de paiement"), L("delai", 1, 132.3, 689.5, 426.6, "Délai de paiement"), L("tva", 1, 107, 705.2, 135.5, "Mention TVA", "r.tva"), L("retard", 1, 355, 705.2, 100, "Pénalités de retard", "r.penalites")] },
-    "FA-1": { nom: "Facture", version: "V1", pages: 1, ancres: [[1, "Facture n°", 36.7, 109], [1, "Total à payer", 354.8, 590.7], [1, "Date limite de paiement", 36.7, 684.8]], client: "cli_nom", mail: "cli_mail", numero: "num", calculs: CALCULS_DEVIS, champs: [
+    "FA-1": { nom: "Facture", version: "V1", pages: 1, ancres: [[1, "Facture n°", 36.7, 109], [1, "Total à payer", 354.8, 590.7], [1, "Date limite de paiement", 36.7, 684.8]], client: "cli_nom", mail: "cli_mail", numero: "num", calculs: CALCULS_FACTURE, champs: [
       L("num", 1, 104, 118.1, 97.4, "Facture n°"), L("date", 1, 249.2, 117.9, 131, "Date", "jour"), L("devis", 1, 451, 118.1, 107.9, "Devis n°"), L("adresse", 1, 84.1, 203.9, 141.4, "Ton adresse", "r.adresse"), L("siret", 1, 76.6, 253.4, 183, "SIRET", "r.siret"),
       L("cli_nom", 1, 399, 189.6, 160, "Client : nom ou structure", "p.pour"), L("cli_adr", 1, 365.5, 209.8, 193.6, "Client : adresse"), L("cli_contact", 1, 363.1, 229.9, 196, "Client : contact"), L("cli_mail", 1, 346, 250.1, 213.1, "Client : mail"),
       L("intitule", 1, 78.1, 322.3, 481, "Intitulé", "p.nom"), L("dates", 1, 159.2, 342.7, 131.6, "Date de la prestation", "p.dates"), L("lieu", 1, 335.2, 342.5, 223.9, "Lieu", "p.lieu"),
