@@ -1677,7 +1677,7 @@ const APP_ADMIN = !!window.CARNET_ADMIN_APP;
 // V.1.10.108 : l'appli ADMIN a sa propre adresse (une seule, branchée sur la version de tous les jours)
 const ADMIN_HOME = window.CARNET_ADMIN_HOME || "https://cedr-cmyk.github.io/carnet-admin-DUMOULIN-ARCHERY/";
 // V.1.10.128 : les animations sont réservées à l'appli ADMIN (plus d'onglet Animations dans les carnets)
-const ADMIN_TABS = [["admin", "🏠 Tableau de bord"], ["animations", "🎯 Prestations"], ["mails", "✉️ Mails"], ["retours", "★ Partenaires et badges"], ["noisettes", "🌰 Noisettes"], ["comptes", "👤 Comptes"], ["infosadm", "📢 Infos et partages"], ["docsadm", "📄 Documents"], ["themes", "🖌 Thèmes et apparence"], ["canva", "🎨 Canva"], ["prevenir", "📣 Prévenir"], ["donnees", "💾 Données"]];
+const ADMIN_TABS = [["admin", "🏠 Tableau de bord"], ["animations", "🎯 Prestations"], ["remplir", "📝 Conventions et fiches"], ["mails", "✉️ Mails"], ["retours", "★ Partenaires et badges"], ["noisettes", "🌰 Noisettes"], ["comptes", "👤 Comptes"], ["infosadm", "📢 Infos et partages"], ["docsadm", "📄 Documents"], ["themes", "🖌 Thèmes et apparence"], ["canva", "🎨 Canva"], ["prevenir", "📣 Prévenir"], ["donnees", "💾 Données"]];
 let admMarque = false;
 function marqueAdmin() {
   if (!APP_ADMIN || admMarque) return; const b = document.querySelector(".brand"); if (!b) return; admMarque = true;
@@ -1942,6 +1942,29 @@ function viewCanvaAdmin() {
     <h2 class="sec">Bannières des thèmes</h2>
     <div class="card">${themes.length ? themes.map((k) => `<div class="bar"><span class="grow">${esc(feteNom(k, prm().fetes))}${ft[k].image?.canva ? ` · <span class="tirline" style="margin:0">reliée à « ${esc(ft[k].image.canva.titre)} »</span>` : ""}</span><button class="btn ghost" data-fete-canva="${esc(k)}">${ft[k].image?.canva ? "Changer de design Canva" : "Bannière depuis Canva"}</button></div>`).join("") : `<span class="tirline">Aucun thème.</span>`}</div>`;
 }
+// ---------- V.1.10.144 : appli ADMIN › Conventions et fiches (documents-admin.js, chargé seulement ici) ----------
+let DR = null, drCharge = null;
+function chargerRemplir() {
+  if (!drCharge) drCharge = new Promise((res, rej) => { const el = document.createElement("script"); el.src = "documents-admin.js?v=" + encodeURIComponent(window.CARNET_VERSION?.v || ""); el.onload = res; el.onerror = rej; document.head.appendChild(el); })
+    .then(() => { DR = window.CarnetDocsAdmin({ S, esc, toast, sheet, newId, render, go, todayISO, blobUrl, loadPdfJs, loadPdfLib, formMail, visionneuse: mlVisionneuse, telecharger: mlTelecharger, nomFichier: mlNomFichier }); })
+    .catch((e) => { drCharge = null; throw e; });
+  return drCharge;
+}
+let drErreur = false;
+function viewRemplir() {
+  if (DR) return DR.vue();
+  if (!drErreur) chargerRemplir().catch((e) => { console.error(e); drErreur = true; }).then(() => { if (S.tab === "remplir") render(); });
+  return drErreur ? `<div class="empty"><h3>📝 Conventions et fiches</h3><p>Cette page n'a pas pu se charger : vérifie le réseau.</p><button type="button" class="btn primary" data-dr-recharger>Réessayer</button></div>` : `<p class="notice">Chargement…</p>`;
+}
+const drPour = (p) => chargerRemplir().then(() => DR.choisir(p)).catch((e) => { console.error(e); toast("Impossible d'ouvrir les documents : vérifie le réseau"); });
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-dr-stage],[data-dr-anim],[data-dr-recharger]"); if (!t) return;
+  if (t.dataset.drRecharger !== undefined) { drErreur = false; render(); return; }
+  if (t.dataset.drStage && t.closest("form")?.dataset.modifie) { toast("Enregistre d'abord le stage, puis rouvre-le"); return; }
+  const stage = t.dataset.drStage, attr = stage ? `data-stage="${esc(stage)}"` : `data-anim="${esc(t.dataset.drAnim)}"`, p = (stage ? prestStages() : prestAnims()).find((x) => x.attr === attr);
+  if (p) drPour({ ...p, id: stage || t.dataset.drAnim });
+});
+document.addEventListener("input", (e) => { const f = e.target.closest("#sheet-form"); if (f) f.dataset.modifie = "1"; });
 // ---------- V.1.10.137 : appli ADMIN › Mails : la boîte GMX (fonction Supabase « mails »), avec réponse et envoi depuis la V.1.10.138 ----------
 // Les messages et les brouillons ne sont jamais enregistrés sur l'appareil : ils restent en mémoire tant que la page est ouverte.
 let ML = { dossier: "INBOX", dossiers: [], messages: null, total: 0, suite: false, page: 0, charge: false, err: null, msg: null, info: "", tour: 0 };
@@ -2004,14 +2027,17 @@ function mlReponse(m) {
   const envoye = ML.dossiers.find((d) => d.chemin === ML.dossier)?.role === "\\Sent", cite = mlTexte(m).slice(0, ML_CITATION).replace(/\r/g, "").split("\n").map((l) => "> " + l).join("\n");
   return { a: envoye ? m.a.join(", ") : m.repondre || m.de.adresse, cc: "", sujet: /^\s*re\s*:/i.test(m.sujet) ? m.sujet : "Re: " + m.sujet, texte: `\n\n\nLe ${mlDate(m.date)}, ${mlQui(m.de)} a écrit :\n${cite}`, repondA: m.messageId || "", references: m.references || "" };
 }
+const enBase64 = (blob) => new Promise((ok, ko) => { const l = new FileReader(); l.onload = () => ok(String(l.result).split(",")[1] || ""); l.onerror = () => ko(l.error); l.readAsDataURL(blob); });
 function formMail(cle, depart) {
   if (ML_EN_COURS.has(cle)) { toast("Envoi en cours, patiente…"); return; }
   const b = { ...depart, ...ML_BROUILLONS[cle] }; let envoi = false;
-  sheet(depart.repondA || cle !== "neuf" ? "Répondre" : "Nouveau message", `
+  const pieces = depart.pieces || [];
+  sheet(depart.titre || (depart.repondA || cle !== "neuf" ? "Répondre" : "Nouveau message"), `
     <label class="f" for="ml-a">À<input type="text" inputmode="email" autocomplete="off" id="ml-a" name="a" value="${esc(b.a)}" placeholder="club@exemple.fr, autre@exemple.fr"></label>
     <label class="f" for="ml-cc">Copie (facultatif)<input type="text" inputmode="email" autocomplete="off" id="ml-cc" name="cc" value="${esc(b.cc)}"></label>
     <label class="f" for="ml-sujet">Objet<input type="text" id="ml-sujet" name="sujet" maxlength="250" value="${esc(b.sujet)}"></label>
     <label class="f" for="ml-texte">Message<textarea id="ml-texte" name="texte" rows="12" style="min-height:34vh">\n${esc(b.texte)}</textarea></label>
+    ${pieces.length ? `<div class="bar">📎 ${pieces.map((p, i) => `<button type="button" class="btn" data-ml-jointe="${i}">👁 ${esc(p.nom)} (${esc(fmtSize(p.blob.size))})</button>`).join("")}</div>` : ""}
     <p class="notice" id="ml-err" role="alert" hidden></p>
     <span class="tirline" style="margin:0">Envoyé depuis ton adresse GMX. Si tu fermes, ton texte est gardé tant que la page reste ouverte.</span>`, {
     saveLabel: "Envoyer",
@@ -2019,12 +2045,13 @@ function formMail(cle, depart) {
       if (envoi) return false;
       const d = { a: fd.get("a").trim(), cc: fd.get("cc").trim(), sujet: fd.get("sujet").trim(), texte: fd.get("texte") }, err = form.querySelector("#ml-err"), ok = form.querySelector("[type=submit]");
       const dire = (t) => { err.textContent = t; err.hidden = !t; if (t && !form.isConnected) { ML = { ...ML, info: "⚠️ " + t }; mlMaj(); } };
-      const manque = !d.a ? "Indique au moins un destinataire." : !d.texte.trim() ? "Le message est vide." : depart.texte && mlBrut(d.texte) === mlBrut(depart.texte) ? "Écris d'abord ta réponse." : "";
+      const manque = !d.a ? "Indique au moins un destinataire." : !d.texte.trim() ? "Le message est vide." : depart.texte && !pieces.length && mlBrut(d.texte) === mlBrut(depart.texte) ? "Écris d'abord ta réponse." : "";
       if (manque) { dire(manque); return false; }
       if (!d.sujet && !form.dataset.sansObjet) { form.dataset.sansObjet = 1; dire("Il n'y a pas d'objet. Touche encore « Envoyer » pour l'envoyer comme ça."); return false; }
       envoi = true; ML_EN_COURS.add(cle); dire(""); ok.disabled = true; ok.textContent = "Envoi…";
-      window.carnetMails("envoyer", { ...d, repondA: depart.repondA || "", references: depart.references || "" }).then((r) => {
-        ML_EN_COURS.delete(cle);
+      Promise.all(pieces.map(async (p) => ({ nom: p.nom, base64: await enBase64(p.blob) }))).then((jointes) => window.carnetMails("envoyer", { ...d, repondA: depart.repondA || "", references: depart.references || "", ...(jointes.length ? { pieces: jointes } : {}) })).then((r) => {
+        if (pieces.length && r.pieces !== pieces.length) throw new Error("Le message est parti sans le document.");
+        ML_EN_COURS.delete(cle); depart.apres?.({ a: d.a });
         const { [cle]: _, ...reste } = ML_BROUILLONS; ML_BROUILLONS = reste;
         ML = { ...ML, info: r.refuses.length ? `⚠️ Message envoyé, sauf à : ${r.refuses.join(", ")} (adresse refusée).` : "✅ Message envoyé." + (r.copie ? "" : " La copie n'a pas pu être rangée dans « Envoyés ».") };
         if (form.isConnected) form.querySelector(".acts [data-close]").click();
@@ -2037,6 +2064,7 @@ function formMail(cle, depart) {
     },
   });
   const form = $("#sheet-form"), texte = form.querySelector("#ml-texte");
+  form.addEventListener("click", (e) => { const p = pieces[e.target.closest("[data-ml-jointe]")?.dataset.mlJointe]; if (p) mlVisionneuse(URL.createObjectURL(p.blob), p.nom, "application/pdf"); });
   form.addEventListener("input", () => { const fd = new FormData(form); ML_BROUILLONS = { ...ML_BROUILLONS, [cle]: { a: fd.get("a"), cc: fd.get("cc"), sujet: fd.get("sujet"), texte: fd.get("texte") } }; });
   if (b.a) setTimeout(() => { texte.focus(); texte.setSelectionRange(0, 0); texte.scrollTop = 0; }, 60);
 }
@@ -2102,6 +2130,7 @@ function viewAppAdmin(tab) {
   if (tab === "retours") return viewRetours();
   if (tab === "animations") return viewPrestations(); // V.1.10.132 : le code des points est réglé ici, plus dans les Paramètres du carnet
   if (tab === "mails") return viewMails();
+  if (tab === "remplir") return viewRemplir();
   if (tab === "noisettes") return viewNzAdmin();
   if (tab === "comptes") return viewComptesAdmin();
   if (tab === "docsadm") return viewDocsAdmin();
@@ -7481,6 +7510,7 @@ function formStage(s = null) {
       <label class="f" for="sg-nb">Nombre de participants<input type="number" inputmode="numeric" min="0" max="999" id="sg-nb" name="nb" value="${val("nb")}"></label></div>
     <label class="f" for="sg-st">Où en est-il ?<select id="sg-st" name="statut">${STAGE_STATUTS.map(([k, l]) => `<option value="${k}" ${(s?.statut || "confirme") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label class="f" for="sg-notes">Programme et notes<textarea id="sg-notes" name="notes" rows="5" maxlength="5000">${val("notes")}</textarea></label>
+    ${s && APP_ADMIN ? `<div class="bar"><button type="button" class="btn" data-dr-stage="${esc(s.id)}">📝 Remplir un document pour ce stage</button></div>` : ""}
     <span class="tirline">Seulement pour toi : les archers ne voient pas ce stage.</span>`, {
     onSave(fd) {
       const txt = (k) => String(fd.get(k) || "").trim(), nom = txt("nom"), date = txt("date"), dateFin = txt("dateFin"), nb = Number(fd.get("nb")) || 0;
@@ -7502,7 +7532,7 @@ document.addEventListener("click", (e) => {
 });
 function viewAnimation(a) {
   let jeux = a.jeux || [], ars = animArchers(a), vue = S.animVue && (S.animVue === "total" || jeux.some((j) => j.id === S.animVue)) ? S.animVue : (jeux[0]?.id || "total");
-  let h = `<div class="bar"><button class="btn ghost" data-act="anim-back">← ${S.prestVue === "animations" ? "Animations" : "Prestations"}</button><span class="grow"></span>${prm().animCode ? `<button class="btn" data-act="${ptsVus() ? "anim-verrou" : "anim-ouvrir"}" aria-label="${ptsVus() ? "Reverrouiller les points" : "Voir les points"}">${ptsVus() ? "🔓" : "🔒"}</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-lien">🔗 Lien et QR</button><button class="btn" data-act="anim-cibles">🎯 Cibles</button>` : ""}<button class="btn" data-act="anim-print">🖨 Imprimer</button><button class="btn" data-act="anim-geant">📺 Classement géant</button>${S.canWrite ? `<button class="btn" data-act="anim-refaire">⧉ Refaire</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-equipes">Équipes${animEquipes(a).length ? ` (${animEquipes(a).length})` : ""}</button><button class="btn" data-act="anim-edit">Modifier</button>` : ""}</div>
+  let h = `<div class="bar"><button class="btn ghost" data-act="anim-back">← ${S.prestVue === "animations" ? "Animations" : "Prestations"}</button><span class="grow"></span>${prm().animCode ? `<button class="btn" data-act="${ptsVus() ? "anim-verrou" : "anim-ouvrir"}" aria-label="${ptsVus() ? "Reverrouiller les points" : "Voir les points"}">${ptsVus() ? "🔓" : "🔒"}</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-lien">🔗 Lien et QR</button><button class="btn" data-act="anim-cibles">🎯 Cibles</button>` : ""}<button class="btn" data-act="anim-print">🖨 Imprimer</button><button class="btn" data-act="anim-geant">📺 Classement géant</button>${S.canWrite ? `<button class="btn" data-act="anim-refaire">⧉ Refaire</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-equipes">Équipes${animEquipes(a).length ? ` (${animEquipes(a).length})` : ""}</button><button class="btn" data-act="anim-edit">Modifier</button>${APP_ADMIN ? `<button type="button" class="btn" data-dr-anim="${esc(a.id)}">📝 Documents</button>` : ""}` : ""}</div>
     <h2 class="sec" style="margin:4px 0 2px">${esc(a.nom || "Animation")}</h2><p class="tirline" style="margin:0 0 10px">${esc([fmtDateL(a.date), a.lieu, club(a.clubId)?.nom, a.parEquipe ? `${a.parEquipe} archers par équipe` : "", a.fleches ? `${a.fleches} flèches par archer et par jeu` : ""].filter(Boolean).join(" · "))}${a.partage ? " · ouverte aux archers participants" : ""}</p>`
     + (S.canWrite ? animPrete(a) : "")
     + (S.canWrite && (a.saisieChefs === false || (a.date || "") <= todayISO()) ? animControleCard(a) : "")
@@ -9283,7 +9313,7 @@ async function showStorage() {
   } catch (e) { console.error(e); }
 }
 // ---------- Restauration d'une sauvegarde ----------
-const BK_COLS = [["clubs", "clubs"], ["archers", "archers"], ["seances", "séances"], ["evaluations", "évaluations"], ["carnets", "carnets de saison"], ["carnetEntrees", "lignes de carnet"], ["dossiers", "dossiers"], ["documents", "documents"], ["fiches", "fiches d'exercices"], ["animations", "animations"], ["stages", "stages"], ["parametres", "paramètres"], ["attributions", "exercices attribués"], ["concours", "concours"], ["materiel", "matériel"], ["annonces", "infos du club"], ["reponses", "réponses aux entraînements"], ["mots", "mots aux archers"], ["retours", "retours des testeurs"], ["filPartenaires", "fil des partenaires"], ["pointsTirArcher", "points avant de tirer des archers"], ["inscriptions", "inscriptions des nouveaux archers"], ["rgpd", "demandes RGPD des archers"]];
+const BK_COLS = [["clubs", "clubs"], ["archers", "archers"], ["seances", "séances"], ["evaluations", "évaluations"], ["carnets", "carnets de saison"], ["carnetEntrees", "lignes de carnet"], ["dossiers", "dossiers"], ["documents", "documents"], ["fiches", "fiches d'exercices"], ["animations", "animations"], ["stages", "stages"], ["docsRemplis", "conventions et fiches remplies"], ["parametres", "paramètres"], ["attributions", "exercices attribués"], ["concours", "concours"], ["materiel", "matériel"], ["annonces", "infos du club"], ["reponses", "réponses aux entraînements"], ["mots", "mots aux archers"], ["retours", "retours des testeurs"], ["filPartenaires", "fil des partenaires"], ["pointsTirArcher", "points avant de tirer des archers"], ["inscriptions", "inscriptions des nouveaux archers"], ["rgpd", "demandes RGPD des archers"]];
 function startRestore() {
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json,application/zip,.zip";
   inp.addEventListener("change", async () => {
@@ -9312,6 +9342,7 @@ async function formRestore(data, fileName) {
   // un fichier déjà renvoyé lors d'une restauration précédente n'est pas renvoyé une deuxième fois
   const reuse = {};
   (data.documents || []).forEach((d) => { const c = S.documents.find((x) => x.id === d.id); if (c && c.assetId !== d.assetId && have.has(c.assetId)) reuse[d.assetId] = c.assetId; });
+  (data.docsRemplis || []).forEach((d) => { const c = (S.docsRemplis || []).find((x) => x.id === d.id); [[d.assetId, c?.assetId], [d.signe?.assetId, c?.signe?.assetId]].forEach(([a, b]) => { if (a && b && a !== b && have.has(b)) reuse[a] = b; }); });
   (data.concours || []).forEach((k) => { const c = S.concours.find((x) => x.id === k.id); (k.classements || []).forEach((cl) => { const m = (c?.classements || []).find((y) => y.id === cl.id); if (m && m.assetId !== cl.assetId && have.has(m.assetId)) reuse[cl.assetId] = m.assetId; }); });
   data.__reuse = reuse;
   const toUp = zf.filter((x) => !have.has(x.assetId) && !reuse[x.assetId]);
@@ -9349,6 +9380,7 @@ async function runRestore(rows, mode, zip = null, toUp = [], reuse = {}) {
       }
       rows.forEach((r) => r.list.forEach((x) => {
         if (r.col === "documents" && map[x.assetId]) x.assetId = map[x.assetId];
+        if (r.col === "docsRemplis") { if (map[x.assetId]) x.assetId = map[x.assetId]; if (map[x.signe?.assetId]) x.signe = { ...x.signe, assetId: map[x.signe.assetId] }; }
         if (r.col === "concours" && Array.isArray(x.classements)) x.classements = x.classements.map((k) => (map[k.assetId] ? { ...k, assetId: map[k.assetId] } : k));
       }));
     }
@@ -9412,11 +9444,12 @@ function referencedFiles() {
   const m = new Map();
   S.documents.forEach((d) => d.assetId && m.set(d.assetId, { assetId: d.assetId, nom: d.nomFichier || d.titre, contentType: d.contentType || "application/octet-stream" }));
   S.concours.forEach((c) => (c.classements || []).forEach((k) => k.assetId && m.set(k.assetId, { assetId: k.assetId, nom: k.nom || "classement.pdf", contentType: "application/pdf" })));
+  (S.docsRemplis || []).forEach((d) => [[d.assetId, d.nomFichier, "application/pdf"], [d.signe?.assetId, d.signe?.nom, d.signe?.type]].forEach(([id, nom, type]) => id && m.set(id, { assetId: id, nom, contentType: type })));
   return [...m.values()];
 }
 function buildPayload(entrees) {
   const strip = (o) => { const { id, ...r } = o; return { id, ...r }; };
-  return { app: "carnet-entraineur", version: 2, exportedAt: new Date().toISOString(), clubs: S.clubs.map(strip), archers: S.archers.map(strip), seances: S.seances.map(strip), evaluations: S.evaluations.map(strip), grilleEvaluation: GRILLE, carnets: S.carnets.map(strip), carnetEntrees: entrees, dossiers: S.dossiers.map(strip), documents: S.documents.map(strip), parametres: S.parametres.map(strip), attributions: S.attributions.map(strip), concours: S.concours.map(strip), materiel: S.materiel.map(strip), annonces: S.annonces.map(strip), reponses: S.reponses.map(strip), mots: S.mots.map(strip), stages: S.stages.map(strip) };
+  return { app: "carnet-entraineur", version: 2, exportedAt: new Date().toISOString(), clubs: S.clubs.map(strip), archers: S.archers.map(strip), seances: S.seances.map(strip), evaluations: S.evaluations.map(strip), grilleEvaluation: GRILLE, carnets: S.carnets.map(strip), carnetEntrees: entrees, dossiers: S.dossiers.map(strip), documents: S.documents.map(strip), parametres: S.parametres.map(strip), attributions: S.attributions.map(strip), concours: S.concours.map(strip), materiel: S.materiel.map(strip), annonces: S.annonces.map(strip), reponses: S.reponses.map(strip), mots: S.mots.map(strip), stages: S.stages.map(strip), ...(APP_ADMIN ? { docsRemplis: (S.docsRemplis || []).map(strip) } : {}) };
 }
 function exportData() {
   const files = referencedFiles(), tot = files.reduce((n, f) => n + (S.documents.find((d) => d.assetId === f.assetId)?.taille || S.concours.flatMap((c) => c.classements || []).find((k) => k.assetId === f.assetId)?.taille || 0), 0);
@@ -10250,7 +10283,7 @@ $("#file-in").addEventListener("change", (e) => { const fl = e.target.files; upl
 document.addEventListener("dragover", (e) => { if (S.tab !== "exos" || !S.assets || S.seance || S.archer) return; e.preventDefault(); $("#drop")?.classList.add("over"); });
 document.addEventListener("dragleave", (e) => { if (e.target.id === "drop") e.target.classList.remove("over"); });
 document.addEventListener("drop", (e) => { if (S.tab !== "exos" || !S.assets) return; e.preventDefault(); $("#drop")?.classList.remove("over"); if (e.dataTransfer?.files?.length) uploadFiles(e.dataTransfer.files); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#sheet").innerHTML) $("#sheet").innerHTML = ""; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#sheet").innerHTML && !document.querySelector("dialog[open]")) $("#sheet").innerHTML = ""; });
 
 // ---------- Données en direct ----------
 // V.1.10.141 : dans l'appli ADMIN, les archers et les clubs sont ceux du compte + ceux qui ont l'appli dans tous les carnets (lecture seule)
@@ -10287,7 +10320,7 @@ render();
   S.db = db;
   if (user) { const w = await user.can("data.write"); if (w === false) S.canWrite = false; }
   S.seesData = user ? (user.isOwner() || user.canEdit()) : null;
-  ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "stages", "carnets", "parametres", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires", "pointsTirArcher", "inscriptions", "rgpd", "badgesPerso", "coDeclarations"].forEach(subscribe); if (APP_ADMIN) subscribe("infosAdmin"); estAdmin(); saisonsDispo(); // V.1.10.99 : rôle et saisons chargés dès l'ouverture
+  ["clubs", "archers", "seances", "evaluations", "dossiers", "documents", "fiches", "animations", "stages", "carnets", "parametres", "attributions", "concours", "materiel", "annonces", "reponses", "mots", "retours", "filPartenaires", "pointsTirArcher", "inscriptions", "rgpd", "badgesPerso", "coDeclarations"].forEach(subscribe); if (APP_ADMIN) ["infosAdmin", "docsRemplis"].forEach(subscribe); estAdmin(); saisonsDispo(); // V.1.10.99 : rôle et saisons chargés dès l'ouverture
   claude.use("assets").then((as) => { S.assets = as; render(); });
   render();
 })();

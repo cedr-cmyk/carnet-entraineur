@@ -1,5 +1,6 @@
 // @ts-nocheck — code JavaScript simple, sans types
 // Fonction Supabase « mails » (V.1.10.137, envoi V.1.10.138) : la boîte GMX de Dumoulin Archery dans l'appli ADMIN.
+// V.1.10.144 : un message peut partir avec des PDF joints (conventions et fiches remplies dans l'ADMIN).
 // Seul l'administrateur peut l'appeler (est_admin, script 36). La boîte est ouverte en lecture seule : rien n'est supprimé
 // ni marqué comme lu. Un message ne part que sur l'action « envoyer », puis il est rangé dans le dossier Envoyés. Le mot de passe ne quitte jamais le serveur et n'est jamais écrit dans les journaux.
 //
@@ -7,12 +8,14 @@
 // À déployer SANS « Verify JWT », comme « canva » : la fonction vérifie elle-même la personne à chaque demande.
 import { ImapFlow } from "npm:imapflow@1.7.8";
 import PostalMime from "npm:postal-mime@2.7.6";
+import { Buffer } from "node:buffer";
 import nodemailer from "npm:nodemailer@11.1.0";
 
 const env = (k) => Deno.env.get(k) || "";
 const HOTE = "imap.gmx.com", PORT = 993;
 const HOTE_ENVOI = "mail.gmx.com", PORT_ENVOI = 465, NOM_EXPEDITEUR = "Dumoulin Archery"; // les ports 25 et 587 sont fermés chez Supabase
 const MAX_DEST = 20, MAX_SUJET = 250, MAX_ENVOI = 100000;
+const MAX_JOINTES = 3, MAX_JOINT = 8 * 1024 * 1024; // PDF joints à un envoi : nombre, et taille totale
 const PAR_PAGE = 30, MAX_MESSAGE = 5 * 1024 * 1024, MAX_TEXTE = 400000, MAX_PIECE = 10 * 1024 * 1024, DELAI = 20000;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -103,6 +106,19 @@ function adresses(v, champ) {
   if (faux) throw new Erreur("demande", `Adresse incorrecte dans « ${champ} » : ${faux.slice(0, 80)}`);
   return l;
 }
+// PDF joints : seul ce type est accepté, vérifié sur le contenu et pas sur le nom
+function piecesJointes(v) {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.length > MAX_JOINTES) throw new Erreur("demande", `Pas plus de ${MAX_JOINTES} documents joints.`);
+  const trop = () => new Erreur("taille", "Les documents joints sont trop gros (8 Mo maximum).");
+  if (v.reduce((n, p) => n + String(p?.base64 || "").length, 0) > (MAX_JOINT * 4) / 3 + 16) throw trop();
+  return v.map((p) => {
+    const content = Buffer.from(String(p?.base64 || ""), "base64");
+    if (content.subarray(0, 5).toString("latin1") !== "%PDF-") throw new Erreur("demande", "Seuls les PDF peuvent être joints.");
+    const nom = String(p?.nom || "").replace(/[\p{Cc}\p{Cf}\\/:*?"<>|]+/gu, " ").replace(/\s+/g, " ").trim().replace(/\.pdf$/i, "").slice(0, 150) || "document";
+    return { filename: nom + ".pdf", content, contentType: "application/pdf", contentDisposition: "attachment" };
+  });
+}
 async function preparer(b, user) {
   const to = adresses(b.a, "À"), cc = adresses(b.cc, "Copie").filter((x) => !to.includes(x));
   if (!to.length) throw new Erreur("demande", "Indique au moins un destinataire.");
@@ -110,14 +126,15 @@ async function preparer(b, user) {
   const text = String(b.texte || ""), subject = String(b.sujet || "").replace(/[\r\n]+/g, " ").trim().slice(0, MAX_SUJET);
   if (!text.trim()) throw new Erreur("demande", "Le message est vide.");
   if (text.length > MAX_ENVOI) throw new Erreur("demande", "Le message est trop long.");
+  const attachments = piecesJointes(b.pieces);
   const repondA = ID_MESSAGE.test(b.repondA || "") ? b.repondA : "", suite = String(b.references || "").split(/\s+/).filter((x) => ID_MESSAGE.test(x)).slice(-20);
   const messageId = `<${crypto.randomUUID()}@${user.split("@")[1] || "gmx.com"}>`;
   // le message est fabriqué une seule fois : la copie rangée dans Envoyés est exactement celle qui part
   const { message } = await nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" }).sendMail({
-    from: { name: NOM_EXPEDITEUR, address: user }, to, cc, subject, text, messageId, disableFileAccess: true, disableUrlAccess: true,
+    from: { name: NOM_EXPEDITEUR, address: user }, to, cc, subject, text, messageId, ...(attachments.length ? { attachments } : {}), disableFileAccess: true, disableUrlAccess: true,
     ...(repondA ? { inReplyTo: repondA, references: [...new Set([...suite, repondA])] } : {}),
   });
-  return { message, messageId, dest: [...to, ...cc] };
+  return { message, messageId, dest: [...to, ...cc], pieces: attachments.length };
 }
 async function expedier({ message, dest }, { user, pass }) {
   const t = nodemailer.createTransport({ host: HOTE_ENVOI, port: PORT_ENVOI, secure: true, auth: { user, pass }, connectionTimeout: DELAI, greetingTimeout: DELAI, socketTimeout: DELAI * 2, logger: false });
@@ -146,7 +163,7 @@ const ranger = ({ message, messageId }) => avecBoite(async (c) => {
 async function envoyer(b) {
   const acces = compte(), m = await preparer(b, acces.user), refuses = await expedier(m, acces);
   const copie = await ranger(m).catch(() => false); // le message est déjà parti : une copie manquée ne doit pas faire croire à un échec
-  return { envoye: true, refuses, copie };
+  return { envoye: true, refuses, copie, pieces: m.pieces };
 }
 
 Deno.serve(async (req) => {
