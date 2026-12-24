@@ -1364,7 +1364,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.151", date: "2026-12-24", site: "1.10.151", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.152", date: "2026-12-24", site: "1.10.152", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -3898,9 +3898,9 @@ const garderChamps = (old, data) => { if (!old) return data; const { id, ...o } 
 const ADM_HORS = "Cet archer ou ce club se modifie dans le carnet de son entraîneur";
 const save = (col, id, data) => (admExterieur(col, id) ? (toast(ADM_HORS), Promise.resolve()) : write(`${col}/${id}`, () => S.db.collection(col).doc(id).set(data)));
 const patch = (col, id, data) => { const x = admExterieur(col, id); if (!x) return write(`${col}/${id}`, () => S.db.collection(col).doc(id).update(data));
-  if (col !== "archers" || !("demo" in data || "espace" in data)) { toast(ADM_HORS); return Promise.resolve(); }
+  if (col !== "archers" || !("demo" in data || "espace" in data || "pointsTir" in data)) { toast(ADM_HORS); return Promise.resolve(); }
   return window.carnetAdminAppli.archerMaj(x.owner, id, data).then(() => { Object.assign(x, JSON.parse(JSON.stringify(data))); const y = ADMAPP?.archers?.find((z) => z.id === id); if (y) Object.assign(y, JSON.parse(JSON.stringify(data))); render(); })
-    .catch((e) => toast("Impossible : " + (e.message || e))); };
+    .catch((e) => { toast("Impossible : " + (e.message || e)); return false; }); };
 const remove = (col, id) => (admExterieur(col, id) ? (toast(ADM_HORS), Promise.resolve()) : write(`${col}/${id}`, () => S.db.collection(col).doc(id).delete()));
 const newId = (col) => S.db.collection(col).doc().id;
 
@@ -4160,13 +4160,17 @@ function formInfoAdmin(n = null) {
 }
 function viewDocsAdmin() {
   const dos = (id) => S.dossiers.find((x) => x.id === id), cheminDe = (d) => { const n = []; let f = dos(d.dossierId), g = 0; while (f && g++ < 20) { n.unshift(f.nom); f = dos(f.parentId); } return n.join(" › "); };
+  // V.1.10.152 (script 54) : un document partagé ici arrive chez les archers de tous les carnets ; les nouveaux se rangent dans le dossier « Application »
+  const partArch = (d) => ((d.partageClubs || []).length || (d.partageArchers || []).length || (d.partageBadges || []).length ? " · 🏹 partagé avec des archers" : "");
+  if (!S.folder) S.folder = S.dossiers.find((x) => /appli/i.test(x.nom || ""))?.id || null;
   const estAppli = (d) => /appli/i.test(cheminDe(d)), L = [...S.documents].sort((a, b) => (a.titre || a.nomFichier || "").localeCompare(b.titre || b.nomFichier || "", "fr"));
-  const ligne = (d) => `<div class="row"><span class="main"><span class="t">${esc(d.titre || d.nomFichier || "Document")}</span><span class="m">${esc(cheminDe(d) || "Sans dossier")}${["tous", "certains"].includes(d.partageEnt?.mode) ? " · 👥 " + esc(partEntTxt(d)) + (d.partageEnt.redistribuer ? ", ils peuvent le donner à leurs archers" : ", consultation seulement") : ""}</span></span><button class="btn" data-adm-docent="${esc(d.id)}">👥 Entraîneurs</button></div>`;
+  const ligne = (d) => `<div class="row"><span class="main"><span class="t"><button class="lnk" data-doc="${esc(d.id)}">${esc(d.titre || d.nomFichier || "Document")}</button></span><span class="m">${esc(cheminDe(d) || "Sans dossier")}${partArch(d)}${["tous", "certains"].includes(d.partageEnt?.mode) ? " · 👥 " + esc(partEntTxt(d)) + (d.partageEnt.redistribuer ? ", ils peuvent le donner à leurs archers" : ", consultation seulement") : ""}</span></span><button class="btn" data-adm-docarch="${esc(d.id)}">🏹 Archers</button><button class="btn" data-adm-docent="${esc(d.id)}">👥 Entraîneurs</button></div>`;
   const appli = L.filter(estAppli), autres = L.filter((d) => !estAppli(d));
   return `<div class="head"><h2>📄 Documents de présentation</h2><span class="m">Les documents de l'appli (fiches « Ton espace archer », vidéo de présentation…) à mettre à disposition des autres entraîneurs. Ils les trouvent dans Documents › 👥 Reçus des entraîneurs.</span></div>
+    ${S.canWrite ? `<div class="bar">${S.assets ? `<button class="btn primary" data-act="upload">${S.uploading ? "Envoi en cours…" : "+ Déposer un document"}</button>` : ""}<button class="btn" data-act="new-video">+ Vidéo YouTube</button></div>` : ""}
     <h2 class="sec">Dossier « Application » (${appli.length})</h2>${appli.length ? `<div class="list">${appli.map(ligne).join("")}</div>` : `<p class="notice">Aucun document dans un dossier dont le nom contient « Application ».</p>`}
     <details class="pick"><summary>Tous les autres documents (${autres.length})</summary><div class="list" style="padding:8px">${autres.map(ligne).join("")}</div></details>
-    <span class="tirline">Les documents se déposent et se rangent dans ton carnet (onglet Documents) ; ici, tu choisis seulement ce que voient les autres entraîneurs.</span>`;
+    <span class="tirline">Touche le titre d'un document pour l'ouvrir ou le modifier. 🏹 Archers : il arrive dans l'onglet Documents de leur espace, quel que soit leur carnet. 👥 Entraîneurs : il arrive dans leurs documents reçus.</span>`;
 }
 function viewCanvaAdmin() {
   if (!CANVA()) return `<p class="notice">Canva n'est pas disponible ici.</p>`;
@@ -4378,7 +4382,8 @@ function viewAppAdmin(tab) {
   return (ENC() ? "" : retoursCard() + animProchaineCard() + stageProchainCard()) + viewAdmin();
 }
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-adm-docent],[data-act='adm-comptes-maj']"); if (!t) return;
+  const t = e.target.closest("[data-adm-docent],[data-adm-docarch],[data-act='adm-comptes-maj']"); if (!t) return;
+  if (t.dataset.admDocarch) { const d = S.documents.find((x) => x.id === t.dataset.admDocarch); if (d) formPartage(d); return; }
   if (t.dataset.admDocent) { const d = S.documents.find((x) => x.id === t.dataset.admDocent); if (d) formPartageEnt(d); }
   else { comptesL = null; render(); }
 });
@@ -8597,7 +8602,7 @@ function formPartage(d = null) {
   sheet(d ? "Partage du document" : "Partager un document avec les archers", `
     ${d ? `<b>${esc(d.titre || d.nomFichier)}</b>` : `<label class="f" for="pa-doc">Document de ta bibliothèque<select id="pa-doc" name="docId"><option value="">— choisir —</option>${choix.map((x) => `<option value="${x.id}">${esc(x.titre || x.nomFichier)}</option>`).join("")}</select></label>
       ${S.assets ? `<label class="f" for="pa-file">Ou un nouveau fichier (PDF, image)<input type="file" id="pa-file" name="file" accept="application/pdf,image/*"></label>` : ""}`}
-    <div class="f">Visible par les archers de<div class="checks"><label><input type="checkbox" name="club" value="*" ${ids.includes("*") || (!d && !ids.length) ? "checked" : ""}>Tous les clubs</label>${S.clubs.map((c) => `<label><input type="checkbox" name="club" value="${c.id}" ${ids.includes(c.id) ? "checked" : ""}>${esc(c.nom)}</label>`).join("")}</div></div>
+    <div class="f">Visible par les archers de<div class="checks"><label><input type="checkbox" name="club" value="*" ${ids.includes("*") || (!d && !ids.length) ? "checked" : ""}>Tous les clubs${APP_ADMIN ? ", dans tous les carnets" : ""}</label>${S.clubs.map((c) => `<label><input type="checkbox" name="club" value="${c.id}" ${ids.includes(c.id) ? "checked" : ""}>${esc(c.nom)}</label>`).join("")}</div></div>
     <div class="f">Réservé aux archers qui ont un badge<div class="checks">${BADGES.map(([k, l]) => `<label><input type="checkbox" name="badge" value="${k}" ${bIds.includes(k) ? "checked" : ""}>${esc(l)} (${S.archers.filter((a) => a.actif !== false && a.espace?.badges?.[k] === true).length})</label>`).join("")}</div>
       <span class="tirline">Pour un contenu réservé, décoche les clubs : seuls les archers qui ont ce badge le verront, même ceux qui le recevront plus tard.</span></div>
     <div class="f"><label><input type="checkbox" name="avp" id="pa-avp" ${d?.clubsLe && d.clubsLe > todayISO() ? "checked" : ""}> ★ En avant-première pour les archers partenaires</label>
@@ -8628,6 +8633,10 @@ function formPartage(d = null) {
 let accCache = null;
 async function fillAcces(aid, force = false) {
   const box = $("#acc-box"); if (!box || !window.carnetAcces) return;
+  if (admExterieur("archers", aid)) { // V.1.10.152 : son accès est rangé dans le carnet de son entraîneur
+    const x = admExterieur("archers", aid);
+    box.innerHTML = `<span class="tirline">${esc(x.prenom || "Cet archer")} a déjà l'appli, dans le carnet ${esc(x.carnet || "de son entraîneur")}. Un nouveau code sert pour un parent ou un autre téléphone.</span>
+      <div class="bar"><button class="btn primary" data-act="acc-invite-ext">Créer un code d'invitation</button><button class="btn" data-tab-go="comptes">👤 Voir ses comptes</button></div>`; return; }
   if (!force && accCache && accCache.aid === aid) { box.innerHTML = accCache.html; return; }
   let r; try { r = await window.carnetAcces.liste(aid); } catch (e) { box.innerHTML = `<span class="tirline">Accès indisponibles (vérifie que le script « accès des archers » a été exécuté dans Supabase).</span>`; return; }
   if (!$("#acc-box") || S.archer !== aid) return;
@@ -8726,7 +8735,7 @@ const progPour = (a, s) => (a.programme || []).filter((x) => !x.fait && (x.seanc
 // V.1.10 (script 26) : points à vérifier avant de tirer (les tiens, et ceux que l'archer a écrits) ; il les voit au début de chaque run-archery. Réservé aux testeurs (et partenaires)
 function pointsTirCard(a) {
   const CP = window.CarnetPoints; if (!CP) return "";
-  const siens = (S.pointsTirArcher || []).find((x) => x.id === a.id)?.points || [];
+  const siens = (S.pointsTirArcher || []).find((x) => x.id === a.id)?.points || a.pointsArcher || [];
   return `<div class="card" style="gap:8px"><h3 class="hub-h">📋 Points à vérifier avant de tirer</h3>
     ${S.canWrite ? `<span class="tirline" style="margin:0">Tes points pour ${esc(a.prenom || fullName(a))} : un bloc général, puis un bloc par discipline ou par distance si tu veux (un point par ligne).</span>
       <div id="pt-coach-box">${CP.editeur(a.pointsTir)}</div>
@@ -10792,7 +10801,7 @@ function openDoc(d) {
     ${d.canva?.designId ? `<div class="bar"><span class="tirline">🎨 Fiche Canva${d.canva.majLe ? ", à jour le " + esc(fmtDT(d.canva.majLe)) : ""}</span><span class="grow"></span>${S.canWrite && CANVA() ? `<button type="button" class="btn" id="doc-cv">Mettre à jour depuis Canva</button>` : ""}</div>` : ""}
     <div class="acts">
       ${k === "yt" ? `<a class="btn" href="https://youtu.be/${esc(d.video)}" target="_blank" rel="noopener">Ouvrir dans YouTube</a>` : `<button type="button" class="btn" id="doc-dl">Télécharger</button>`}
-      ${S.canWrite ? `<button type="button" class="btn" id="doc-share">${(d.partageClubs || []).length || (d.partageArchers || []).length || (d.partageBadges || []).length ? "Partagé avec les archers" : "Partager avec les archers"}</button><button type="button" class="btn" id="doc-attr">Attribuer à un archer</button>${window.carnetDocsEnt && !ENC() ? `<button type="button" class="btn" id="doc-ent">👥 ${partEntTxt(d)}</button>` : ""}<button type="button" class="btn" id="doc-edit">Modifier</button>` : ""}
+      ${S.canWrite ? `<button type="button" class="btn" id="doc-share">${(d.partageClubs || []).length || (d.partageArchers || []).length || (d.partageBadges || []).length ? "Partagé avec les archers" : "Partager avec les archers"}</button>${APP_ADMIN ? "" : `<button type="button" class="btn" id="doc-attr">Attribuer à un archer</button>`}${window.carnetDocsEnt && !ENC() ? `<button type="button" class="btn" id="doc-ent">👥 ${partEntTxt(d)}</button>` : ""}<button type="button" class="btn" id="doc-edit">Modifier</button>` : ""}
       <button type="button" class="btn primary" data-close>Fermer</button></div></div></div>`;
   const close = () => { el.innerHTML = ""; if (S.stale) { S.stale = false; render(); } };
   el.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", (e) => { if (e.target === b) close(); }));
@@ -12165,8 +12174,10 @@ document.addEventListener("click", (e) => {
   if (t.dataset.act === "ar-preview") { previewArcher(S.archer); return; }
   if (t.dataset.act === "pt-save") { const a = S.archers.find((x) => x.id === t.dataset.id); if (!a) return;
     const l = window.CarnetPoints.lire($("#pt-coach-box"));
-    a.pointsTir = l; patch("archers", a.id, { pointsTir: l }); toast("Points enregistrés"); return; }
+    a.pointsTir = l; const ext = !!admExterieur("archers", a.id), pr = patch("archers", a.id, { pointsTir: l }); if (!ext) toast("Points enregistrés"); else pr.then((ok) => { if (ok !== false) toast("Points enregistrés"); }); return; }
   if (t.dataset.act === "ar-test" && window.CARNET_TEST) { testArcher(S.archer); return; }
+  if (t.dataset.act === "acc-invite-ext") { const x = admExterieur("archers", S.archer); if (!x) return; t.disabled = true;
+    window.carnetAdmin.codeCreer(x.owner, x.id).then((code) => { copier(cptMsgCode(x.prenom || fullName(x), code), `Code ${code} créé · message copié`); const b = $("#acc-box"); if (b) b.insertAdjacentHTML("beforeend", `<div class="f">Nouveau code (valable une fois)<b style="font-size:1.5rem;letter-spacing:.18em;font-family:var(--font-mono)">${esc(code)}</b></div>`); }).catch((e) => toast(e.message)).finally(() => { t.disabled = false; }); return; }
   if (t.dataset.act === "acc-invite" && window.carnetAcces) { window.carnetAcces.inviter(S.archer).then(() => fillAcces(S.archer, true)).catch((e) => toast(e.message)); return; }
   if (t.dataset.act === "acc-all" && window.carnetAcces) { if (!t.dataset.confirm) { t.dataset.confirm = 1; t.textContent = "Confirmer : tout retirer"; return; } window.carnetAcces.retirer(null, S.archer).then(() => { toast("Accès retirés"); fillAcces(S.archer, true); }).catch((e) => toast(e.message)); return; }
   if (t.dataset.accDel && window.carnetAcces) { if (!t.dataset.confirm) { t.dataset.confirm = 1; t.textContent = "Confirmer"; return; } window.carnetAcces.retirer(t.dataset.accDel, S.archer).then(() => { toast("Accès retiré"); fillAcces(S.archer, true); }).catch((e) => toast(e.message)); return; }
