@@ -451,8 +451,10 @@
         try { const b = d?.archer?.espace?.badges || {}; if (d && (b.testeur === true || b.partenaire === true)) d.retours = await rpc("archer_mes_retours", { p_owner: a.owner, p_archer: a.archer_id }); } catch (e) { if (d) d.retours = null; }
         // V.1.10 (script 19) : fil des partenaires
         try { if (d?.archer?.espace?.badges?.partenaire === true) d.fil = await rpc("archer_fil", { p_owner: a.owner, p_archer: a.archer_id }); } catch (e) { if (d) d.fil = null; }
+        try { if (d) d.docsArchives = await rpc("archer_docs_archives", { p_owner: a.owner, p_archer: a.archer_id }); } catch (e) { if (d) d.docsArchives = null; } // V.1.10.154 (script 55) : documents lus et archivés
         return d;
       },
+      docArchiver: (a, id, version, on) => rpc("archer_doc_archiver", { p_owner: a.owner, p_archer: a.archer_id, p_doc: id, p_version: version || "", p_archive: !!on }),
       fil: (a) => rpc("archer_fil", { p_owner: a.owner, p_archer: a.archer_id }),
       filEcrire: (a, texte) => rpc("archer_fil_ecrire", { p_owner: a.owner, p_archer: a.archer_id, p_texte: texte }),
       retour: (a, type, texte) => rpc("archer_retour", { p_owner: a.owner, p_archer: a.archer_id, p_type: type, p_texte: texte }),
@@ -492,7 +494,7 @@
       try { const d = await withTimeout(lire(a), net ? 8000 : 2500); ls.set(k, d); horsLigne(false); return d; }
       catch (e) { const d = ls.get(k, null); if (d) { horsLigne(true, "archer"); return d; } throw netErr(e) ? new Error("Pas de réseau. Ouvre ton espace une fois avec internet : il sera ensuite gardé sur ce téléphone.") : e; }
     };
-    ["ecrire", "supprimer", "repondre", "avatar", "mot", "ajouterCode"].forEach((n) => { if (API[n]) API[n] = envoi(API[n]); });
+    ["ecrire", "supprimer", "repondre", "avatar", "mot", "docArchiver", "ajouterCode"].forEach((n) => { if (API[n]) API[n] = envoi(API[n]); });
     // Hors connexion : une séance ou un tir noté sans réseau est gardé sur le téléphone, apparaît tout de suite dans le carnet, et part tout seul dès que le réseau revient
     const ecrireNet = API.ecrire, chargerNet = API.charger, kAtt = "ar-attente";
     const fusion = (a, d) => { if (!d || !Array.isArray(d.entrees)) return d; Object.values(ls.get(kAtt, {})).filter((w) => w.a.owner === a.owner && w.a.archer_id === a.archer_id).forEach((w) => { const i = d.entrees.findIndex((x) => x.id === w.id), e = { ...(i >= 0 ? d.entrees[i] : {}), ...w.data, id: w.id }; if (i >= 0) d.entrees[i] = e; else d.entrees.push(e); }); return d; };

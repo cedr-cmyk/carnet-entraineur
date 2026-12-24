@@ -1344,7 +1344,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.153", date: "2026-12-24", site: "1.10.153", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.154", date: "2026-12-24", site: "1.10.154", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -2757,8 +2757,9 @@ window.CarnetArcherUI = (API, opts = {}) => {
   // Accès direct : tir sur la cible → ligne « Tir compté » du jour dans le carnet → bilan
   // Valeurs d'un nouveau tir compté : réglage de l'archer (Paramètres), puis son dernier tir compté, puis les valeurs proposées par l'entraîneur pour sa fédération
   function tirDefaut() {
-    const P = prefs(), last = St.data.entrees.filter((x) => x.tcDistance || x.tcBlason).sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0] || {};
-    const lastT = St.data.entrees.filter((x) => x.tcTir && x.tcTir.fpv).sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0]?.tcTir || null;
+    const P = prefs(), spec = (x) => !!(x.tcTir && (x.tcTir.run || x.tcTir.campagne || x.tcTir.fl)) || ["Run-archery", "Campagne", "Fléchettes"].includes(x.tcBlason), // V.1.10.154 : un run, un parcours ou des fléchettes ne changent pas le blason proposé
+      last = St.data.entrees.filter((x) => (x.tcDistance || x.tcBlason) && !spec(x)).sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0] || {};
+    const lastT = St.data.entrees.filter((x) => x.tcTir && x.tcTir.fpv && !spec(x)).sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0]?.tcTir || null;
     const cfg = (St.data.reglagesEspace || {}).tir || {}, fed = (St.data.archer?.federations || [])[0] || "FFTA";
     const clean = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== null && v !== undefined && v !== ""));
     const q = { distance: 18, blason: "40 cm", fpv: 3, nbVolees: "", ...(fed === "FFTA" ? clean(cfg.base) : {}), ...clean((cfg.fed || {})[fed]) };
@@ -2900,7 +2901,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
       catch (err) { toast(err.message === "apercu" ? "Aperçu : c'est l'archer qui fait sa demande" : "Envoi impossible : " + err.message); } });
   }
   // Contacter le support depuis les Paramètres — l'appli prépare l'e-mail (objet « Signaler un problème », message, infos utiles) et ouvre la messagerie de l'archer
-  const SUPPORT_MAIL = "dumoulin-consulting@caramail.fr";
+  const SUPPORT_MAIL = "dumoulin-archery@caramail.fr"; // V.1.10.154
   function contactSupport() {
     const el = $("#sheet"), a = St.data.archer || {};
     el.innerHTML = `<div class="sheet-bg" data-close><form class="sheet" id="sup-f" role="dialog" aria-label="Signaler un problème"><h3>🐞 Signaler un problème</h3>
@@ -3346,11 +3347,20 @@ window.CarnetArcherUI = (API, opts = {}) => {
   if (!window.__arYt) { window.__arYt = true; document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-yt]"); if (!b) return; e.preventDefault(); e.stopPropagation(); ouvrirVideo(b.dataset.yt, b.dataset.ytT || "Vidéo"); }, true); }
   const docBtn = (d) => (d.video ? `<button type="button" class="btn" data-yt="${esc(d.video)}" data-yt-t="${esc(d.titre || "Vidéo")}">▶ Regarder</button>` : `<a class="btn" href="${BLOB}${esc(d.assetId)}" target="_blank" rel="noopener">Ouvrir</a>`);
   const docThumb = (d) => (d.video ? "▶" : (d.contentType || "").startsWith("image/") ? "IMG" : "PDF");
+  // V.1.10.154 (script 55) : document lu = archivé par l'archer ; s'il est mis à jour, il revient dans la liste (version différente)
+  const docVer = (d) => String(d.assetId || d.video || ""), docArch = (d) => { const l = St.data.docsArchives; return !!l && d.id in l && l[d.id] === docVer(d); };
+  async function docArchiver(id, on) {
+    const d = (St.data.documents || []).find((x) => x.id === id); if (!d || !API.docArchiver) return;
+    try { const l = await API.docArchiver(who(), id, docVer(d), on); St.data.docsArchives = l && typeof l === "object" ? l : { ...St.data.docsArchives }; toast(on ? "Document archivé" : "Document remis dans la liste"); render(); } catch (e) { toast("Impossible : " + e.message); }
+  }
   function vDocs() {
-    const docs = (St.data.documents || []).slice().sort((a, b) => (b.partageLe || 0) - (a.partageLe || 0));
+    const tous = (St.data.documents || []).slice().sort((a, b) => (b.partageLe || 0) - (a.partageLe || 0)), peut = !!(API.docArchiver && St.data.docsArchives) && !PREVIEW;
+    const docs = tous.filter((d) => !docArch(d)), arch = tous.filter(docArch);
+    const ligne = (d, a) => `<div class="row"${peut ? ` style="flex-wrap:wrap"` : ""}><span class="thumb">${docThumb(d)}</span><span class="main"${peut ? ` style="flex:1 1 55%"` : ""}><span class="t">${esc(d.titre || d.nomFichier)}</span>${d.description ? `<span class="m">${esc(d.description.slice(0, 140))}</span>` : ""}</span>
+      ${peut ? `<span class="bar" style="flex:1 1 100%;justify-content:flex-end;gap:8px"><button type="button" class="btn ghost" data-doc-arch="${esc(d.id)}|${a ? "0" : "1"}">${a ? "Remettre" : "Archiver ✓"}</button>${docBtn(d)}</span>` : docBtn(d)}</div>`;
     let h = `<h2 class="sec">Documents partagés par ton entraîneur</h2>`;
-    h += docs.length ? `<div class="list">${docs.map((d) => `<div class="row"><span class="thumb">${docThumb(d)}</span><span class="main"><span class="t">${esc(d.titre || d.nomFichier)}</span>${d.description ? `<span class="m">${esc(d.description.slice(0, 140))}</span>` : ""}</span>
-      ${docBtn(d)}</div>`).join("")}</div>` : `<p class="notice">Aucun document partagé pour l'instant (calendrier des concours, règlement…).</p>`;
+    h += docs.length ? `<div class="list">${docs.map((d) => ligne(d, false)).join("")}</div>` : `<p class="notice">${arch.length ? "Tu as tout lu ✓" : "Aucun document partagé pour l'instant (calendrier des concours, règlement…)."}</p>`;
+    if (arch.length) h += `<details class="ar-docs-arch" ${St.docsArchOpen ? "open" : ""}><summary class="tirline">Documents archivés (${arch.length})</summary><div class="list" style="margin-top:8px">${arch.map((d) => ligne(d, true)).join("")}</div></details>`;
     return h + `<h2 class="sec">Mes exercices</h2>` + vExos();
   }
   // Animations : résultats (si l'entraîneur les ouvre) et saisie par le chef d'équipe, essai par essai.
@@ -3472,7 +3482,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     if (t.dataset.cocmp) { St["coCmp" + t.dataset.cocmp] = t.value; render(); }
   });
   root.addEventListener("click", async (ev) => {
-    const t = ev.target.closest("[data-coouv],[data-coper],[data-coong],[data-cofil],[data-covue],[data-demande],[data-ptab],[data-an-ouv],[data-an-jeu],[data-an-saisie],[data-an-essai],[data-an-del],[data-an-garder],[data-atab],[data-who],[data-act],[data-saison],[data-entry],[data-eval],[data-arcombo],[data-rep],[data-artc],[data-artcp],[data-asub],[data-seance-ar],[data-mot-rep],[data-mot-arch],#ar-out,#ar-coach"); if (!t) return;
+    const t = ev.target.closest("[data-doc-arch],[data-coouv],[data-coper],[data-coong],[data-cofil],[data-covue],[data-demande],[data-ptab],[data-an-ouv],[data-an-jeu],[data-an-saisie],[data-an-essai],[data-an-del],[data-an-garder],[data-atab],[data-who],[data-act],[data-saison],[data-entry],[data-eval],[data-arcombo],[data-rep],[data-artc],[data-artcp],[data-asub],[data-seance-ar],[data-mot-rep],[data-mot-arch],#ar-out,#ar-coach"); if (!t) return;
     ev.stopPropagation();
     if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzAct(t); return; }
     if (t.dataset.act === "sc-saisir") { const c = (St.data?.concours || []).find((x) => x.id === t.dataset.id); if (c) scSaisir(c); return; }
@@ -3541,6 +3551,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     }
     if (t.dataset.act === "vu" || t.dataset.act === "vu-info") { const seen = new Set(lsGet(vuKey(), [])); nouvItems().forEach((x) => seen.add(x.k)); lsSet(vuKey(), [...seen]); render(); return; }
     if (t.dataset.motRep) { const [k, id] = t.dataset.motRep.split("|"); motRepondre(k, id); return; }
+    if (t.dataset.docArch) { const [id, on] = t.dataset.docArch.split("|"); St.docsArchOpen = !!document.querySelector(".ar-docs-arch")?.open; t.disabled = true; docArchiver(id, on === "1"); return; }
     if (t.dataset.motArch) { const [k, id, on] = t.dataset.motArch.split("|"); motAction(k, id, on === "1" ? "archiver" : "desarchiver"); return; }
     if (t.dataset.act === "all-ent") { St.allEnt = !St.allEnt; render(); return; }
     if (t.dataset.act === "retour-bug" || t.dataset.act === "retour-idee") { retourForm(t.dataset.act === "retour-bug" ? "bug" : "idee"); return; }
@@ -11837,7 +11848,7 @@ function supprimerArcher(a) {
   S.attributions.filter((x) => x.archerId === a.id).forEach((x) => remove("attributions", x.id));
   (S.mots || []).filter((x) => x.archerId === a.id).forEach((x) => remove("mots", x.id));
   (S.retours || []).filter((x) => x.archerId === a.id).forEach((x) => remove("retours", x.id));
-  (S.pointsTirArcher || []).filter((x) => x.id === a.id).forEach((x) => remove("pointsTirArcher", x.id));
+  (S.pointsTirArcher || []).filter((x) => x.id === a.id).forEach((x) => remove("pointsTirArcher", x.id)); remove("docsLus", a.id);
   S.concours.filter((c) => c.resultats && a.id in c.resultats).forEach((c) => { const r = { ...c.resultats }; delete r[a.id]; save("concours", c.id, { ...Object.fromEntries(Object.entries(c).filter(([k]) => k !== "id")), resultats: r }); });
   S.db.collection("carnetEntrees").where("archerId", "==", a.id).get().then((snap) => snap.docs.forEach((d) => remove("carnetEntrees", d.id))).catch(console.error);
   if (window.carnetAcces?.retirer) window.carnetAcces.retirer(null, a.id).catch(() => {});
