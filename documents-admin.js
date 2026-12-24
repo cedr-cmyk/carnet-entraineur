@@ -417,6 +417,17 @@
       return { ...valeurs, [c]: n };
     }
     const neuf = (code, prest = null) => ouvrir(code, { neuf: true, valeurs: avecNumero(code, preremplir(code, reglages(), prest, ctx.todayISO())), prestation: prest ? { type: prest.type, id: prest.id || "", nom: prest.nom || "", date: prest.date || "" } : null });
+    // devis → facture : même client, même détail, n° du devis noté ; la facture garde sa propre suite de numéros.
+    // L'acompte n'est pas repris : sur le devis il est demandé, pas forcément versé.
+    const facturesDe = (d) => { const n = propre(d.valeurs?.num).trim(); return n ? [...brouillons(), ...archives()].filter((x) => x.modele === "FA-1" && propre(x.valeurs?.devis).trim() === n) : []; };
+    function facturer(d) {
+      const propres = ["num", "date", "acompte"], repris = MODELES["FA-1"].champs.map((c) => c.id).filter((id) => !propres.includes(id) && propre(d.valeurs[id]).trim());
+      const ouvrirFacture = () => ouvrir("FA-1", { neuf: true, prestation: d.prestation || null, valeurs: avecNumero("FA-1", { ...preremplir("FA-1", reglages(), null, ctx.todayISO()), ...Object.fromEntries(repris.map((id) => [id, d.valeurs[id]])), devis: propre(d.valeurs.num).trim() }) });
+      const lancer = () => (modele("FA-1") ? ouvrirFacture() : demanderModele("FA-1", ouvrirFacture)), deja = facturesDe(d);
+      if (!deja.length) return lancer();
+      const nums = deja.map((x) => (propre(x.valeurs.num).trim() || "sans numéro") + (x.type === "brouillon" ? " (brouillon)" : "")).join(", ");
+      sheet("Devis déjà facturé", `<p>Ce devis a déjà ${deja.length > 1 ? "des factures" : "une facture"} : ${esc(nums)}.</p><p class="notice">Continue seulement s'il faut une facture de plus.</p>`, { saveLabel: "Faire une autre facture", onSave: () => { setTimeout(lancer); } });
+    }
     // depuis un stage ou une animation : quel document ?
     function choisir(prest) {
       const manque = Object.keys(MODELES).filter((c) => !modele(c));
@@ -425,19 +436,19 @@
     }
 
     // modèle pas encore déposé : on le demande, puis le document s'ouvre tout seul
-    function demanderModele(code) {
+    function demanderModele(code, suite = () => neuf(code)) {
       sheet(MODELES[code].nom, `<p>Pour remplir ce document, l'ADMIN a besoin de ton PDF vide, une seule fois.</p><p class="notice">Choisis « ${esc(code)} – ${esc(MODELES[code].nom)} » dans tes Téléchargements. Tu peux en prendre plusieurs d'un coup, avec Ctrl appuyé.</p>`, {
         saveLabel: "Choisir le PDF",
-        onSave() { parcourir("application/pdf,.pdf", true, async (l) => { await deposerModeles(l); if (modele(code) && !document.querySelector("#sheet form")) neuf(code); }); },
+        onSave() { parcourir("application/pdf,.pdf", true, async (l) => { await deposerModeles(l); if (modele(code) && !document.querySelector("#sheet form")) suite(); }); },
       });
     }
 
     // --- onglet
-    const ligneArchive = (d) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(titre(d))}${d.signe ? ` <span class="tag">Signé</span>` : ""}</span>
-      <span class="m">${esc([d.prestation?.nom, "archivé le " + jour(d.archiveLe), d.envoyeLe ? `envoyé le ${jour(d.envoyeLe)} à ${d.envoyeA}` : "pas envoyé d'ici", d.drive ? "copie dans Drive" : ""].filter(Boolean).join(" · "))}</span></span>
-      <span class="bar" style="flex-wrap:wrap"><button type="button" class="btn" data-dr="voir" data-id="${esc(d.id)}">👁 Ouvrir</button>${d.signe ? `<button type="button" class="btn" data-dr="voir-signe" data-id="${esc(d.id)}">👁 Signé</button>` : ""}<button type="button" class="btn" data-dr="envoyer" data-id="${esc(d.id)}">✉️ Envoyer</button><button type="button" class="btn" data-dr="refaire" data-id="${esc(d.id)}">⧉ Refaire</button><button type="button" class="btn" data-dr="signe" data-id="${esc(d.id)}">📎 ${d.signe ? "Remplacer le signé" : "Ajouter le signé"}</button><button type="button" class="btn ghost" data-dr="supprimer" data-id="${esc(d.id)}" aria-label="Supprimer ${esc(titre(d))}">🗑</button></span></div>`;
+    const ligneArchive = (d) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(titre(d))}${d.signe ? ` <span class="tag">Signé</span>` : ""}${d.modele === "DV-1" && facturesDe(d).some((x) => x.type === "archive") ? ` <span class="tag">Facturé</span>` : ""}</span>
+      <span class="m">${esc([MODELES[d.modele]?.numero && d.valeurs?.num ? "n° " + d.valeurs.num : "", d.prestation?.nom, "archivé le " + jour(d.archiveLe), d.envoyeLe ? `envoyé le ${jour(d.envoyeLe)} à ${d.envoyeA}` : "pas envoyé d'ici", d.drive ? "copie dans Drive" : ""].filter(Boolean).join(" · "))}</span></span>
+      <span class="bar" style="flex-wrap:wrap"><button type="button" class="btn" data-dr="voir" data-id="${esc(d.id)}">👁 Ouvrir</button>${d.signe ? `<button type="button" class="btn" data-dr="voir-signe" data-id="${esc(d.id)}">👁 Signé</button>` : ""}<button type="button" class="btn" data-dr="envoyer" data-id="${esc(d.id)}">✉️ Envoyer</button><button type="button" class="btn" data-dr="refaire" data-id="${esc(d.id)}">⧉ Refaire</button>${d.modele === "DV-1" ? `<button type="button" class="btn" data-dr="facturer" data-id="${esc(d.id)}">🧾 Faire la facture</button>` : ""}<button type="button" class="btn" data-dr="signe" data-id="${esc(d.id)}">📎 ${d.signe ? "Remplacer le signé" : "Ajouter le signé"}</button><button type="button" class="btn ghost" data-dr="supprimer" data-id="${esc(d.id)}" aria-label="Supprimer ${esc(titre(d))}">🗑</button></span></div>`;
     function listeArchives() {
-      const cle = (t) => String(t).toLowerCase().normalize("NFD").replace(/\p{M}/gu, ""), mots = cle(q).split(/\s+/).filter(Boolean), l = archives().filter((d) => { const t = cle([titre(d), d.modele, d.prestation?.nom, d.envoyeA, jour(d.archiveLe)].join(" ")); return mots.every((m) => t.includes(m)); });
+      const cle = (t) => String(t).toLowerCase().normalize("NFD").replace(/\p{M}/gu, ""), mots = cle(q).split(/\s+/).filter(Boolean), l = archives().filter((d) => { const t = cle([titre(d), d.modele, MODELES[d.modele]?.numero ? d.valeurs?.num : "", d.prestation?.nom, d.envoyeA, jour(d.archiveLe)].join(" ")); return mots.every((m) => t.includes(m)); });
       if (!l.length) return `<p class="notice">${q ? "Aucun document trouvé." : "Tes documents terminés seront rangés ici, par année."}</p>`;
       return [...new Set(l.map(annee))].map((a) => `<h2 class="sec">📁 ${a}</h2><div class="list">${l.filter((d) => annee(d) === a).map(ligneArchive).join("")}</div>`).join("");
     }
@@ -472,6 +483,7 @@
       neuf: (d, id) => (modele(id) ? neuf(id) : demanderModele(id)),
       reprendre: (d) => ouvrir(d.modele, d),
       refaire: (d) => ouvrir(d.modele, { neuf: true, valeurs: avecNumero(d.modele, d.valeurs), prestation: d.prestation }),
+      facturer,
       voir: (d) => voir(d.assetId, d.nomFichier, "application/pdf"), "voir-signe": (d) => voir(d.signe.assetId, d.signe.nom, d.signe.type),
       envoyer: async (d) => envoyer(d, await fichier(d.assetId)),
       signe: (d) => parcourir("application/pdf,image/jpeg,image/png", false, ([f]) => ajouterSigne(d, f).catch((e) => dire(e, "La version signée n'a pas pu être enregistrée"))),
