@@ -3613,7 +3613,7 @@ function viewConcoursList() {
 // puis le projette en plein écran (diaporama) ou l'imprime / l'enregistre en PDF (une diapo par page A4 paysage)
 const BAG_SECTIONS = [["couverture", "Couverture"], ["chiffres", "Chiffres clés"], ["effectifs", "Effectifs"], ["entrainements", "Entraînements"], ["concours", "Concours"],
   ["disciplines", "Disciplines et niveaux"], ["podiums", "Podiums"], ["records", "Records personnels"], ["progressions", "Progressions"], ["animations", "Animations"], ["materiel", "Matériel du club"], ["mot", "Le mot de l'entraîneur"], ["partenaires", "Nos partenaires"]];
-const BAG_DEF = ["couverture", "chiffres", "effectifs", "entrainements", "concours", "podiums", "records", "progressions", "mot", "partenaires"];
+const BAG_DEF = ["couverture", "chiffres", "effectifs", "entrainements", "concours", "podiums", "records", "progressions", "animations", "mot", "partenaires"];
 // V.1.10.99 : période du bilan au choix du club (saison sportive, année civile ou dates libres), logos des partenaires
 const bagCfg = () => { const all = prm().bilansAG || {}, c = all[S.club] || {}, pe = c.periode || {};
   return { sections: Array.isArray(c.sections) ? c.sections : BAG_DEF, noms: c.noms === "initiale" ? "initiale" : "complet", mots: all.mots || {},
@@ -3724,7 +3724,11 @@ function bagSlides(D, cfg) {
     records: () => pages("Records personnels battus", D.recs.map((x) => `<span>🏆</span><b>${esc(nm(x.aid))}</b><em>${esc(recKey(x.c, x.r))} · ${esc(cTitle(x.c))}</em><strong>${x.v} pts</strong>`), `Pas de record enregistré ${perC}.`),
     progressions: () => pages(`Les plus belles progressions <span class="bag-med">${{ extremes: "premier et dernier concours", moyennes: "moyenne du début et de la fin", meilleur: "premier concours et meilleur score" }[cfg.prog]}</span>`, D.prog.slice(0, 14).map((x) => `<span>📈</span><b>${esc(nm(x.aid))}</b><em>${esc(x.k)} · ${String(x.de).replace(".", ",")} → ${String(x.a).replace(".", ",")} pts sur ${x.n} concours</em><strong>${x.d >= 0 ? "+" : ""}${f1(x.pc)} %</strong>`), "Il faut au moins deux concours à la même distance pour mesurer une progression."),
     animations: () => { const dans = (d) => d && d >= D.P.du && d <= D.P.au, cid = S.club === "all" ? null : S.club;
-      const app = S.animations.filter((n) => dans(n.date) && (!cid || !n.clubId || n.clubId === cid)).map((n) => ({ date: n.date, nom: n.nom || "Animation", arch: (n.participants || []).filter((p) => S.archers.some((x) => x.id === p)).length, pub: (n.invites || []).length }));
+      const app = S.animations.filter((n) => dans(n.date) && (!cid || !n.clubId || n.clubId === cid)).map((n) => ({ date: n.date, nom: n.nom || "Animation", arch: (n.participants || []).filter((p) => S.archers.some((x) => x.id === p)).length, pub: (n.invites || []).length }))
+        // V.1.10.153 (script 54) : animations de Dumoulin Archery — organisées avec le club : tous les participants ; ailleurs : seulement ses archers
+        .concat((S.bagAnims || []).filter((n) => dans(n.date)).map((n) => { const org = cid ? n.clubId === cid : S.clubs.some((c) => c.id === n.clubId);
+          const siens = (n.participants || []).filter((p) => { const a = S.archers.find((x) => x.id === p); return a && (!cid || (a.clubIds || []).includes(cid)); }).length;
+          return { date: n.date, nom: n.nom || "Animation", arch: org ? n.nb : siens, pub: org ? n.public : 0 }; }).filter((n) => n.arch || n.pub));
       const ext = (cfg.animExt || []).filter((x) => dans(x.date)).map((x) => ({ date: x.date, nom: x.nom || "Animation", arch: Number(x.archers) || 0, pub: Number(x.public) || 0, hors: true }));
       const L = [...app, ...ext].sort((p, q) => p.date.localeCompare(q.date)); if (!L.length) return [];
       const tA = L.reduce((t, x) => t + x.arch, 0), tP = L.reduce((t, x) => t + x.pub, 0);
@@ -3751,6 +3755,8 @@ function viewBilanSaison() {
       S.bagVol = { ...(S.bagVol || {}), [P.key]: n }; if (S.coBilan) render();
     }).catch(() => {});
   }
+  if (!S.bagAnims && !S.bagAnimsLoad && !APP_ADMIN && !ENC() && window.carnetAnimsClub) { S.bagAnimsLoad = true;
+    window.carnetAnimsClub().then((l) => { S.bagAnims = l || []; if (S.coBilan) render(); }).catch(() => { S.bagAnims = []; }); }
   const D = bagData(P), sl = bagSlides(D, cfg);
   const nav = P.type === "saison" ? `<button class="btn" data-cosaison="-1" aria-label="Saison précédente">‹</button><b>${esc(P.label)}</b><button class="btn" data-cosaison="1" aria-label="Saison suivante" ${(S.coSaison || saisonYear()) >= saisonMaxEnd() ? "disabled" : ""}>›</button>`
     : P.type === "civile" ? `<button class="btn" data-bagan="-1" aria-label="Année précédente">‹</button><b>${esc(P.label)}</b><button class="btn" data-bagan="1" aria-label="Année suivante">›</button>` : `<b>${esc(P.label)}</b>`;
@@ -6399,7 +6405,7 @@ async function fillAcces(aid, force = false) {
   const box = $("#acc-box"); if (!box || !window.carnetAcces) return;
   if (admExterieur("archers", aid)) { // V.1.10.152 : son accès est rangé dans le carnet de son entraîneur
     const x = admExterieur("archers", aid);
-    box.innerHTML = `<span class="tirline">${esc(x.prenom || "Cet archer")} a déjà l'appli, dans le carnet ${esc(x.carnet || "de son entraîneur")}. Un nouveau code sert pour un parent ou un autre téléphone.</span>
+    box.innerHTML = `<span class="tirline">${esc(x.prenom || "Cet archer")} a déjà l'appli (${esc(x.carnet || "carnet de son entraîneur")}). Un nouveau code sert pour un parent ou un autre téléphone.</span>
       <div class="bar"><button class="btn primary" data-act="acc-invite-ext">Créer un code d'invitation</button><button class="btn" data-tab-go="comptes">👤 Voir ses comptes</button></div>`; return; }
   if (!force && accCache && accCache.aid === aid) { box.innerHTML = accCache.html; return; }
   let r; try { r = await window.carnetAcces.liste(aid); } catch (e) { box.innerHTML = `<span class="tirline">Accès indisponibles (vérifie que le script « accès des archers » a été exécuté dans Supabase).</span>`; return; }

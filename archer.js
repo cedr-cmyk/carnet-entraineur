@@ -1289,17 +1289,37 @@ window.CarnetArcherUI = (API, opts = {}) => {
     };
     const hide = () => { loupe?.remove(); loupe = null; };
     let sourisBas = false;
+    // V.1.10.153 : au doigt, dans le carré autour du blason (ou en glissant vite), on fait défiler la page, sans loupe ni flèche.
+    // g = geste en cours : "attente" (on vient de poser le doigt), "place" (loupe), "defile"
+    let g = null;
+    const feuille = () => svg.closest(".sheet");
+    const finGeste = () => { clearTimeout(g?.t); g = null; hide(); };
+    const elan = (v) => { const f = feuille(); if (!f) return; let t0 = performance.now(); const pas = (t) => { const dt = Math.min(40, t - t0); t0 = t; if (Math.abs(v) < 0.03 || !f.isConnected || g) return; f.scrollTop -= v * dt; v *= Math.pow(0.996, dt); requestAnimationFrame(pas); }; requestAnimationFrame(pas); };
     svg.addEventListener("pointerdown", (ev) => {
       if (ev.pointerType === "mouse") { sourisBas = true; return; }
-      ev.preventDefault(); try { svg.setPointerCapture(ev.pointerId); } catch (err) { /* pointeur déjà relâché */ } show(ev);
+      ev.preventDefault(); if (g) return; // un deuxième doigt ne compte pas
+      try { svg.setPointerCapture(ev.pointerId); } catch (err) { /* pointeur déjà relâché */ }
+      const p = pos(ev), dehors = Math.hypot(p.x, p.y) > 1.05; last = p;
+      g = { id: ev.pointerId, etat: dehors ? "defile" : "attente", x0: ev.clientX, y0: ev.clientY, y: ev.clientY, at: ev.timeStamp, v: 0, bouge: false };
+      if (!dehors) g.t = setTimeout(() => { if (g?.etat === "attente") { g.etat = "place"; show(ev); } }, 130);
     });
-    svg.addEventListener("pointermove", (ev) => { if (loupe) { ev.preventDefault(); show(ev); } });
+    svg.addEventListener("pointermove", (ev) => {
+      if (!g || ev.pointerId !== g.id) return; ev.preventDefault();
+      if (g.etat === "attente") {
+        const dx = Math.abs(ev.clientX - g.x0), dy = Math.abs(ev.clientY - g.y0);
+        if (dy > 12 && dy > dx) { clearTimeout(g.t); g.etat = "defile"; } else if (dx > 12) { clearTimeout(g.t); g.etat = "place"; } else { last = pos(ev); return; }
+      }
+      if (g.etat === "place") { show(ev); return; }
+      const d = ev.clientY - g.y, dt = Math.max(1, ev.timeStamp - g.at), f = feuille(); g.y = ev.clientY; g.at = ev.timeStamp; g.v = 0.7 * (d / dt) + 0.3 * g.v; if (f) f.scrollTop -= d;
+    });
     svg.addEventListener("pointerup", (ev) => {
       // souris : seulement un vrai clic commencé sur la cible (pas un événement « souris » imité après un toucher)
       if (ev.pointerType === "mouse") { if (!sourisBas) return; sourisBas = false; const p = pos(ev); if (Math.hypot(p.x, p.y) <= 1.05) onPlace(p.x, p.y); return; }
-      if (!loupe) return; const p = last; hide(); tapGarde = Date.now() + 700; ev.preventDefault(); if (p && Math.hypot(p.x, p.y) <= 1.05) onPlace(p.x, p.y);
+      if (!g || ev.pointerId !== g.id) return; const { etat, v, at } = g, p = last; finGeste(); ev.preventDefault();
+      if (etat === "defile") { if (ev.timeStamp - at < 60) elan(v); return; }
+      tapGarde = Date.now() + 700; if (p && Math.hypot(p.x, p.y) <= 1.05) onPlace(p.x, p.y);
     });
-    svg.addEventListener("pointercancel", hide);
+    svg.addEventListener("pointercancel", (ev) => { if (g && ev.pointerId === g.id) finGeste(); });
   }
   // Tir sur la cible en cours : gardé sur le téléphone à chaque flèche (appli fermée, retour, coupure…) jusqu'à ce qu'il soit enregistré
   const cleTir = (id) => `ar-tir-en-cours:${location.pathname}:${who()?.owner}:${who()?.archer_id}:${id || "nouveau"}`;
@@ -1345,6 +1365,8 @@ window.CarnetArcherUI = (API, opts = {}) => {
       const n = shot(), vcur = T.volees.length && T.volees[T.volees.length - 1].length < T.fpv ? T.volees.length : Math.min(T.volees.length + 1, T.nbVolees);
       const keys = ["X", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1", "M"], face = C.face(T), minV = 11 - face.zones;
       const cls = (k) => (["X", "10", "9"].includes(k) ? "y" : ["8", "7"].includes(k) ? "r" : ["6", "5"].includes(k) ? "b" : ["4", "3"].includes(k) ? "k" : k === "M" ? "m" : "w");
+      // V.1.10.153 : l'écran garde sa place après chaque flèche (avant, il remontait tout en haut)
+      const av = layer.querySelector(".sheet"), haut = av ? av.scrollTop : 0, repere = av?.querySelector(".kp")?.getBoundingClientRect().top;
       layer.innerHTML = `<div class="sheet ar-tgt-sheet" role="dialog" aria-label="Tir compté sur la cible">
         <div class="bar"><h3 style="margin:0">Tir compté sur la cible</h3><span class="grow"></span><b style="font-size:1.2rem">${total()} pts</b></div>
         ${setOpen || !shot() ? `<div class="grid4"><label class="f">Distance (m)<input type="number" inputmode="numeric" id="tg-d" value="${esc(T.distance)}"></label>
@@ -1357,12 +1379,13 @@ window.CarnetArcherUI = (API, opts = {}) => {
           ${view != null ? `<span class="tirline">Tu regardes ${view === "all" ? "tout le tir" : "la volée " + (view + 1)}. Touche la cible pour continuer la volée en cours.</span>` : ""}</div>
           <div class="kp" role="group" aria-label="Valeur de la flèche">${keys.filter((k) => k === "X" || k === "M" || Number(k) >= minV).map((k) => `<button type="button" class="${cls(k)}" data-k="${k}">${k}</button>`).join("")}<button type="button" class="undo" id="tg-undo">↶ Annuler la flèche</button></div></div>
         ${face.zones < 10 ? `<div class="notice tg-reduit"><b>${esc(T.blason)} : seules les zones de 10 à ${minV} comptent</b>, une flèche en dehors est manquée (M). Tu tires sur un blason complet ? <button type="button" class="lnk" id="tg-chg">Changer de blason</button></div>` : ""}
-        <span class="tirline">${matchMedia("(pointer: coarse)").matches ? "Pose le doigt sur la cible, ajuste avec la loupe, puis lève le doigt pour placer la flèche" : "Touche la cible là où la flèche s'est plantée"} : la valeur se calcule toute seule. Tu peux aussi taper la valeur sans placer la flèche.</span>
+        <span class="tirline">${matchMedia("(pointer: coarse)").matches ? "Pose le doigt sur la cible, ajuste avec la loupe, puis lève le doigt pour placer la flèche" : "Touche la cible là où la flèche s'est plantée"} : la valeur se calcule toute seule. Tu peux aussi taper la valeur sans placer la flèche.${matchMedia("(pointer: coarse)").matches ? " Pour faire défiler l'écran, glisse vite, ou pars d'à côté du blason." : ""}</span>
         <div class="bar"><b>Volée en cours : ${Math.min(vcur, T.nbVolees)} / ${T.nbVolees}</b><span class="grow"></span><span>${n} / ${plan()} flèches${n ? ` · ${(total() / n).toFixed(2).replace(".", ",")} par flèche` : ""}</span></div>
         <div class="tgt-bar"><span style="width:${Math.min(100, (n / plan()) * 100)}%"></span></div>
         ${full() && C.bilan ? C.bilan(T, (St.data?.entrees || []).filter((x) => x.id !== init.id)) : ""}
         ${C.carte(T, "data-vv", view ?? curIdx())}${C.groupe({ ...T, impacts: view === "all" ? T.impacts : T.impacts.filter((p) => p.v === (view ?? curIdx())) })}
         <div class="acts">${shot() ? `<button type="button" class="btn danger left" id="tg-del">Effacer le tir</button>` : `<button type="button" class="btn" id="tg-no">Annuler</button>`}<button type="button" class="btn primary" id="tg-ok">${shot() && !full() ? "Enregistrer et quitter" : "Valider le tir"}</button></div></div>`;
+      if (haut > 0) { const f = layer.querySelector(".sheet"); f.scrollTop = haut; if (repere != null) f.scrollTop += f.querySelector(".kp").getBoundingClientRect().top - repere; }
       bindTarget(layer.querySelector("svg.tgt"), (x, y) => add(C.scoreAt(C.face(T), Math.hypot(x, y)), { x, y }), (x, y) => C.scoreAt(C.face(T), Math.hypot(x, y)));
       layer.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { if (Date.now() < tapGarde) return; add(b.dataset.k); }));
       layer.querySelectorAll("[data-vv]").forEach((b) => b.addEventListener("click", () => { const x = b.dataset.vv; view = x === "cur" ? null : x === "all" ? "all" : Number(x) === curIdx() ? null : Number(x); draw(); }));

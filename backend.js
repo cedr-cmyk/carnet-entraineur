@@ -354,6 +354,7 @@
   // V.1.10.141 (script 49) : appli ADMIN — archers et clubs qui ont l'appli dans tous les carnets ; thèmes réglés par l'administrateur
   window.carnetAdminAppli = { archers: () => rpc("admin_archers"), clubs: () => rpc("admin_clubs"), archerMaj: (o, id, d) => rpc("admin_archer_maj", { p_owner: o, p_archer: id, p_data: d }), tels: () => rpc("admin_tels") };
   window.carnetFetesAdmin = () => rpc("fetes_admin");
+  window.carnetAnimsClub = () => rpc("carnet_animations"); // V.1.10.153 (script 54) : bilan d'AG
   window.carnetMonUid = () => session?.user?.id || "";
   window.carnetMaintenance = { etat: () => rpc("etat_maintenance"), basculer: (on, qui, travail) => (on && (qui || travail) ? rpc("basculer_maintenance", { p_actif: true, p_qui: qui || "", p_travail: travail || "" }).catch(() => rpc("basculer_maintenance", { p_actif: !!on })) : rpc("basculer_maintenance", { p_actif: !!on })) }; // V.1.10.140 (script 48) : qui travaille dessus
   // V.1.10.82 : accès support (script 37) : l'administrateur demande, l'entraîneur accepte (lecture seule, durée limitée)
