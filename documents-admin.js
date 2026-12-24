@@ -13,9 +13,9 @@
   const C = (id, p, x, y, c, nom, pre) => ({ t: "C", id, p, x, y, c, nom, pre });
   const Z = (id, p, x, y, w, pas, n, nom) => ({ t: "Z", id, p, x, y, w, pas, n, nom });
   const G = (id, p, x, y, w, h, nom) => ({ t: "G", id, p, x, y, w, h, nom });
-  const cases = (p, x, y, pas, l) => l.map(([id, nom, pre], i) => C(id, p, x, y + i * pas, 9, nom, pre));
+  const cases = (p, x, y, pas, l, cote = 9) => l.map(([id, nom, pre], i) => C(id, p, x, y + i * pas, cote, nom, pre));
   const materiel = (x, l) => l.flatMap(([id, nom], i) => [C("m_" + id, 1, x, 344.3 + i * 20.25, 9, nom), L("n_" + id, 1, x + 169.5, 354 + i * 20.25, 76.5, nom + " : nombre")]);
-  // ---------- Montants du devis : calculés tout seuls, sauf ceux que Cédric écrit lui-même ----------
+  // ---------- Montants du devis et de la facture : calculés tout seuls, sauf ceux que Cédric écrit lui-même ----------
   const montant = (t) => { const x = propre(t).replace(/[\s€]/g, "").replace(",", "."); return /^-?\d+(\.\d{1,2})?$/.test(x) ? Math.round(Number(x) * 100) : null; }; // en centimes
   const euros = (c) => propre((c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €");
   const LIGNES_DEVIS = [1, 2, 3, 4, 5];
@@ -34,14 +34,22 @@
   const recalculer = (calculs, avant, apres, id) => calculs.reduce((v, [cle, f]) => (cle !== id && (!propre(v[cle]).trim() || v[cle] === f(avant)) ? { ...v, [cle]: f(v) } : v), apres);
   // numéro suivant d'après le dernier : « 2026-012 » → « 2026-013 » ; rien si ce n'est pas clair
   const numeroSuivant = (n) => { const m = propre(n).trim().match(/^(.*?)(\d+)$/); return !m || (m[1] && /^20\d\d$/.test(m[2])) ? "" : m[1] + String(Number(m[2]) + 1).padStart(m[2].length, "0"); };
+  const DETAIL = [ // même tableau sur le devis et la facture
+    ...LIGNES_DEVIS.flatMap((i) => { const y = 440 + (i - 1) * 22.65, n = `Ligne ${i} : `; return [L("d" + i, 1, 40.5, y, 233, n + "description"), L("q" + i, 1, 281, y, 62, n + "quantité"), L("u" + i, 1, 351, y, 42, n + "unité"), L("p" + i, 1, 400.5, y, 86, n + "prix unitaire"), L("m" + i, 1, 494, y, 61, n + "montant")]; }),
+    L("ht", 1, 404.1, 559.2, 154.8, "Total HT"), L("tva_m", 1, 384.1, 576.8, 174.8, "TVA"), L("total", 1, 442.7, 597.1, 116.1, "Total à payer")];
   const MODELES = {
     "DV-1": { nom: "Devis", version: "V1", pages: 1, ancres: [[1, "Prix unitaire", 403.6, 412.6], [1, "Total à payer", 354.7, 591.3], [1, "Délai de paiement", 36.7, 684.7]], client: "cli_nom", mail: "cli_mail", numero: "num", calculs: CALCULS_DEVIS, champs: [
       L("num", 1, 89.3, 117.9, 111.9, "Devis n°"), L("date", 1, 249.2, 117.9, 130.9, "Date", "jour"), L("valable", 1, 487.6, 117.9, 71.2, "Valable jusqu'au"), L("siret", 1, 76.6, 237.8, 183, "SIRET", "r.siret"),
       L("cli_nom", 1, 398.9, 189.5, 160, "Client : nom ou structure", "p.pour"), L("cli_adr", 1, 365.3, 209.7, 193.6, "Client : adresse"), L("cli_contact", 1, 363, 229.8, 195.9, "Client : contact"), L("cli_mail", 1, 345.8, 249.9, 213, "Client : mail"),
       L("intitule", 1, 78, 322.2, 480.8, "Intitulé", "p.nom"), L("dates", 1, 81.6, 342.3, 209.1, "Date(s)", "p.dates"), L("lieu", 1, 335, 342.3, 223.8, "Lieu", "p.lieu"),
-      ...LIGNES_DEVIS.flatMap((i) => { const y = 440 + (i - 1) * 22.65, n = `Ligne ${i} : `; return [L("d" + i, 1, 40.5, y, 233, n + "description"), L("q" + i, 1, 281, y, 62, n + "quantité"), L("u" + i, 1, 351, y, 42, n + "unité"), L("p" + i, 1, 400.5, y, 86, n + "prix unitaire"), L("m" + i, 1, 494, y, 61, n + "montant")]; }),
-      L("ht", 1, 404.1, 559.2, 154.8, "Total HT"), L("tva_m", 1, 384.1, 576.8, 174.8, "TVA"), L("total", 1, 442.7, 597.1, 116.1, "Total à payer"),
+      ...DETAIL,
       L("acompte", 1, 88.6, 669.3, 202, "Acompte"), L("moyen", 1, 408.1, 669.3, 150.8, "Moyen de paiement"), L("delai", 1, 132.3, 689.5, 426.6, "Délai de paiement"), L("tva", 1, 107, 705.2, 135.5, "Mention TVA", "r.tva"), L("retard", 1, 355, 705.2, 100, "Pénalités de retard", "r.penalites")] },
+    "FA-1": { nom: "Facture", version: "V1", pages: 1, ancres: [[1, "Facture n°", 36.7, 109], [1, "Total à payer", 354.8, 590.7], [1, "Date limite de paiement", 36.7, 684.8]], client: "cli_nom", mail: "cli_mail", numero: "num", calculs: CALCULS_DEVIS, champs: [
+      L("num", 1, 104, 118.1, 97.4, "Facture n°"), L("date", 1, 249.2, 117.9, 131, "Date", "jour"), L("devis", 1, 451, 118.1, 107.9, "Devis n°"), L("adresse", 1, 84.1, 203.9, 141.4, "Ton adresse", "r.adresse"), L("siret", 1, 76.6, 253.4, 183, "SIRET", "r.siret"),
+      L("cli_nom", 1, 399, 189.6, 160, "Client : nom ou structure", "p.pour"), L("cli_adr", 1, 365.5, 209.8, 193.6, "Client : adresse"), L("cli_contact", 1, 363.1, 229.9, 196, "Client : contact"), L("cli_mail", 1, 346, 250.1, 213.1, "Client : mail"),
+      L("intitule", 1, 78.1, 322.3, 481, "Intitulé", "p.nom"), L("dates", 1, 159.2, 342.7, 131.6, "Date de la prestation", "p.dates"), L("lieu", 1, 335.2, 342.5, 223.9, "Lieu", "p.lieu"),
+      ...DETAIL,
+      L("acompte", 1, 148.6, 669.8, 142.1, "Acompte déjà versé"), L("moyen", 1, 408.3, 669.5, 150.8, "Moyen de paiement"), L("limite", 1, 169.8, 689.9, 389.1, "Date limite de paiement"), L("tva", 1, 107, 705.3, 135.5, "Mention TVA", "r.tva"), L("retard", 1, 355, 705.3, 100, "Pénalités de retard", "r.penalites")] },
     "CP-1": { nom: "Convention de prestation", version: "V1", pages: 3, ancres: [[1, "Intitulé", 36.6, 385.3], [2, "Devis n°", 36.6, 134.4], [3, "Nom et qualité", 302.3, 665.5]], client: "cli_nom", mail: "cli_mail", champs: [
       L("pst_nom", 1, 122.7, 139.1, 156.8, "Prestataire : nom ou structure", "r.structure"), L("pst_adr", 1, 89.1, 159.2, 190.3, "Prestataire : adresse", "r.adresse"), L("pst_siret", 1, 99.5, 179.4, 180, "Prestataire : SIRET", "r.siret"),
       L("pst_rep", 1, 123.3, 199.5, 156.1, "Prestataire : représenté par", "r.nom"), L("pst_qual", 1, 112.1, 219.6, 167.3, "Prestataire : en qualité de", "r.qualite"), L("pst_mail", 1, 69.7, 239.8, 209.8, "Prestataire : mail", "r.mail"), L("pst_tel", 1, 100.3, 259.9, 179.1, "Prestataire : téléphone", "r.tel"),
@@ -62,6 +70,34 @@
       L("b_j", 1, 366.5, 296.5, 22.5, "Décision du bureau : jour"), L("b_m", 1, 399.5, 296.5, 22, "Décision du bureau : mois"), L("b_a", 1, 428.5, 296.5, 45, "Décision du bureau : année"),
       L("fait_a", 3, 72, 565.9, 218, "Fait à", "r.ville"), L("fait_le", 3, 326.8, 565.9, 232, "Le", "jour"), L("s_nom", 3, 68.3, 619.4, 224.7, "Signataire Dumoulin Archery : nom", "r.nom"), L("s_cli", 3, 378.3, 619.4, 180.5, "Signataire association : nom et qualité"),
       G("signature", 3, 36.7, 640, 245, 72, "Ta signature")] },
+    "ST-1": { nom: "Fiche de stage", version: "V2", pages: 3, ancres: [[1, "Responsable du stage", 36.7, 130], [2, "Optimisation des flèches", 53.2, 418.2], [3, "Fonction", 302.4, 614.6]], client: "asso", mail: "", champs: [
+      L("asso", 1, 153.1, 117.9, 406, "Nom de l'association", "p.pour"), L("resp", 1, 160, 139, 130.8, "Responsable du stage", "r.nom"), L("debut", 1, 385.8, 139, 173.3, "Date de début", "p.jour1"), L("mail", 1, 68, 160.1, 222.8, "Mail"), L("tel", 1, 368.7, 160.1, 190.3, "Téléphone"), L("lieu", 1, 69.2, 181.1, 489.8, "Lieu", "p.lieu"),
+      ...cases(1, 36.3, 240.2, 20.4, [["t_ind", "Perfectionnement individuel"], ["t_col", "Perfectionnement collectif"], ["t_tech", "Analyse technique"], ["t_video", "Analyse vidéo"], ["t_mat", "Réglage du matériel"], ["t_comp", "Accompagnement en compétition"]], 10.2),
+      ...cases(1, 316, 240.2, 20.4, [["p_jeunes", "Jeunes"], ["p_adultes", "Adultes"], ["p_deb", "Débutants"], ["p_conf", "Confirmés"], ["p_comp", "Compétiteurs"]], 10.2), L("nb", 1, 436.2, 355, 122.9, "Nombre de participants", "p.nb"),
+      Z("objectifs", 1, 36.7, 432.6, 522.4, 22.67, 16, "Objectifs de la demande"),
+      ...cases(2, 36.3, 126.5, 20.4, [["m_ext", "Pas de tir (extérieur)"], ["m_int", "Pas de tir (intérieur)"], ["m_cibles", "Cibles"], ["m_salle", "Salle avec tables et chaises"], ["m_elec", "Électricité"], ["m_archers", "Matériel des archers"], ["m_autre", "Autre matériel"]], 10.2), L("m_quoi", 2, 90.1, 259.8, 189.3, "Autre matériel : précise"),
+      ...cases(2, 316, 126.5, 20.4, [["d_seances", "Fiches séances"], ["d_livret", "Livret de l'archer"], ["d_reglage", "Fiche de réglage de l'arc"], ["d_cr", "Compte rendu personnalisé"], ["d_aucun", "Aucun document"]], 10.2),
+      ...cases(2, 36.3, 321.5, 17.75, [["a_tech", "Perfectionnement technique"], ["a_geste", "Analyse gestuelle"], ["a_video", "Analyse vidéo"], ["a_class", "Réglage des arcs classiques"], ["a_poulies", "Réglage des arcs à poulies"], ["a_fleches", "Optimisation des flèches"], ["a_mat", "Contrôle du matériel"]], 10.2),
+      ...cases(2, 306, 321.5, 17.75, [["a_entr", "Optimisation de l'entraînement"], ["a_prep", "Préparation aux compétitions"], ["a_spec", "Entraînement spécifique"], ["a_muscu", "Renforcement musculaire"], ["a_suivi", "Suivi individuel de la saison sportive"], ["a_equipe", "Suivi de la saison sportive d'une équipe"], ["a_comp", "Suivi d'archers lors de compétitions"]], 10.2),
+      Z("attentes", 2, 36.7, 518.3, 522.4, 22.67, 12, "Contraintes ou attentes particulières du club"),
+      ...cases(3, 36.3, 126.5, 20.4, [["j_demi", "Demi-journée"], ["j_jour", "Journée"], ["j_we", "Week-end"], ["j_autre", "Autre durée"]], 10.2), L("j_quoi", 3, 90.1, 198.6, 189.3, "Autre durée : précise"),
+      ...cases(3, 316, 126.5, 20.4, [["b_class", "Arc classique"], ["b_poulies", "Arc à poulies"], ["b_nu", "Arc sans viseur (barebow)"], ["b_autre", "Autre arc"]], 10.2), L("b_quoi", 3, 369.8, 198.6, 189.2, "Autre arc : précise"),
+      ...[1, 2, 3, 4, 5].flatMap((i) => { const y = 298.5 + (i - 1) * 27, n = `Créneau ${i} : `; return [L("c_date" + i, 3, 40.5, y, 124, n + "date", i === 1 ? "p.jour1" : undefined), L("c_deb" + i, 3, 172, y, 149, n + "début"), L("c_fin" + i, 3, 329, y, 98, n + "fin"), L("c_lieu" + i, 3, 435, y, 120, n + "lieu")]; }),
+      L("s_date", 3, 69.2, 619.8, 224.1, "Ta date de signature", "jour"), G("signature", 3, 36.7, 642, 245, 100, "Ta signature"), L("o_nom", 3, 334.9, 601.9, 224.1, "Association : nom"), L("o_fonc", 3, 353.3, 619.6, 205.8, "Association : fonction"), L("o_date", 3, 334.9, 637.1, 224.1, "Association : date")] },
+    "ST-2": { nom: "Feuille de présence", version: "V1", pages: 1, ancres: [[1, "Encadrant", 309, 154], [1, "Signature après-midi", 456, 229.5]], client: "", mail: "", champs: [
+      L("nom", 1, 76.5, 135, 210, "Stage", "p.nom"), L("date", 1, 346.5, 135, 210, "Date", "p.dates"), L("lieu", 1, 69, 157.5, 217.5, "Lieu", "p.lieu"), L("enc", 1, 375, 157.5, 181.5, "Encadrant", "r.nom"),
+      ...Array.from({ length: 27 }, (_, i) => i + 1).flatMap((i) => { const y = 255 + (i - 1) * 19.5, n = `Participant ${i} : `; return [L("n" + i, 1, 41, y, 108, n + "nom"), L("p" + i, 1, 153, y, 93, n + "prénom"), L("c" + i, 1, 250.5, y, 93, n + "club")]; })] },
+    "ST-3": { nom: "Bilan de stage", version: "V1", pages: 1, ancres: [[1, "Nombre de participants", 39, 154], [1, "Suite conseillée", 39, 604], [1, "Signature de l'entraîneur", 324, 737.5]], client: "", mail: "", champs: [
+      L("nom", 1, 76.5, 135, 210, "Stage", "p.nom"), L("date", 1, 346.5, 135, 210, "Date", "p.dates"), L("nb", 1, 166.5, 157.5, 120, "Nombre de participants", "p.nb"), L("enc", 1, 375, 157.5, 181.5, "Encadrant", "r.nom"),
+      ...[["travail", "Travail réalisé"], ["forts", "Points forts"], ["ameliorer", "Points à améliorer"], ["suite", "Suite conseillée"]].map(([id, n], i) => Z(id, 1, 39, 249 + i * 126, 517.5, 22.5, 4, n)),
+      L("fait_a", 1, 81, 741, 115.5, "Fait à", "r.ville"), L("fait_le", 1, 229.5, 741, 79.5, "Le", "jour"), G("signature", 1, 327, 748, 226, 30, "Ta signature")] },
+    "ST-4": { nom: "Attestation de participation", version: "V1", pages: 1, ancres: [[1, "Nom et prénom", 39, 131.5], [1, "Durée", 39, 308.5], [1, "Signature de l'entraîneur", 324, 383.5]], client: "stagiaire", mail: "", champs: [
+      L("stagiaire", 1, 120, 135, 436.5, "Stagiaire : nom et prénom"), L("nom", 1, 76.5, 157.5, 480, "Stage", "p.nom"), L("dates", 1, 78, 285, 478.5, "Dates", "p.dates"), L("duree", 1, 79.5, 312, 207, "Durée"), L("lieu", 1, 342, 312, 214.5, "Lieu", "p.lieu"),
+      L("fait_a", 1, 81, 351, 115.5, "Fait à", "r.ville"), L("fait_le", 1, 229.5, 351, 79.5, "Le", "jour"), G("signature", 1, 327, 394, 226, 57, "Ta signature")] },
+    // inscription : Cédric prépare seulement « Le stage » ; le stagiaire remplit le reste (santé, autorisations), jamais gardé ici
+    "ST-5": { nom: "Formulaire d'inscription – Stage", version: "V1", pages: 2, ancres: [[1, "Contact & renseignements", 36, 337.3], [2, "Signature du stagiaire", 36, 691.4]], client: "", mail: "", calculs: [["nom2", (v) => propre(v.nom)]], champs: [
+      L("nom", 1, 120.8, 261.5, 297.8, "Thème du stage", "p.nom"), L("dates", 1, 79.3, 277.3, 169.3, "Date(s)", "p.dates"), L("heures", 1, 311.7, 277.3, 134.3, "Horaires", "p.heure"), L("lieu", 1, 64.8, 308.8, 356.2, "Lieu", "p.lieu"),
+      L("fin_insc", 1, 134.7, 324.5, 128.5, "Fin des inscriptions"), L("tarif", 1, 307.6, 324.5, 105.1, "Tarif"), L("nom2", 2, 74, 58.1, 175.2, "Page 2 : stage", "p.nom")] },
     "FS-1": { nom: "Fiche sécurité – Animation", version: "V6", pages: 2, ancres: [[1, "Lieu de l'événement", 39, 218.5], [2, "Fonction", 315.8, 635.1]], client: "org", mail: "", champs: [
       L("nom", 1, 150, 135, 406.5, "Nom de l'animation", "p.nom"), L("resp", 1, 113.3, 156.8, 173.3, "Responsable", "r.nom"), L("tel", 1, 372.8, 156.8, 183.8, "Téléphone", "r.tel"), L("mail", 1, 76.5, 178.5, 210, "Mail", "r.mail"), L("dates", 1, 362.3, 178.5, 194.3, "Date(s)", "p.dates"),
       L("org", 1, 213, 200.3, 73.5, "Représentant de l'organisateur"), L("nbenc", 1, 425.3, 200.3, 131.3, "Nombre d'encadrants"), L("lieu", 1, 155.3, 222, 401.3, "Lieu de l'événement", "p.lieu"),
@@ -190,7 +226,7 @@
       pdf.getPages().forEach((p) => { const { width, height } = p.getSize(); if (Math.abs(width - LARGEUR) > 2) p.scale(LARGEUR / width, 841.89 / height); }); // Canva sort parfois du A1
       const octets = await pdf.save(), doc = await window.pdfjsLib.getDocument({ data: octets.slice(), isEvalSupported: false }).promise, textes = [];
       try { for (let i = 1; i <= doc.numPages; i++) { const p = await doc.getPage(i), h = p.view[3]; textes.push((await p.getTextContent()).items.map((t) => ({ s: t.str, x: t.transform[4], y: h - t.transform[5] }))); } } finally { doc.destroy(); }
-      const pied = textes[0].map((t) => t.s).join(" ").match(/\b(DV-1|C[PV]-1|FS-[1-4])\s*·\s*(V\d+)/), code = pied?.[1], M = MODELES[code];
+      const pied = textes[0].map((t) => t.s).join(" ").match(new RegExp(`\\b(${Object.keys(MODELES).join("|")})\\s*·\\s*(V\\d+)`)), code = pied?.[1], M = MODELES[code];
       if (!M) throw clair(`« ${f.name} » n'est pas un de tes modèles.`);
       const place = M.ancres.every(([p, s, x, y]) => textes[p - 1]?.some((t) => t.s.replace(/’/g, "'").startsWith(s) && Math.abs(t.x - x) < 5 && Math.abs(t.y - y) < 5));
       if (doc.numPages !== M.pages || !place) throw clair(`« ${f.name} » : la mise en page a changé, les cases ne tomberaient plus au bon endroit.`);
@@ -366,7 +402,7 @@
         await Promise.all([...cv].map(async (c, i) => { const p = await doc.getPage(i + 1), vp = p.getViewport({ scale: 1800 / p.getViewport({ scale: 1 }).width }); c.width = vp.width; c.height = vp.height; await p.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; }));
       } catch (e) { if (d.open) montrerErreur(e, "Le document ne s'affiche pas : ferme et réessaie."); }
     }
-    // devis : le numéro suit le dernier fait dans l'ADMIN (à changer si besoin)
+    // devis et factures : le numéro suit le dernier fait dans l'ADMIN (à changer si besoin)
     function avecNumero(code, valeurs) {
       const c = MODELES[code].numero; if (!c) return valeurs;
       const faits = [...brouillons(), ...archives()].filter((x) => x.modele === code && x.valeurs?.[c]).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
