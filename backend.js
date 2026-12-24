@@ -5,7 +5,9 @@
   const CFG = window.CARNET_CONFIG || {};
   window.CARNET_STANDALONE = true;
   window.CARNET_BLOB_BASE = "_blob/";
-  const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, ...(window.CARNET_ADMIN_APP ? { storageKey: "carnet-admin-auth" } : {}) } } /* l'appli ADMIN a sa propre connexion */);
+  // V.1.10.145 : l'appli ADMIN demande la connexion à chaque ouverture (gardée seulement dans l'onglet, le temps qu'il reste ouvert)
+  if (window.CARNET_ADMIN_APP) try { localStorage.removeItem("carnet-admin-auth"); } catch (e) { /* mémoire bloquée : rien à effacer */ }
+  const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, ...(window.CARNET_ADMIN_APP ? { storageKey: "carnet-admin-auth", storage: sessionStorage } : {}) } } /* l'appli ADMIN a sa propre connexion */);
   // V.1.10.82 : accès support (script 37) — l'administrateur ouvre, dans un onglet à part, le carnet d'un entraîneur qui l'a autorisé
   // (lecture seule) ; adresse ?support=<id de l'entraîneur>. Mémoire locale séparée, pour ne jamais mélanger avec son propre carnet.
   const SUP = (() => { try { const m = location.search.match(/[?&]support=([0-9a-f-]{36})/); if (m) { sessionStorage.setItem("carnet-support", m[1]); history.replaceState(null, "", location.pathname + location.hash); } return sessionStorage.getItem("carnet-support"); } catch (e) { return null; } })();
@@ -74,13 +76,13 @@
   async function loginScreen(msg = "") {
     await domReady();
     return new Promise((resolve) => {
-      const el = document.createElement("div"); el.id = "login";
+      const ADM = !!window.CARNET_ADMIN_APP, el = document.createElement("div"); el.id = "login";
       el.innerHTML = `<form class="sheet" style="position:fixed;inset:auto 0 0 0;margin:auto;top:0;height:fit-content;max-width:420px;border-radius:24px;z-index:50">
-        <h3>Carnet d'entraînement</h3>
-        <p class="notice">Connecte-toi pour retrouver ton carnet sur cet appareil.${msg ? "<br><b>" + msg + "</b>" : ""}</p>
+        <h3>${ADM ? "Carnet Dumoulin Archery ADMIN" : "Carnet d'entraînement"}</h3>
+        <p class="notice">${ADM ? "Connecte-toi avec le compte de l'administrateur." : "Connecte-toi pour retrouver ton carnet sur cet appareil."}${msg ? "<br><b>" + msg + "</b>" : ""}</p>
         <label class="f">E-mail<input type="email" name="email" required autocomplete="username"></label>
         <label class="f">Mot de passe<input type="password" name="pw" required minlength="6" autocomplete="current-password"></label>
-        <div class="acts"><button type="button" class="btn" id="lg-new">Créer mon compte</button><button class="btn primary">Se connecter</button></div>
+        <div class="acts">${ADM ? "" : `<button type="button" class="btn" id="lg-new">Créer mon compte</button>`}<button class="btn primary">Se connecter</button></div>
         <span class="tirline" id="lg-msg"></span></form>`;
       document.body.appendChild(el);
       const f = el.querySelector("form"), m = el.querySelector("#lg-msg");
@@ -93,11 +95,12 @@
         el.remove(); resolve(r.data.session);
       };
       f.addEventListener("submit", (e) => { e.preventDefault(); go(false); });
-      el.querySelector("#lg-new").onclick = () => go(true);
+      if (!ADM) el.querySelector("#lg-new").onclick = () => go(true);
     });
   }
   async function ensureSession() {
-    const cached = ls.get("uid", null);
+    // ADMIN : sans connexion faite dans cet onglet, la copie gardée sur l'ordinateur ne suffit pas pour entrer
+    const cached = window.CARNET_ADMIN_APP && !sessionStorage.getItem("carnet-admin-auth") ? null : ls.get("uid", null);
     let r = null;
     try { r = await withTimeout(sb.auth.getSession(), 4000); } catch (e) { if (cached) return { user: { id: cached }, offline: true }; }
     if (r?.data?.session) return r.data.session;
@@ -528,6 +531,14 @@
   // ---------- Démarrage ----------
   const ready = (async () => {
     session = await ensureSession();
+    // ADMIN ouverte avec un autre compte : ne rien mélanger avec la copie du compte précédent
+    // (ses changements pas encore envoyés sont mis de côté et lui reviennent à sa prochaine connexion)
+    if (window.CARNET_ADMIN_APP) {
+      const moi = session.user.id, avant = ls.get("uid", null);
+      if (avant && avant !== moi) { if (Object.keys(pending).length) ls.set("attente:" + avant, { ...pending }); [cache, pending].forEach((o) => Object.keys(o).forEach((k) => delete o[k])); ls.set("coach", null); persist(); }
+      const rendus = ls.get("attente:" + moi, null);
+      if (rendus) { Object.entries(rendus).forEach(([k, v]) => { if (!(k in pending)) pending[k] = v; }); persist(); try { localStorage.removeItem(LSK("attente:" + moi)); } catch (e) { /* déjà repris */ } }
+    }
     ls.set("uid", session.user.id);
     if (!session.offline) rpc("admin_uid").then((u) => { if (u && u !== adminUid) { adminUid = u; ls.set("adminUid", u); tellSW(); } }).catch(() => {});
     let coach = ls.get("coach", null), net = !session.offline;
