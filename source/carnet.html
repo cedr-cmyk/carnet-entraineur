@@ -2189,7 +2189,7 @@ async function chargerNouv() {
   try {
     const snap = await S.db.collection("carnetEntrees").where("saisiParArcher", "==", true).get();
     nouvCache = { at: Date.now(), entries: snap.docs.map((d) => ({ id: d.id, ...d.data() })), enCours: false };
-    if (!vuMap()._debut) setParam({ vuSeancesJson: JSON.stringify({ ...vuMap(), _debut: Date.now() - 14 * 864e5 }) });
+    if (!vuMap()._debut && window.carnetRecu?.() !== false) setParam({ vuSeancesJson: JSON.stringify({ ...vuMap(), _debut: Date.now() - 14 * 864e5 }) });
     if (S.tab === "archers" && !S.archer && !S.seance) render(); else renderTabs();
   } catch (e) { nouvCache.enCours = false; console.error(e); }
 }
@@ -8811,7 +8811,7 @@ function setParam(obj) {
   const merge = (a, b) => { const o = { ...(a || {}) }; Object.entries(b).forEach(([k, v]) => { o[k] = v && typeof v === "object" && !Array.isArray(v) ? merge(o[k], v) : v; }); return o; };
   if (cur) { Object.assign(cur, merge(cur, obj)); patch("parametres", "general", obj); }
   else if (!S.loaded.parametres) return; // paramètres pas encore chargés : ne jamais écraser ceux qui sont enregistrés
-  else { const data = merge(P_DEF, obj); S.parametres.push({ id: "general", ...data }); save("parametres", "general", data); }
+  else { S.parametres.push({ id: "general", ...merge({}, obj) }); patch("parametres", "general", obj); } // jamais de fiche vide par-dessus celle en ligne (V.1.10.155)
   applyParams();
 }
 // Fédération proposée pour un tir : celle de l'archer s'il n'en a qu'une, sinon celle du club, sinon FFTA

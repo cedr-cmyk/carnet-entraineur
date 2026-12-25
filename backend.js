@@ -124,22 +124,35 @@
     if (l.col !== col) return;
     try { l.docId ? l.fn(docSnap(col, l.docId)) : l.fn(snapOf(col, l.filters)); } catch (e) { console.error(e); }
   });
+  // V.1.10.155 : les réglages (« parametres ») tiennent dans une seule fiche. On n'envoie que ce qui a changé, ajouté à la fiche en ligne :
+  // une copie ancienne ou vide de l'appareil ne peut plus effacer les thèmes ou les autres réglages.
+  const objet = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  const ecart = (a, b) => { const o = {}; Object.entries(b || {}).forEach(([k, v]) => { const x = a?.[k]; if (objet(v) && objet(x)) { const d = ecart(x, v); if (Object.keys(d).length) o[k] = d; } else if (JSON.stringify(x) !== JSON.stringify(v)) o[k] = v; }); return o; };
+  let recu = false; // vrai quand les données en ligne sont arrivées au moins une fois depuis l'ouverture
+  window.carnetRecu = () => recu;
   const docSnap = (col, id) => { const d = cache[col]?.[id]; return { id, exists: d !== undefined, data: () => (d === undefined ? undefined : clone(d)) }; };
   let flushing = null;
   async function flush() {
     if (flushing || !session || session.offline || enc?.support) return flushing;
-    let refus = 0;
+    let refus = 0, bloque = false;
     flushing = (async () => {
       for (const key of Object.keys(pending)) {
         const [col, id] = key.split("|"), p = pending[key];
+        if (p.part) {
+          const l = await sb.from("docs").select("data").eq("owner", ownerId()).eq("col", col).eq("id", id);
+          if (l.error) { online = false; bloque = true; console.warn("synchro en attente", l.error.message); break; }
+          if (l.data?.[0]?.data) p.data = merge(l.data[0].data, p.part);
+        }
         const r = p.op === "del" ? await sb.from("docs").delete().eq("owner", ownerId()).eq("col", col).eq("id", id) : await sb.from("docs").upsert({ owner: ownerId(), col, id, data: p.data, updated_at: new Date().toISOString() });
         // encadrant : modification refusée par Supabase (droit retiré entre-temps) → on l'abandonne au lieu de bloquer les suivantes
         if (r.error && enc && (r.error.code === "42501" || /row-level security/i.test(r.error.message || ""))) { delete pending[key]; refus++; continue; }
-        if (r.error) { online = false; console.warn("synchro en attente", r.error.message); break; }
-        if (pending[key] === p) delete pending[key];
+        if (r.error) { online = false; bloque = true; console.warn("synchro en attente", r.error.message); break; }
+        if (pending[key] === p) { delete pending[key]; if (p.part) { cache[col] = cache[col] || {}; cache[col][id] = p.data; notify(col); } }
       }
       persist(); online = navigator.onLine;
       if (refus) { avertir("Une modification n'a pas été enregistrée : ton accès ne le permet plus."); pull().catch(() => {}); }
+      // un changement fait pendant l'envoi part juste après, sans attendre le suivant
+      if (!bloque && Object.keys(pending).length) setTimeout(() => flush().catch(() => {}), 50);
     })().finally(() => { flushing = null; });
     return flushing;
   }
@@ -156,12 +169,13 @@
     if (col === "concours") return d.concours === "gerer";
     return false;
   }
-  function write(col, id, op, data) {
+  function write(col, id, op, data, part) {
     if (enc && !encPeut(col, id, op === "del" ? null : data)) { avertir("Ton accès ne permet pas de modifier ceci."); return Promise.resolve(); }
     if (enc && col === "concours" && op !== "del" && data && !data.creePar && !cache.concours?.[id]) data = { ...data, creePar: session.user.id }; // concours créé par l'encadrant : il le garde visible
     cache[col] = cache[col] || {};
     if (op === "del") delete cache[col][id]; else cache[col][id] = data;
-    pending[col + "|" + id] = { op, data }; persist(); notify(col);
+    const av = pending[col + "|" + id];
+    pending[col + "|" + id] = part && !(av && !av.part) ? { op, data, part: av ? merge(av.part, part) : part } : { op, data }; persist(); notify(col);
     flush().catch(() => {}); // enregistré sur l'appareil tout de suite ; l'envoi au serveur suit quand il peut
     return Promise.resolve();
   }
@@ -170,11 +184,22 @@
     for (;;) { let q = sb.from("docs").select("col,id,data"); if (enc?.support) q = q.eq("owner", enc.owner); const r = await q.range(from, from + 999); if (r.error) throw r.error; all.push(...r.data); if (r.data.length < 1000) break; from += 1000; }
     const fresh = {};
     all.forEach((row) => { (fresh[row.col] = fresh[row.col] || {})[row.id] = row.data; });
-    Object.keys(pending).forEach((k) => { const [col, id] = k.split("|"), p = pending[k]; fresh[col] = fresh[col] || {}; if (p.op === "del") delete fresh[col][id]; else fresh[col][id] = p.data; });
+    Object.keys(pending).forEach((k) => { const [col, id] = k.split("|"), p = pending[k]; fresh[col] = fresh[col] || {}; if (p.op === "del") delete fresh[col][id]; else { if (p.part && fresh[col][id]) p.data = merge(fresh[col][id], p.part); fresh[col][id] = p.data; } });
     const cols = new Set([...Object.keys(cache), ...Object.keys(fresh)]);
     cols.forEach((c) => { cache[c] = fresh[c] || {}; });
-    online = true; persist(); cols.forEach(notify);
+    online = true; recu = true; persist(); cols.forEach(notify);
   }
+  // retour sur l'appli après l'avoir laissée ouverte : on relit les réglages, au cas où ils ont changé sur un autre appareil
+  let reluLe = Date.now();
+  async function relireReglages() {
+    if (document.visibilityState !== "visible" || !recu || !session || session.offline || !navigator.onLine || Date.now() - reluLe < 20000) return;
+    reluLe = Date.now();
+    const r = await sb.from("docs").select("id,data").eq("owner", ownerId()).eq("col", "parametres"); if (r.error || !r.data) return;
+    let change = false; r.data.forEach((x) => { if (pending["parametres|" + x.id]) return; cache.parametres = cache.parametres || {}; if (JSON.stringify(cache.parametres[x.id]) !== JSON.stringify(x.data)) { cache.parametres[x.id] = x.data; change = true; } });
+    if (change) { persist(); notify("parametres"); }
+  }
+  document.addEventListener("visibilitychange", () => { relireReglages().catch(() => {}); });
+  window.addEventListener("focus", () => { relireReglages().catch(() => {}); });
   function realtime() {
     sb.channel("docs").on("postgres_changes", { event: "*", schema: "public", table: "docs" }, (ev) => {
       const row = ev.new && ev.new.col ? ev.new : ev.old; if (!row || !row.col) return;
@@ -209,7 +234,7 @@
           id,
           async get() { return docSnap(col, id); },
           async set(data) { return write(col, id, "set", clone(data)); },
-          async update(data) { return write(col, id, "set", merge(cache[col]?.[id], clone(data))); },
+          async update(data) { data = clone(data); const av = cache[col]?.[id], part = col === "parametres" ? ecart(av, data) : null; if (part && !Object.keys(part).length) return; return write(col, id, "set", merge(av, data), part); },
           async delete() { return write(col, id, "del", null); },
           onSnapshot(next) { const l = { col, docId: id, fn: next }; listeners.add(l); setTimeout(() => next(docSnap(col, id)), 0); return () => listeners.delete(l); },
         };

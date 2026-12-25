@@ -1344,7 +1344,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.154", date: "2026-12-24", site: "1.10.154", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.155", date: "2026-12-25", site: "1.10.155", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -4439,7 +4439,7 @@ async function chargerNouv() {
   try {
     const snap = await S.db.collection("carnetEntrees").where("saisiParArcher", "==", true).get();
     nouvCache = { at: Date.now(), entries: snap.docs.map((d) => ({ id: d.id, ...d.data() })), enCours: false };
-    if (!vuMap()._debut) setParam({ vuSeancesJson: JSON.stringify({ ...vuMap(), _debut: Date.now() - 14 * 864e5 }) });
+    if (!vuMap()._debut && window.carnetRecu?.() !== false) setParam({ vuSeancesJson: JSON.stringify({ ...vuMap(), _debut: Date.now() - 14 * 864e5 }) });
     if (S.tab === "archers" && !S.archer && !S.seance) render(); else renderTabs();
   } catch (e) { nouvCache.enCours = false; console.error(e); }
 }
@@ -11061,7 +11061,7 @@ function setParam(obj) {
   const merge = (a, b) => { const o = { ...(a || {}) }; Object.entries(b).forEach(([k, v]) => { o[k] = v && typeof v === "object" && !Array.isArray(v) ? merge(o[k], v) : v; }); return o; };
   if (cur) { Object.assign(cur, merge(cur, obj)); patch("parametres", "general", obj); }
   else if (!S.loaded.parametres) return; // paramètres pas encore chargés : ne jamais écraser ceux qui sont enregistrés
-  else { const data = merge(P_DEF, obj); S.parametres.push({ id: "general", ...data }); save("parametres", "general", data); }
+  else { S.parametres.push({ id: "general", ...merge({}, obj) }); patch("parametres", "general", obj); } // jamais de fiche vide par-dessus celle en ligne (V.1.10.155)
   applyParams();
 }
 // Fédération proposée pour un tir : celle de l'archer s'il n'en a qu'une, sinon celle du club, sinon FFTA
