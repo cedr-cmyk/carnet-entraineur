@@ -1344,7 +1344,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.157", date: "2026-12-26", site: "1.10.157", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.158", date: "2026-12-26", site: "1.10.158", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -4210,6 +4210,13 @@ function viewRemplir() {
   if (!drErreur) chargerRemplir().catch((e) => { console.error(e); drErreur = true; }).then(() => { if (S.tab === "remplir") render(); });
   return drErreur ? `<div class="empty"><h3>📝 Conventions et fiches</h3><p>Cette page n'a pas pu se charger : vérifie le réseau.</p><button type="button" class="btn primary" data-dr-recharger>Réessayer</button></div>` : `<p class="notice">Chargement…</p>`;
 }
+// documents d'une prestation (brouillons et archives), dans la fiche du stage ou de l'animation ; remplis dès que documents-admin.js est chargé
+function drDocs(type, id) {
+  if (!DR) chargerRemplir().then(() => DR.docsDe, (e) => { console.error(e); return () => `<p class="notice">Les documents n'ont pas pu se charger : vérifie le réseau, puis rouvre cette page.</p>`; })
+    .then((docsDe) => document.querySelectorAll("[data-dr-docs]").forEach((n) => { n.innerHTML = docsDe(n.dataset.drDocs, n.dataset.id); }));
+  return `<div data-dr-docs="${type}" data-id="${esc(id)}">${DR ? DR.docsDe(type, id) : ""}</div>`;
+}
+const drBrouillons = (p) => (APP_ADMIN ? (S.docsRemplis || []).filter((d) => d.type === "brouillon" && d.prestation?.id && d.prestation.type === p.type && d.prestation.id === p.id).length : 0);
 const drPour = (p) => chargerRemplir().then(() => DR.choisir(p)).catch((e) => { console.error(e); toast("Impossible d'ouvrir les documents : vérifie le réseau"); });
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-dr-stage],[data-dr-anim],[data-dr-recharger]"); if (!t) return;
@@ -9719,15 +9726,15 @@ const stageStatut = (k) => (STAGE_STATUTS.find((x) => x[0] === k) || STAGE_STATU
 const estSeanceStage = (s) => clubStage(s.clubId) || s.groupe === "Stage personnalisé";
 const fmtPeriode = (d, f) => (!d ? "Pas encore de date" : f && f !== d ? `du ${fmtDateL(d)} au ${fmtDateL(f)}` : fmtDateL(d));
 function prestStages() {
-  return [...S.stages.map((s) => ({ type: "stage", attr: `data-stage="${esc(s.id)}"`, nom: s.nom || "Stage", date: s.date || "", fin: s.dateFin || s.date || "", heure: s.heure || "", lieu: s.lieu || "", pour: s.pour || "", detail: s.public || "", nb: s.nb || 0, statut: s.statut || "confirme" })),
+  return [...S.stages.map((s) => ({ type: "stage", id: s.id, attr: `data-stage="${esc(s.id)}"`, nom: s.nom || "Stage", date: s.date || "", fin: s.dateFin || s.date || "", heure: s.heure || "", lieu: s.lieu || "", pour: s.pour || "", detail: s.public || "", nb: s.nb || 0, statut: s.statut || "confirme" })),
     ...S.seances.filter(estSeanceStage).map((s) => ({ type: "stage", seance: true, attr: `data-seance="${esc(s.id)}"`, nom: s.theme || "Stage", date: s.date || "", fin: s.date || "", heure: s.heure || "", lieu: s.lieu || "", pour: clubName(s.clubId), detail: "", nb: (s.presents || []).length || (s.date >= todayISO() ? (s.invites || []).length : 0), statut: "confirme" }))];
 }
-const prestAnims = () => S.animations.map((a) => ({ type: "anim", attr: `data-anim="${esc(a.id)}"`, nom: a.nom || "Animation", date: a.date || "", fin: a.date || "", heure: "", lieu: a.lieu || "", pour: club(a.clubId)?.nom || "", detail: "", nb: (a.participants || []).length, statut: "confirme" }));
+const prestAnims = () => S.animations.map((a) => ({ type: "anim", id: a.id, attr: `data-anim="${esc(a.id)}"`, nom: a.nom || "Animation", date: a.date || "", fin: a.date || "", heure: "", lieu: a.lieu || "", pour: club(a.clubId)?.nom || "", detail: "", nb: (a.participants || []).length, statut: "confirme" }));
 const prestPassee = (p) => !!p.fin && p.fin < todayISO();
 const prestQuand = (p) => (p.date && p.date < todayISO() && !prestPassee(p) ? "en cours" : animJ(p.date));
 function prestRow(p) {
-  const quand = p.statut === "annule" ? "" : prestQuand(p);
-  return `<button type="button" class="row" ${p.attr}><span class="thumb">${p.type === "stage" ? "🏹" : "🎯"}</span><span class="main"><span class="t">${esc(p.nom)} <span class="tag">${p.type === "stage" ? "Stage" : "Animation"}</span>${p.type === "stage" && p.statut !== "confirme" ? ` <span class="tag">${esc(stageStatut(p.statut))}</span>` : ""}</span>
+  const quand = p.statut === "annule" ? "" : prestQuand(p), nB = drBrouillons(p);
+  return `<button type="button" class="row" ${p.attr}><span class="thumb">${p.type === "stage" ? "🏹" : "🎯"}</span><span class="main"><span class="t">${esc(p.nom)} <span class="tag">${p.type === "stage" ? "Stage" : "Animation"}</span>${p.type === "stage" && p.statut !== "confirme" ? ` <span class="tag">${esc(stageStatut(p.statut))}</span>` : ""}${nB ? ` <span class="tag">📝 ${nB} brouillon${nB > 1 ? "s" : ""}</span>` : ""}</span>
     <span class="m">${esc([fmtPeriode(p.date, p.fin), p.heure, p.lieu].filter(Boolean).join(" · "))}</span>
     <span class="m">${esc([p.pour, p.detail, p.nb ? `${p.nb} participant${p.nb > 1 ? "s" : ""}` : "", p.seance ? "séance du carnet" : ""].filter(Boolean).join(" · "))}</span></span>${quand ? `<span class="pill">${esc(quand)}</span>` : ""}</button>`;
 }
@@ -9764,6 +9771,7 @@ function stageProchainCard() {
 function formStage(s = null) {
   const val = (k) => esc(s?.[k] ?? "");
   sheet(s ? "Modifier le stage" : "Nouveau stage", `
+    ${s && APP_ADMIN ? `${drDocs("stage", s.id)}<div class="bar"><button type="button" class="btn" data-dr-stage="${esc(s.id)}">📝 Remplir un document pour ce stage</button></div>` : ""}
     <label class="f" for="sg-nom">Nom du stage<input type="text" id="sg-nom" name="nom" maxlength="120" value="${val("nom")}" placeholder="Ex. Stage perfectionnement arc classique"></label>
     <div class="grid2"><label class="f" for="sg-deb">Premier jour<input type="date" id="sg-deb" name="date" value="${val("date")}"></label>
       <label class="f" for="sg-fin">Dernier jour (si plusieurs jours)<input type="date" id="sg-fin" name="dateFin" value="${val("dateFin")}"></label></div>
@@ -9775,7 +9783,6 @@ function formStage(s = null) {
       <label class="f" for="sg-nb">Nombre de participants<input type="number" inputmode="numeric" min="0" max="999" id="sg-nb" name="nb" value="${val("nb")}"></label></div>
     <label class="f" for="sg-st">Où en est-il ?<select id="sg-st" name="statut">${STAGE_STATUTS.map(([k, l]) => `<option value="${k}" ${(s?.statut || "confirme") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label class="f" for="sg-notes">Programme et notes<textarea id="sg-notes" name="notes" rows="5" maxlength="5000">${val("notes")}</textarea></label>
-    ${s && APP_ADMIN ? `<div class="bar"><button type="button" class="btn" data-dr-stage="${esc(s.id)}">📝 Remplir un document pour ce stage</button></div>` : ""}
     <span class="tirline">Seulement pour toi : les archers ne voient pas ce stage.</span>`, {
     onSave(fd) {
       const txt = (k) => String(fd.get(k) || "").trim(), nom = txt("nom"), date = txt("date"), dateFin = txt("dateFin"), nb = Number(fd.get("nb")) || 0;
@@ -9799,6 +9806,7 @@ function viewAnimation(a) {
   let jeux = a.jeux || [], ars = animArchers(a), vue = S.animVue && (S.animVue === "total" || jeux.some((j) => j.id === S.animVue)) ? S.animVue : (jeux[0]?.id || "total");
   let h = `<div class="bar"><button class="btn ghost" data-act="anim-back">← ${S.prestVue === "animations" ? "Animations" : "Prestations"}</button><span class="grow"></span>${prm().animCode ? `<button class="btn" data-act="${ptsVus() ? "anim-verrou" : "anim-ouvrir"}" aria-label="${ptsVus() ? "Reverrouiller les points" : "Voir les points"}">${ptsVus() ? "🔓" : "🔒"}</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-lien">🔗 Lien et QR</button><button class="btn" data-act="anim-cibles">🎯 Cibles</button>` : ""}<button class="btn" data-act="anim-print">🖨 Imprimer</button><button class="btn" data-act="anim-geant">📺 Classement géant</button>${S.canWrite ? `<button class="btn" data-act="anim-refaire">⧉ Refaire</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-equipes">Équipes${animEquipes(a).length ? ` (${animEquipes(a).length})` : ""}</button><button class="btn" data-act="anim-edit">Modifier</button>${APP_ADMIN ? `<button type="button" class="btn" data-dr-anim="${esc(a.id)}">📝 Documents</button>` : ""}` : ""}</div>
     <h2 class="sec" style="margin:4px 0 2px">${esc(a.nom || "Animation")}</h2><p class="tirline" style="margin:0 0 10px">${esc([fmtDateL(a.date), a.lieu, club(a.clubId)?.nom, a.parEquipe ? `${a.parEquipe} archers par équipe` : "", a.fleches ? `${a.fleches} flèches par archer et par jeu` : ""].filter(Boolean).join(" · "))}${a.partage ? " · ouverte aux archers participants" : ""}</p>`
+    + (APP_ADMIN ? drDocs("anim", a.id) : "")
     + (S.canWrite ? animPrete(a) : "")
     + (S.canWrite && (a.saisieChefs === false || (a.date || "") <= todayISO()) ? animControleCard(a) : "")
     + (S.canWrite && a.saisieChefs !== false && animEquipes(a).length ? `<div class="bar an-qrbar"><b>📱 QR de saisie</b>${animEquipes(a).map((e) => `<button type="button" class="btn" data-anqr="${esc(e.id)}">${esc(e.nom)}</button>`).join("")}</div>` : "")

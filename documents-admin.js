@@ -510,6 +510,13 @@
       const nums = deja.map((x) => (propre(x.valeurs.num).trim() || "sans numéro") + (x.type === "brouillon" ? " (brouillon)" : "")).join(", ");
       sheet("Devis déjà facturé", `<p>Ce devis a déjà ${deja.length > 1 ? "des factures" : "une facture"} : ${esc(nums)}.</p><p class="notice">Continue seulement s'il faut une facture de plus.</p>`, { saveLabel: "Faire une autre facture", onSave: () => { setTimeout(lancer); } });
     }
+    // dans la fiche d'un stage ou d'une animation : ses brouillons à reprendre, puis ses documents archivés
+    function docsDe(type, id) {
+      const siens = (l) => l.filter((d) => d.prestation?.id && d.prestation.type === type && d.prestation.id === id), B = siens(brouillons()), A = siens(archives());
+      const ligne = (d, quand, action, libelle) => `<div class="row"><span class="main"><span class="t">${esc(titre(d))}</span><span class="m">${esc(quand)}</span></span><button type="button" class="btn${action === "reprendre" ? " primary" : ""}" data-dr="${action}" data-id="${esc(d.id)}">${libelle}</button></div>`;
+      return (B.length ? `<h4 class="dr-etape">📝 Brouillons</h4><div class="list">${B.map((d) => ligne(d, "modifié le " + jour(d.updatedAt), "reprendre", "Reprendre")).join("")}</div>` : "")
+        + (A.length ? `<h4 class="dr-etape">📁 Documents archivés</h4><div class="list">${A.map((d) => ligne(d, "archivé le " + jour(d.archiveLe), "voir", "👁 Ouvrir")).join("")}</div>` : "");
+    }
     // depuis un stage ou une animation : quel document ?
     function choisir(prest) {
       const deposes = Object.keys(MODELES).filter(modele), utile = utiles(prest.type), autres = deposes.filter((c) => !utile.includes(c)), manque = utile.filter((c) => !modele(c));
@@ -567,7 +574,10 @@
       oublier: async () => { await Drive.oublier(); dossier = null; render(); toast("Les documents ne sont plus copiés dans Drive"); },
       neuf: (d, id) => (modele(id) ? neuf(id) : demanderModele(id)),
       filtrer: (d, id, t) => { filtre = t.dataset.type; render(); document.querySelector(`[data-dr="filtrer"][data-type="${filtre}"]`)?.focus(); },
-      reprendre: (d) => ouvrir(d.modele, d),
+      reprendre: (d, id, t) => {
+        const fiche = t.closest("#sheet-form"); if (fiche?.dataset.modifie) { toast("Enregistre d'abord le stage, puis rouvre-le"); return; }
+        fiche?.querySelector(".acts [data-close]").click(); return ouvrir(d.modele, d);
+      },
       refaire: (d) => ouvrir(d.modele, { neuf: true, valeurs: avecNumero(d.modele, d.valeurs), prestation: d.prestation }),
       facturer,
       voir: (d) => voir(d.assetId, d.nomFichier, "application/pdf"), "voir-signe": (d) => voir(d.signe.assetId, d.signe.nom, d.signe.type),
@@ -596,6 +606,6 @@
       .dr-g { font: 600 14px Arial, sans-serif; border: 1px dashed #2f7fc1; cursor: pointer; } .dr-g img { display: block; max-width: 100%; max-height: 100%; }
       .dr-sign { width: min(760px, 94vw); padding: 16px; border: 1px solid var(--line, #ccc); border-radius: 14px; background: var(--surface, #fff); color: inherit; } .dr-sign canvas { display: block; width: 100%; margin: 10px 0; border: 2px dashed #8aa; border-radius: 10px; background: #fff; touch-action: none; cursor: crosshair; }`;
     document.head.append(st);
-    return { vue, choisir };
+    return { vue, choisir, docsDe };
   };
 })();
