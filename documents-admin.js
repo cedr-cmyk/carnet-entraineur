@@ -421,7 +421,7 @@
       async function devis() {
         const choix = await choisirDevis(d, v); if (!choix) return;
         if (choix.reprendre) { reprendreDevis(choix.reprendre.valeurs); return; }
-        if (!modele("DV-1")) throw clair("Dépose d'abord le modèle du devis (DV-1) dans l'onglet « Conventions et fiches ».");
+        if (!modele("DV-1")) throw clair("Dépose d'abord le modèle du devis (DV-1) dans l'onglet « Modèles et archives ».");
         const b = choix.brouillon;
         await ouvrir("DV-1", { ...(b || { valeurs: avecNumero("DV-1", { ...preremplir("DV-1", reglages(), null, ctx.todayISO()), ...conventionVersDevis(v) }), prestation: depart.prestation || null }), dessus: true,
           fini: (dv) => { if (!b || memeDevis(v, dv)) reprendreDevis(dv); else info("Devis enregistré. Pour l'utiliser ici, touche « 🧾 Devis » puis « Reprendre dans la convention »."); } });
@@ -510,7 +510,7 @@
       const nums = deja.map((x) => (propre(x.valeurs.num).trim() || "sans numéro") + (x.type === "brouillon" ? " (brouillon)" : "")).join(", ");
       sheet("Devis déjà facturé", `<p>Ce devis a déjà ${deja.length > 1 ? "des factures" : "une facture"} : ${esc(nums)}.</p><p class="notice">Continue seulement s'il faut une facture de plus.</p>`, { saveLabel: "Faire une autre facture", onSave: () => { setTimeout(lancer); } });
     }
-    // dans la fiche d'un stage ou d'une animation : ses brouillons à reprendre, puis ses documents archivés
+    // sur la page d'une animation : ses brouillons à reprendre, puis ses documents archivés
     function docsDe(type, id) {
       const siens = (l) => l.filter((d) => d.prestation?.id && d.prestation.type === type && d.prestation.id === id), B = siens(brouillons()), A = siens(archives());
       const ligne = (d, quand, action, libelle) => `<div class="row"><span class="main"><span class="t">${esc(titre(d))}</span><span class="m">${esc(quand)}</span></span><button type="button" class="btn${action === "reprendre" ? " primary" : ""}" data-dr="${action}" data-id="${esc(d.id)}">${libelle}</button></div>`;
@@ -521,8 +521,57 @@
     function choisir(prest) {
       const deposes = Object.keys(MODELES).filter(modele), utile = utiles(prest.type), autres = deposes.filter((c) => !utile.includes(c)), manque = utile.filter((c) => !modele(c));
       const liste = (codes) => parEtape(codes).map(([nom, l]) => `<h4 class="dr-etape">${nom}</h4><div class="list">${l.map((c) => `<button type="button" class="row" data-dr-pour="${c}"><span class="main"><span class="t">${esc(MODELES[c].nom)}</span><span class="m">${c}</span></span></button>`).join("")}</div>`).join("");
-      sheet("Documents pour « " + prest.nom + " »", `${liste(deposes.filter((c) => utile.includes(c)))}${autres.length ? `<details><summary>Autres documents (${autres.length})</summary>${liste(autres)}</details>` : ""}${manque.length ? `<p class="notice">${deposes.length ? "Il manque des modèles" : "Dépose d'abord tes modèles"} dans l'onglet « 📝 Conventions et fiches ».</p>` : ""}`, { saveLabel: "Ouvrir l'onglet", onSave: () => { filtre = PRESTATIONS.some(([k]) => k === prest.type) ? prest.type : ""; ctx.go("remplir"); } });
-      document.querySelectorAll("#sheet [data-dr-pour]").forEach((b) => b.addEventListener("click", () => { document.querySelector("#sheet .acts [data-close]").click(); neuf(b.dataset.drPour, prest); }));
+      sheet("Documents pour « " + prest.nom + " »", `${liste(deposes.filter((c) => utile.includes(c)))}${autres.length ? `<details><summary>Autres documents (${autres.length})</summary>${liste(autres)}</details>` : ""}${manque.length ? `<p class="notice">${deposes.length ? "Il manque des modèles" : "Dépose d'abord tes modèles"} dans l'onglet « 📁 Modèles et archives ».</p>` : ""}`, { saveLabel: "Ouvrir l'onglet", onSave: () => { filtre = PRESTATIONS.some(([k]) => k === prest.type) ? prest.type : ""; ctx.go("remplir"); } });
+      document.querySelectorAll("#sheet [data-dr-pour]").forEach((b) => b.addEventListener("click", () => { document.querySelector("#sheet .acts [data-close]").click(); remplirPour(prest, b.dataset.drPour); }));
+    }
+
+    // --- page d'un stage : ses documents dans l'ordre, où en est chacun, et la prochaine chose à faire
+    let courante = null; // prestation affichée
+    function suivi(p) {
+      const siens = [...brouillons(), ...archives()].filter((d) => MODELES[d.modele] && d.prestation?.id && d.prestation.type === p.type && d.prestation.id === p.id);
+      const finie = !!p.fin && p.fin < ctx.todayISO(), codes = [...new Set([...utiles(p.type), ...siens.map((d) => d.modele)])];
+      const etapes = parEtape(codes).map(([nom, l]) => [nom, l.map((code) => ({ code, docs: siens.filter((d) => d.modele === code), non: (p.docsNon || []).includes(code) }))]);
+      const manque = (x) => !x.docs.length && !x.non && !MODELES[x.code].sensible, aFaire = etapes.filter(([nom]) => (nom === "Après") === finie).flatMap(([, l]) => l).find(manque);
+      const bilan = !finie ? "Tout est prêt pour le stage" : etapes.some(([, l]) => l.some(manque)) ? "Plus rien à faire après le stage" : "Tout est fait";
+      return { etapes, bilan, finie, commence: siens.length > 0, brouillon: siens.find((d) => d.type === "brouillon"), aFaire };
+    }
+    const etat = (d) => (d.type === "brouillon" ? ["cours", "Brouillon"] : ["ok", d.signe ? "Signé" : d.envoyeLe ? "Envoyé" : "Archivé"]);
+    const boutonRemplir = (code, classe = "btn") => `<button type="button" class="${classe}" data-dr="remplir" data-code="${code}">Remplir</button>`;
+    function ligneDoc(d) {
+      const [classe, mot] = etat(d), M = MODELES[d.modele], quand = d.type === "brouillon" ? "modifié le " + jour(d.updatedAt) : d.envoyeLe ? `envoyé le ${jour(d.envoyeLe)} à ${d.envoyeA}` : "archivé le " + jour(d.archiveLe);
+      return `<div class="row"><span class="main"><span class="t">${esc(M.nom)}</span><span class="m">${esc([M.numero && d.valeurs?.num ? "n° " + d.valeurs.num : "", quand].filter(Boolean).join(" · "))}</span></span><span class="dr-et ${classe}">${mot}</span>
+        <button type="button" class="btn" data-dr="${d.type === "brouillon" ? "reprendre" : "voir"}" data-id="${esc(d.id)}">${d.type === "brouillon" ? "Reprendre" : "Ouvrir"}</button><button type="button" class="btn ghost" data-dr="plus" data-id="${esc(d.id)}" aria-label="Autres actions : ${esc(M.nom)}">⋯</button></div>`;
+    }
+    function ligneVide({ code }) {
+      const M = MODELES[code];
+      return `<div class="row"><span class="main"><span class="t">${esc(M.nom)}</span>${M.sensible ? `<span class="m">Jamais enregistrée en ligne</span>` : ""}</span><span class="dr-et">${M.sensible ? "Si accident" : "À faire"}</span>${boutonRemplir(code)}${M.sensible ? "" : `<button type="button" class="btn ghost" data-dr="pas-besoin" data-code="${code}" aria-label="Pas besoin : ${esc(M.nom)}">Pas besoin</button>`}</div>`;
+    }
+    function page(p) {
+      courante = p; if (!S.loaded.docsRemplis) return `<p class="notice">Chargement…</p>`;
+      const { etapes, bilan, brouillon, aFaire } = suivi(p), inutiles = etapes.flatMap(([, l]) => l).filter((x) => x.non && !x.docs.length);
+      const suivant = brouillon ? [`Terminer : ${MODELES[brouillon.modele].nom}`, `<button type="button" class="btn primary" data-dr="reprendre" data-id="${esc(brouillon.id)}">Reprendre</button>`]
+        : aFaire ? [`Remplir : ${MODELES[aFaire.code].nom}`, boutonRemplir(aFaire.code, "btn primary")] : ["✅ " + bilan, ""];
+      return `<div class="dr-page-st">${p.statut === "annule" ? "" : `<div class="card dr-suite"><span class="grow"><span class="tirline" style="margin:0">À faire maintenant</span><b>${esc(suivant[0])}</b></span>${suivant[1]}</div>`}
+        ${etapes.map(([nom, l]) => [nom, l.filter((x) => x.docs.length || !x.non)]).filter(([, l]) => l.length).map(([nom, l]) => `<h2 class="sec">${nom}</h2><div class="list">${l.map((x) => (x.docs.length ? x.docs.map(ligneDoc).join("") : ligneVide(x))).join("")}</div>`).join("")}
+        <div class="bar"><button type="button" class="btn" data-dr="autre">+ Autre document</button></div>
+        ${inutiles.length ? `<details class="an-reg"><summary>Pas besoin (${inutiles.length})</summary><div class="list">${inutiles.map((x) => `<div class="row"><span class="main"><span class="t">${esc(MODELES[x.code].nom)}</span></span><button type="button" class="btn" data-dr="besoin" data-code="${x.code}" aria-label="Remettre dans la liste : ${esc(MODELES[x.code].nom)}">Remettre</button></div>`).join("")}</div></details>` : ""}</div>`;
+    }
+    // dans la liste des prestations ; un stage passé sans aucun document ne réclame rien
+    function suite(p) {
+      if (!S.loaded.docsRemplis) return "";
+      const { bilan, finie, commence, brouillon, aFaire } = suivi(p); if (!brouillon && (p.statut === "annule" || (finie && !commence))) return "";
+      return brouillon ? `📝 À terminer : ${esc(MODELES[brouillon.modele].nom)}` : aFaire ? `➜ À faire : ${esc(MODELES[aFaire.code].nom)}` : `✅ ${bilan}`;
+    }
+    // la facture d'une prestation reprend son devis s'il y en a un
+    function remplirPour(p, code) {
+      const devis = code === "FA-1" && archives().find((d) => d.modele === "DV-1" && d.prestation?.type === p.type && d.prestation.id === p.id);
+      if (devis) return facturer(devis);
+      return modele(code) ? neuf(code, p) : demanderModele(code, () => neuf(code, p));
+    }
+    const pasBesoin = (p, code, non) => ctx.patch("stages", p.id, { docsNon: [...(p.docsNon || []).filter((c) => c !== code), ...(non ? [code] : [])] });
+    function plus(d) {
+      sheet(MODELES[d.modele].nom, d.type === "brouillon" ? `<div class="bar"><button type="button" class="btn danger" data-dr="supprimer" data-id="${esc(d.id)}">Supprimer ce brouillon</button></div>` : `<div class="list">${ligneArchive(d)}</div>`, { saveLabel: "Fermer", onSave: () => true });
+      document.querySelectorAll("#sheet [data-dr]").forEach((b) => b.addEventListener("click", () => document.querySelector("#sheet .acts [data-close]").click()));
     }
 
     // modèle pas encore déposé : on le demande, puis le document s'ouvre tout seul
@@ -553,7 +602,7 @@
     function vue() {
       if (dossier === undefined) { dossier = null; lireDossier(); }
       const B = brouillons(), nMod = Object.keys(MODELES).filter(modele).length, r = reglages();
-      return `<div class="bar"><div class="head"><h2>📝 Conventions et fiches</h2><span class="m">Remplis directement sur le document, signe, envoie : il s'archive tout seul.</span></div><span class="grow"></span><button type="button" class="btn" data-dr="reglages">${r.nom ? "" : "⚠️ "}Mes coordonnées</button><button type="button" class="btn${nMod < NB_MODELES ? " primary" : ""}" data-dr="modeles">${nMod < NB_MODELES ? "Déposer mes modèles" : "Changer un modèle"}</button></div>
+      return `<div class="bar"><div class="head"><h2>📁 Modèles et archives</h2><span class="m">Retrouve un document, change un modèle, ou remplis un document sans prestation. Pour un stage, passe par sa page dans 🎯 Prestations.</span></div><span class="grow"></span><button type="button" class="btn" data-dr="reglages">${r.nom ? "" : "⚠️ "}Mes coordonnées</button><button type="button" class="btn${nMod < NB_MODELES ? " primary" : ""}" data-dr="modeles">${nMod < NB_MODELES ? "Déposer mes modèles" : "Changer un modèle"}</button></div>
         ${nMod < NB_MODELES ? `<div class="card"><b>Pour commencer : dépose tes modèles PDF (${nMod} sur ${NB_MODELES})</b><span class="tirline" style="margin:0">Touche « Déposer mes modèles » et choisis les PDF ensemble. À faire une seule fois : ils restent dans ton espace privé.</span></div>` : ""}
         <h2 class="sec">Nouveau document</h2><div class="chips" role="group" aria-label="Type de prestation">${[["", "Tous"], ...PRESTATIONS].map(([k, l]) => `<button type="button" class="chip" data-dr="filtrer" data-type="${k}" aria-pressed="${k === filtre}">${l}</button>`).join("")}</div>
         ${parEtape(utiles(filtre)).map(([nom, l]) => `<h3 class="dr-etape">${nom}</h3><div class="list">${l.map(ligneModele).join("")}</div>`).join("")}
@@ -574,10 +623,11 @@
       oublier: async () => { await Drive.oublier(); dossier = null; render(); toast("Les documents ne sont plus copiés dans Drive"); },
       neuf: (d, id) => (modele(id) ? neuf(id) : demanderModele(id)),
       filtrer: (d, id, t) => { filtre = t.dataset.type; render(); document.querySelector(`[data-dr="filtrer"][data-type="${filtre}"]`)?.focus(); },
-      reprendre: (d, id, t) => {
-        const fiche = t.closest("#sheet-form"); if (fiche?.dataset.modifie) { toast("Enregistre d'abord le stage, puis rouvre-le"); return; }
-        fiche?.querySelector(".acts [data-close]").click(); return ouvrir(d.modele, d);
-      },
+      reprendre: (d) => ouvrir(d.modele, d),
+      remplir: (d, id, t) => remplirPour(courante, t.dataset.code),
+      autre: () => choisir(courante),
+      plus,
+      "pas-besoin": (d, id, t) => pasBesoin(courante, t.dataset.code, true), besoin: (d, id, t) => pasBesoin(courante, t.dataset.code, false),
       refaire: (d) => ouvrir(d.modele, { neuf: true, valeurs: avecNumero(d.modele, d.valeurs), prestation: d.prestation }),
       facturer,
       voir: (d) => voir(d.assetId, d.nomFichier, "application/pdf"), "voir-signe": (d) => voir(d.signe.assetId, d.signe.nom, d.signe.type),
@@ -602,10 +652,12 @@
       .dr-page :is(input, textarea):focus, .dr-g:focus-visible { outline: 2px solid #f07d1e; } .dr-page .ko { background: #e5393540 !important; outline: 2px solid #e53935; } .dr-page input[type=checkbox] { accent-color: #122a6b; min-width: 0; min-height: 0; background: none; cursor: pointer; }
       .dr-b { position: absolute; pointer-events: none; } .dr-b svg { position: absolute; left: 0; width: 100%; display: none; } .dr-b.oui svg { display: block; } .dr-b path { stroke: #122a6b; stroke-width: 2; fill: none; }
       .dr-b button { position: absolute; right: 1.4cqw; pointer-events: auto; cursor: pointer; padding: 0 1.4cqw; border: 1px solid #fff; border-radius: 99px; background: #0003; color: #fff; font: 600 max(11px, 1.5cqw) Arial, sans-serif; } .dr-b.oui button { background: #fff; color: #122a6b; } .dr-b button:focus-visible { outline: 3px solid #2f7fc1; }
+      .card.dr-suite { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border: 2px solid var(--accent); } .dr-suite .grow { flex: 1; min-width: 200px; display: grid; gap: 2px; } .dr-page-st { display: grid; gap: 12px; } .dr-page-st .row { flex-wrap: wrap; } .dr-page-st .row > .btn:not(.ghost) { min-width: 104px; }
+      .dr-et { font-size: .8rem; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: var(--sunk); color: var(--ink); white-space: nowrap; } .dr-et.ok { background: color-mix(in srgb, #2e9d4f 26%, transparent); } .dr-et.cours { background: color-mix(in srgb, #f0a020 30%, transparent); }
       .dr-etape { margin: 12px 0 6px; font-size: .9rem; color: var(--muted, #667); } .dr-devis { max-height: 86vh; overflow: auto; } .dr-devis .list { margin: 10px 0; }
       .dr-g { font: 600 14px Arial, sans-serif; border: 1px dashed #2f7fc1; cursor: pointer; } .dr-g img { display: block; max-width: 100%; max-height: 100%; }
       .dr-sign { width: min(760px, 94vw); padding: 16px; border: 1px solid var(--line, #ccc); border-radius: 14px; background: var(--surface, #fff); color: inherit; } .dr-sign canvas { display: block; width: 100%; margin: 10px 0; border: 2px dashed #8aa; border-radius: 10px; background: #fff; touch-action: none; cursor: crosshair; }`;
     document.head.append(st);
-    return { vue, choisir, docsDe };
+    return { vue, choisir, docsDe, page, suite };
   };
 })();

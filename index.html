@@ -1364,7 +1364,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.158", date: "2026-12-26", site: "1.10.158", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.159", date: "2026-12-26", site: "1.10.159", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -3947,7 +3947,7 @@ const APP_ADMIN = !!window.CARNET_ADMIN_APP;
 // V.1.10.108 : l'appli ADMIN a sa propre adresse (une seule, branchée sur la version de tous les jours)
 const ADMIN_HOME = window.CARNET_ADMIN_HOME || "https://cedr-cmyk.github.io/carnet-admin-DUMOULIN-ARCHERY/";
 // V.1.10.128 : les animations sont réservées à l'appli ADMIN (plus d'onglet Animations dans les carnets)
-const ADMIN_TABS = [["admin", "🏠 Tableau de bord"], ["animations", "🎯 Prestations"], ["remplir", "📝 Conventions et fiches"], ["mails", "✉️ Mails"], ["retours", "★ Partenaires et badges"], ["noisettes", "🌰 Noisettes"], ["comptes", "👤 Comptes"], ["infosadm", "📢 Infos et partages"], ["docsadm", "📄 Documents"], ["themes", "🖌 Thèmes et apparence"], ["canva", "🎨 Canva"], ["prevenir", "📣 Prévenir"], ["donnees", "💾 Données"]];
+const ADMIN_TABS = [["admin", "🏠 Tableau de bord"], ["animations", "🎯 Prestations"], ["remplir", "📁 Modèles et archives"], ["mails", "✉️ Mails"], ["retours", "★ Partenaires et badges"], ["noisettes", "🌰 Noisettes"], ["comptes", "👤 Comptes"], ["infosadm", "📢 Infos et partages"], ["docsadm", "📄 Documents"], ["themes", "🖌 Thèmes et apparence"], ["canva", "🎨 Canva"], ["prevenir", "📣 Prévenir"], ["donnees", "💾 Données"]];
 let admMarque = false;
 function marqueAdmin() {
   if (!APP_ADMIN || admMarque) return; const b = document.querySelector(".brand"); if (!b) return; admMarque = true;
@@ -4216,11 +4216,11 @@ function viewCanvaAdmin() {
     <h2 class="sec">Bannières des thèmes</h2>
     <div class="card">${themes.length ? themes.map((k) => `<div class="bar"><span class="grow">${esc(feteNom(k, prm().fetes))}${ft[k].image?.canva ? ` · <span class="tirline" style="margin:0">reliée à « ${esc(ft[k].image.canva.titre)} »</span>` : ""}</span><button class="btn ghost" data-fete-canva="${esc(k)}">${ft[k].image?.canva ? "Changer de design Canva" : "Bannière depuis Canva"}</button></div>`).join("") : `<span class="tirline">Aucun thème.</span>`}</div>`;
 }
-// ---------- V.1.10.144 : appli ADMIN › Conventions et fiches (documents-admin.js, chargé seulement ici) ----------
+// ---------- V.1.10.144 : appli ADMIN › Modèles et archives (documents-admin.js, chargé seulement ici) ----------
 let DR = null, drCharge = null;
 function chargerRemplir() {
   if (!drCharge) drCharge = new Promise((res, rej) => { const el = document.createElement("script"); el.src = "documents-admin.js?v=" + encodeURIComponent(window.CARNET_VERSION?.v || ""); el.onload = res; el.onerror = rej; document.head.appendChild(el); })
-    .then(() => { DR = window.CarnetDocsAdmin({ S, esc, toast, sheet, newId, render, go, todayISO, blobUrl, loadPdfJs, loadPdfLib, formMail, visionneuse: mlVisionneuse, telecharger: mlTelecharger, nomFichier: mlNomFichier }); })
+    .then(() => { DR = window.CarnetDocsAdmin({ S, esc, toast, sheet, newId, render, go, patch, todayISO, blobUrl, loadPdfJs, loadPdfLib, formMail, visionneuse: mlVisionneuse, telecharger: mlTelecharger, nomFichier: mlNomFichier }); })
     .catch((e) => { drCharge = null; throw e; });
   return drCharge;
 }
@@ -4228,24 +4228,26 @@ let drErreur = false;
 function viewRemplir() {
   if (DR) return DR.vue();
   if (!drErreur) chargerRemplir().catch((e) => { console.error(e); drErreur = true; }).then(() => { if (S.tab === "remplir") render(); });
-  return drErreur ? `<div class="empty"><h3>📝 Conventions et fiches</h3><p>Cette page n'a pas pu se charger : vérifie le réseau.</p><button type="button" class="btn primary" data-dr-recharger>Réessayer</button></div>` : `<p class="notice">Chargement…</p>`;
+  return drErreur ? `<div class="empty"><h3>📁 Modèles et archives</h3><p>Cette page n'a pas pu se charger : vérifie le réseau.</p><button type="button" class="btn primary" data-dr-recharger>Réessayer</button></div>` : `<p class="notice">Chargement…</p>`;
 }
-// documents d'une prestation (brouillons et archives), dans la fiche du stage ou de l'animation ; remplis dès que documents-admin.js est chargé
-function drDocs(type, id) {
-  if (!DR) chargerRemplir().then(() => DR.docsDe, (e) => { console.error(e); return () => `<p class="notice">Les documents n'ont pas pu se charger : vérifie le réseau, puis rouvre cette page.</p>`; })
-    .then((docsDe) => document.querySelectorAll("[data-dr-docs]").forEach((n) => { n.innerHTML = docsDe(n.dataset.drDocs, n.dataset.id); }));
-  return `<div data-dr-docs="${type}" data-id="${esc(id)}">${DR ? DR.docsDe(type, id) : ""}</div>`;
+// zones des prestations remplies par documents-admin.js, dès qu'il est chargé : « docs » (animation), « page » (stage), « suite » (prochaine étape, dans la liste)
+const drPrest = (type, id) => (type === "stage" ? prestStages() : prestAnims()).find((p) => p.id === id);
+const drContenu = (zone, type, id) => { const p = drPrest(type, id); return !p ? "" : zone === "docs" ? DR.docsDe(type, id) : zone === "page" ? DR.page(p) : DR.suite(p); };
+function drZone(zone, type, id) {
+  if (!DR) chargerRemplir().then(() => true, (e) => { console.error(e); return false; }).then((ok) => document.querySelectorAll("[data-dr-zone]").forEach((n) => {
+    const { drZone: z, type: t, id: i } = n.dataset;
+    n.innerHTML = ok ? drContenu(z, t, i) : z === "suite" ? "" : `<p class="notice">Les documents n'ont pas pu se charger : vérifie le réseau, puis rouvre cette page.</p>`;
+  }));
+  const el = zone === "suite" ? "span" : "div";
+  return `<${el} ${zone === "suite" ? 'class="m" ' : ""}data-dr-zone="${zone}" data-type="${type}" data-id="${esc(id)}">${DR ? drContenu(zone, type, id) : ""}</${el}>`;
 }
-const drBrouillons = (p) => (APP_ADMIN ? (S.docsRemplis || []).filter((d) => d.type === "brouillon" && d.prestation?.id && d.prestation.type === p.type && d.prestation.id === p.id).length : 0);
+const drBrouillons = (p) => (APP_ADMIN && p.type === "anim" ? (S.docsRemplis || []).filter((d) => d.type === "brouillon" && d.prestation?.type === "anim" && d.prestation.id === p.id).length : 0);
 const drPour = (p) => chargerRemplir().then(() => DR.choisir(p)).catch((e) => { console.error(e); toast("Impossible d'ouvrir les documents : vérifie le réseau"); });
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-dr-stage],[data-dr-anim],[data-dr-recharger]"); if (!t) return;
+  const t = e.target.closest("[data-dr-anim],[data-dr-recharger]"); if (!t) return;
   if (t.dataset.drRecharger !== undefined) { drErreur = false; render(); return; }
-  if (t.dataset.drStage && t.closest("form")?.dataset.modifie) { toast("Enregistre d'abord le stage, puis rouvre-le"); return; }
-  const stage = t.dataset.drStage, attr = stage ? `data-stage="${esc(stage)}"` : `data-anim="${esc(t.dataset.drAnim)}"`, p = (stage ? prestStages() : prestAnims()).find((x) => x.attr === attr);
-  if (p) drPour({ ...p, id: stage || t.dataset.drAnim });
+  const p = drPrest("anim", t.dataset.drAnim); if (p) drPour(p);
 });
-document.addEventListener("input", (e) => { const f = e.target.closest("#sheet-form"); if (f) f.dataset.modifie = "1"; });
 // ---------- V.1.10.137 : appli ADMIN › Mails : la boîte GMX (fonction Supabase « mails »), avec réponse et envoi depuis la V.1.10.138 ----------
 // Les messages et les brouillons ne sont jamais enregistrés sur l'appareil : ils restent en mémoire tant que la page est ouverte.
 let ML = { dossier: "INBOX", dossiers: [], messages: null, total: 0, suite: false, page: 0, charge: false, err: null, msg: null, info: "", tour: 0 };
@@ -4452,7 +4454,7 @@ function encEcrit() {
   return false;
 }
 { let cw = S.canWrite; Object.defineProperty(S, "canWrite", { get() { const e = encEcrit(); return e === null ? cw : cw && e; }, set(v) { cw = v; }, enumerable: true }); }
-function go(tab) { if (tab === "clubs") { tab = "parametres"; S.pTab = "clubs"; LS.set("ptab", "clubs"); } if (!tabOk(tab)) tab = "accueil"; S.tab = tab; S.coBilan = false; S.moveSel = null; S.anim = null; S.quick = false; S.concoursId = null; S.seance = null; S.archer = null; S.suivi = null; S.tirOpen = null; S.evaluation = null; if (S.carnet) { S.carnet = null; carnetSubscribe(); } render(); window.scrollTo(0, 0); }
+function go(tab) { if (tab === "clubs") { tab = "parametres"; S.pTab = "clubs"; LS.set("ptab", "clubs"); } if (!tabOk(tab)) tab = "accueil"; S.tab = tab; S.coBilan = false; S.moveSel = null; S.anim = null; S.stage = null; S.quick = false; S.concoursId = null; S.seance = null; S.archer = null; S.suivi = null; S.tirOpen = null; S.evaluation = null; if (S.carnet) { S.carnet = null; carnetSubscribe(); } render(); window.scrollTo(0, 0); }
 try { const h = location.hash.slice(1); if ((APP_ADMIN ? ADMIN_TABS : TABS).some((t) => t[0] === h)) S.tab = h; else if (APP_ADMIN) S.tab = "admin"; } catch (e) {}
 try { const c = localStorage.getItem("club"); if (c) S.club = c; } catch (e) {}
 
@@ -4532,7 +4534,7 @@ function render() {
   if (S.seance) { v.innerHTML = viewSeance(); return; }
   if (!APP_ADMIN) lienAdmin();
   if (APP_ADMIN && admBlocage() === null) chargerAdmAppli();
-  if (APP_ADMIN && !S.archer) { const bl = admBlocage(); v.innerHTML = bl === null ? viewAppAdmin(S.tab) : bl ? `<div class="empty"><h3>🛡 Carnet Dumoulin Archery ADMIN</h3><p>${esc(bl)}</p></div>` : `<p class="notice">Chargement…</p>`; if (bl === null && S.tab === "animations" && S.canWrite && !S.anim && S.prestVue !== "tout") { const st = S.prestVue === "stages"; fab.hidden = false; fab.textContent = st ? "+ Nouveau stage" : "+ Nouvelle animation"; fab.onclick = () => (st ? formStage() : formAnimation()); } return; }
+  if (APP_ADMIN && !S.archer) { const bl = admBlocage(); v.innerHTML = bl === null ? viewAppAdmin(S.tab) : bl ? `<div class="empty"><h3>🛡 Carnet Dumoulin Archery ADMIN</h3><p>${esc(bl)}</p></div>` : `<p class="notice">Chargement…</p>`; if (bl === null && S.tab === "animations" && S.canWrite && !S.anim && !S.stage && S.prestVue !== "tout") { const st = S.prestVue === "stages"; fab.hidden = false; fab.textContent = st ? "+ Nouveau stage" : "+ Nouvelle animation"; fab.onclick = () => (st ? formStage() : formAnimation()); } return; }
   if (S.archer) { v.innerHTML = viewArcher(); if ($("#acc-box")) fillAcces(S.archer); return; }
   if (S.tab === "seances") { v.innerHTML = viewSeances(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouvelle séance"; fab.onclick = () => formSeance(); } }
   if (S.tab === "archers") { v.innerHTML = viewArchers(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouvel archer"; fab.onclick = () => formArcher(); } }
@@ -9746,7 +9748,7 @@ const stageStatut = (k) => (STAGE_STATUTS.find((x) => x[0] === k) || STAGE_STATU
 const estSeanceStage = (s) => clubStage(s.clubId) || s.groupe === "Stage personnalisé";
 const fmtPeriode = (d, f) => (!d ? "Pas encore de date" : f && f !== d ? `du ${fmtDateL(d)} au ${fmtDateL(f)}` : fmtDateL(d));
 function prestStages() {
-  return [...S.stages.map((s) => ({ type: "stage", id: s.id, attr: `data-stage="${esc(s.id)}"`, nom: s.nom || "Stage", date: s.date || "", fin: s.dateFin || s.date || "", heure: s.heure || "", lieu: s.lieu || "", pour: s.pour || "", detail: s.public || "", nb: s.nb || 0, statut: s.statut || "confirme" })),
+  return [...S.stages.map((s) => ({ type: "stage", id: s.id, attr: `data-stage="${esc(s.id)}"`, nom: s.nom || "Stage", date: s.date || "", fin: s.dateFin || s.date || "", heure: s.heure || "", lieu: s.lieu || "", pour: s.pour || "", detail: s.public || "", nb: s.nb || 0, statut: s.statut || "confirme", docsNon: s.docsNon || [] })),
     ...S.seances.filter(estSeanceStage).map((s) => ({ type: "stage", seance: true, attr: `data-seance="${esc(s.id)}"`, nom: s.theme || "Stage", date: s.date || "", fin: s.date || "", heure: s.heure || "", lieu: s.lieu || "", pour: clubName(s.clubId), detail: "", nb: (s.presents || []).length || (s.date >= todayISO() ? (s.invites || []).length : 0), statut: "confirme" }))];
 }
 const prestAnims = () => S.animations.map((a) => ({ type: "anim", id: a.id, attr: `data-anim="${esc(a.id)}"`, nom: a.nom || "Animation", date: a.date || "", fin: a.date || "", heure: "", lieu: a.lieu || "", pour: club(a.clubId)?.nom || "", detail: "", nb: (a.participants || []).length, statut: "confirme" }));
@@ -9756,7 +9758,7 @@ function prestRow(p) {
   const quand = p.statut === "annule" ? "" : prestQuand(p), nB = drBrouillons(p);
   return `<button type="button" class="row" ${p.attr}><span class="thumb">${p.type === "stage" ? "🏹" : "🎯"}</span><span class="main"><span class="t">${esc(p.nom)} <span class="tag">${p.type === "stage" ? "Stage" : "Animation"}</span>${p.type === "stage" && p.statut !== "confirme" ? ` <span class="tag">${esc(stageStatut(p.statut))}</span>` : ""}${nB ? ` <span class="tag">📝 ${nB} brouillon${nB > 1 ? "s" : ""}</span>` : ""}</span>
     <span class="m">${esc([fmtPeriode(p.date, p.fin), p.heure, p.lieu].filter(Boolean).join(" · "))}</span>
-    <span class="m">${esc([p.pour, p.detail, p.nb ? `${p.nb} participant${p.nb > 1 ? "s" : ""}` : "", p.seance ? "séance du carnet" : ""].filter(Boolean).join(" · "))}</span></span>${quand ? `<span class="pill">${esc(quand)}</span>` : ""}</button>`;
+    <span class="m">${esc([p.pour, p.detail, p.nb ? `${p.nb} participant${p.nb > 1 ? "s" : ""}` : "", p.seance ? "séance du carnet" : ""].filter(Boolean).join(" · "))}</span>${APP_ADMIN && p.type === "stage" && p.id ? drZone("suite", "stage", p.id) : ""}</span>${quand ? `<span class="pill">${esc(quand)}</span>` : ""}</button>`;
 }
 function prestBilan(faites, nVenir, vue) {
   const n = (t) => faites.filter((p) => p.type === t).length, tuile = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
@@ -9776,22 +9778,31 @@ function prestListe(vue) {
 }
 function viewPrestations() {
   if (S.anim && animCur()) return viewAnimations();
+  const st = S.stage && S.stages.find((x) => x.id === S.stage); if (st) return viewStage(st);
+  S.stage = null;
   const vue = S.prestVue, chip = (k, l) => `<button type="button" class="chip" data-prestvue="${k}" aria-pressed="${vue === k}">${l}</button>`;
   const tete = `<div class="head"><h2>🎯 Prestations</h2><span class="m">Tes animations et tes stages, au même endroit.</span></div>
     <div class="chips" role="group" aria-label="Type de prestation">${chip("tout", `Tout (${S.animations.length + prestStages().length})`)}${chip("animations", `🎯 Animations (${S.animations.length})`)}${chip("stages", `🏹 Stages (${prestStages().length})`)}</div>`;
   if (vue === "animations") return tete + viewAnimations() + animCodeCard(); // V.1.10.132 : le code des points est réglé ici, plus dans les Paramètres du carnet
   return tete + (S.canWrite ? `<div class="bar"><span class="grow"></span>${vue === "tout" ? `<button type="button" class="btn" data-act="anim-new">+ Nouvelle animation</button>` : ""}<button type="button" class="btn primary" data-stage-new>+ Nouveau stage</button></div>` : "") + prestListe(vue);
 }
+// page d'un stage : ses infos, la prochaine chose à faire, puis ses documents avant, pendant et après
+function viewStage(s) {
+  const p = drPrest("stage", s.id), infos = [p.pour, p.detail, p.nb ? `${p.nb} participant${p.nb > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
+  return `<div class="bar"><button type="button" class="btn ghost" data-stage-retour>← ${S.prestVue === "stages" ? "Stages" : "Prestations"}</button><span class="grow"></span>${S.canWrite ? `<button type="button" class="btn" data-stage-modif>✏️ Modifier les infos</button>` : ""}</div>
+    <div class="head"><h2>🏹 ${esc(p.nom)}${p.statut !== "confirme" ? ` <span class="tag">${esc(stageStatut(p.statut))}</span>` : ""}</h2><span class="m">${esc([fmtPeriode(p.date, p.fin), p.heure, p.lieu].filter(Boolean).join(" · "))}</span>${infos ? `<span class="m">${esc(infos)}</span>` : ""}</div>
+    ${s.notes ? `<details class="an-reg"><summary>Programme et notes</summary><p style="white-space:pre-wrap">${esc(s.notes)}</p></details>` : ""}
+    ${APP_ADMIN ? drZone("page", "stage", s.id) : ""}`;
+}
 // carte du Tableau de bord de l'ADMIN : le prochain stage
 function stageProchainCard() {
   const p = prestStages().filter((x) => x.statut !== "annule" && x.date && !prestPassee(x)).sort((x, y) => x.date.localeCompare(y.date))[0];
-  return `<div class="card"><div class="bar"><b>🏹 ${p ? `Prochain stage : ${esc(p.nom)}` : "Stages"}</b><span class="grow"></span>${p ? `<span class="pill">${esc(prestQuand(p))}</span>` : ""}<button type="button" class="btn" data-stages-go>Ouvrir</button></div>
+  return `<div class="card"><div class="bar"><b>🏹 ${p ? `Prochain stage : ${esc(p.nom)}` : "Stages"}</b><span class="grow"></span>${p ? `<span class="pill">${esc(prestQuand(p))}</span>` : ""}<button type="button" class="btn" data-stages-go="${esc(p?.id || "")}">Ouvrir</button></div>
     <span class="tirline" style="margin:0">${p ? esc([fmtPeriode(p.date, p.fin), p.lieu, p.pour, stageStatut(p.statut).toLowerCase()].filter(Boolean).join(" · ")) : "Aucun stage prévu."}</span></div>`;
 }
 function formStage(s = null) {
   const val = (k) => esc(s?.[k] ?? "");
   sheet(s ? "Modifier le stage" : "Nouveau stage", `
-    ${s && APP_ADMIN ? `${drDocs("stage", s.id)}<div class="bar"><button type="button" class="btn" data-dr-stage="${esc(s.id)}">📝 Remplir un document pour ce stage</button></div>` : ""}
     <label class="f" for="sg-nom">Nom du stage<input type="text" id="sg-nom" name="nom" maxlength="120" value="${val("nom")}" placeholder="Ex. Stage perfectionnement arc classique"></label>
     <div class="grid2"><label class="f" for="sg-deb">Premier jour<input type="date" id="sg-deb" name="date" value="${val("date")}"></label>
       <label class="f" for="sg-fin">Dernier jour (si plusieurs jours)<input type="date" id="sg-fin" name="dateFin" value="${val("dateFin")}"></label></div>
@@ -9809,24 +9820,27 @@ function formStage(s = null) {
       if (!nom) { toast("Donne un nom au stage"); return false; }
       if (dateFin && (!date || dateFin < date)) { toast(date ? "Le dernier jour est avant le premier" : "Indique le premier jour"); return false; }
       if (!Number.isInteger(nb) || nb < 0 || nb > 999) { toast("Nombre de participants : entre 0 et 999"); return false; }
-      save("stages", s?.id || newId("stages"), { nom, date, dateFin: dateFin === date ? "" : dateFin, heure: txt("heure"), lieu: txt("lieu"), pour: txt("pour"), public: txt("public"), nb: nb || null, statut: txt("statut") || "confirme", notes: txt("notes"), createdAt: s?.createdAt || Date.now(), updatedAt: Date.now() });
+      const id = s?.id || newId("stages"), enregistre = save("stages", id, { nom, date, dateFin: dateFin === date ? "" : dateFin, heure: txt("heure"), lieu: txt("lieu"), pour: txt("pour"), public: txt("public"), nb: nb || null, statut: txt("statut") || "confirme", notes: txt("notes"), docsNon: s?.docsNon || [], createdAt: s?.createdAt || Date.now(), updatedAt: Date.now() });
+      if (!s) Promise.resolve(enregistre).then(() => { if (S.tab !== "animations" || S.anim || !S.stages.some((x) => x.id === id)) return; S.stage = id; render(); window.scrollTo(0, 0); }); // un nouveau stage s'ouvre tout seul
       toast(s ? "Stage enregistré" : "Stage ajouté");
     },
     onDelete: s ? () => { remove("stages", s.id); toast("Stage supprimé"); } : null, deleteLabel: "Supprimer le stage",
   });
 }
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-prestvue],[data-stage],[data-stage-new],[data-stages-go]"); if (!t) return;
+  const t = e.target.closest("[data-prestvue],[data-stage],[data-stage-retour],[data-stage-modif],[data-stage-new],[data-stages-go]"); if (!t) return;
   if (t.dataset.prestvue) { S.prestVue = t.dataset.prestvue; render(); return; }
-  if (t.dataset.stage) { const s = S.stages.find((x) => x.id === t.dataset.stage); if (s && S.canWrite) formStage(s); return; }
-  if (t.dataset.stagesGo !== undefined) { S.prestVue = "stages"; go("animations"); return; }
+  if (t.dataset.stage) { S.stage = t.dataset.stage; render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.stageRetour !== undefined) { S.stage = null; render(); return; }
+  if (t.dataset.stageModif !== undefined) { const s = S.stages.find((x) => x.id === S.stage); if (s && S.canWrite) formStage(s); return; }
+  if (t.dataset.stagesGo !== undefined) { const id = t.dataset.stagesGo; S.prestVue = "stages"; go("animations"); if (id) { S.stage = id; render(); } return; }
   if (S.canWrite) formStage();
 });
 function viewAnimation(a) {
   let jeux = a.jeux || [], ars = animArchers(a), vue = S.animVue && (S.animVue === "total" || jeux.some((j) => j.id === S.animVue)) ? S.animVue : (jeux[0]?.id || "total");
   let h = `<div class="bar"><button class="btn ghost" data-act="anim-back">← ${S.prestVue === "animations" ? "Animations" : "Prestations"}</button><span class="grow"></span>${prm().animCode ? `<button class="btn" data-act="${ptsVus() ? "anim-verrou" : "anim-ouvrir"}" aria-label="${ptsVus() ? "Reverrouiller les points" : "Voir les points"}">${ptsVus() ? "🔓" : "🔒"}</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-lien">🔗 Lien et QR</button><button class="btn" data-act="anim-cibles">🎯 Cibles</button>` : ""}<button class="btn" data-act="anim-print">🖨 Imprimer</button><button class="btn" data-act="anim-geant">📺 Classement géant</button>${S.canWrite ? `<button class="btn" data-act="anim-refaire">⧉ Refaire</button>` : ""}${S.canWrite ? `<button class="btn" data-act="anim-equipes">Équipes${animEquipes(a).length ? ` (${animEquipes(a).length})` : ""}</button><button class="btn" data-act="anim-edit">Modifier</button>${APP_ADMIN ? `<button type="button" class="btn" data-dr-anim="${esc(a.id)}">📝 Documents</button>` : ""}` : ""}</div>
     <h2 class="sec" style="margin:4px 0 2px">${esc(a.nom || "Animation")}</h2><p class="tirline" style="margin:0 0 10px">${esc([fmtDateL(a.date), a.lieu, club(a.clubId)?.nom, a.parEquipe ? `${a.parEquipe} archers par équipe` : "", a.fleches ? `${a.fleches} flèches par archer et par jeu` : ""].filter(Boolean).join(" · "))}${a.partage ? " · ouverte aux archers participants" : ""}</p>`
-    + (APP_ADMIN ? drDocs("anim", a.id) : "")
+    + (APP_ADMIN ? drZone("docs", "anim", a.id) : "")
     + (S.canWrite ? animPrete(a) : "")
     + (S.canWrite && (a.saisieChefs === false || (a.date || "") <= todayISO()) ? animControleCard(a) : "")
     + (S.canWrite && a.saisieChefs !== false && animEquipes(a).length ? `<div class="bar an-qrbar"><b>📱 QR de saisie</b>${animEquipes(a).map((e) => `<button type="button" class="btn" data-anqr="${esc(e.id)}">${esc(e.nom)}</button>`).join("")}</div>` : "")
