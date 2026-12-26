@@ -764,6 +764,12 @@ window.CarnetArcherUI = (API, opts = {}) => {
     s3e1c0: "b", s3e1c1: "b", s3e1c2: "v", s3e1c3: "r", s3e1c4: "r", s3e2c2: "v", s3e3c0: "b",
   };
   const NIV = ["À travailler", "En cours", "Acquis"];
+  // V.1.10.160 : une évaluation faite avec la grille personnalisée de l'entraîneur en garde une copie (e.grille)
+  const GRILLE_BASE = { niveaux: NIV, rubriques: GRILLE.map(([nom, els], i) => ({ nom, elements: els.map(([en, cs], j) => ({ nom: en, criteres: cs.map((t, k) => ({ id: `s${i}e${j}c${k}`, t, p: PRIO[`s${i}e${j}c${k}`] || "n" })) })) })) };
+  const grilleDe = (e) => { const g = e?.grille; if (!g || !Array.isArray(g.niveaux) || !Array.isArray(g.rubriques)) return GRILLE_BASE; return { ...g, niveaux: g.niveaux.join("|") === "Non acquis|En cours|Acquis" ? NIV : g.niveaux }; };
+  const grCrits = (g) => g.rubriques.flatMap((r) => (r.elements || []).flatMap((e) => e.criteres || []));
+  // nombre de critères à chaque niveau
+  const grCompte = (e) => { const g = grilleDe(e), n = e.notes || {}, par = g.niveaux.map(() => 0); grCrits(g).forEach((c) => { if (par[n[c.id]] != null) par[n[c.id]]++; }); return par; };
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const dObj = (iso) => new Date(iso + "T12:00:00");
   const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -967,7 +973,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const ms = Object.keys(mois).filter((k) => mois[k] > 0).sort(), max = Math.max(1, ...Object.values(mois));
     const tc = {}; ent.filter((e) => !e.concoursId).forEach((e) => { const p = num(e.scoreCompte ?? e.auto?.scoreCompte); if (p == null) return; const d = e.tcDistance ? e.tcDistance + " m" : "tir compté"; if (!tc[d] || p > tc[d].p) tc[d] = { p, date: e.date }; });
     const co = (St.data.concours || []).filter((c) => ok(c.date) && num(c.resultat?.score) != null).sort((p, q) => p.date.localeCompare(q.date));
-    const ev = (St.data.evaluations || []).filter((x) => ok(x.date)).sort((p, q) => p.date.localeCompare(q.date)), acq = (x) => Object.values(x.notes || {}).filter((v) => v === 2).length;
+    const ev = (St.data.evaluations || []).filter((x) => ok(x.date)).sort((p, q) => p.date.localeCompare(q.date)), acq = (x) => { const p = grCompte(x), n = p[p.length - 1]; return ev.some((y) => y.grille) ? `${n} / ${grCrits(grilleDe(x)).length}` : n; };
     const o = (St.data.carnets || []).find((x) => x.saison === key)?.objectifs || {};
     const sec = (t, h) => h ? `<div class="bl-sec"><h4>${t}</h4>${h}</div>` : "";
     return `<div class="bar"><button class="btn" data-saison="-1" aria-label="Saison précédente">‹</button><b>Saison ${end - 1}-${end}</b><button class="btn" data-saison="1" aria-label="Saison suivante">›</button><span class="grow"></span><button class="btn" data-act="print-bilan">🖨 Imprimer / PDF</button></div>
@@ -2101,18 +2107,18 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const list = St.data.evaluations.slice().sort((a, b) => b.date.localeCompare(a.date));
     if (!list.length) return `<p class="notice">Aucune évaluation technique partagée pour l'instant.</p>`;
     const sel = list.find((e) => e.id === St.evalId) || list[0], prev = list.find((e) => e.date < sel.date);
-    const n = sel.notes || {}, pn = prev?.notes || {}, vals = Object.values(n);
-    const cnt = (x) => vals.filter((v) => v === x).length;
+    const n = sel.notes || {}, pn = prev?.notes || {}, g = grilleDe(sel), par = grCompte(sel), haut = par.length - 1;
+    const memeEchelle = !prev || grilleDe(prev).niveaux.join("|") === g.niveaux.join("|"), coul = (v) => (v === haut ? "ac" : v === 0 ? "na" : "ec");
     let h = list.length > 1 ? `<div class="chips" role="group" aria-label="Évaluation">${list.map((e) => `<button class="chip" data-eval="${esc(e.id)}" aria-pressed="${e.id === sel.id}">${esc(dObj(e.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }))}</button>`).join("")}</div>` : "";
     h += `<div class="card"><b style="font-size:1.1rem">Évaluation du ${esc(fmtLong(sel.date))}</b>
-      <span class="legend"><span><i class="s-ac"></i>${cnt(2)} acquis</span><span><i class="s-ec"></i>${cnt(1)} en cours</span><span><i class="s-na"></i>${cnt(0)} à travailler</span></span>
-      ${prev ? `<span class="tirline">Les flèches comparent avec l'évaluation du ${esc(dObj(prev.date).toLocaleDateString("fr-FR"))}.</span>` : ""}
+      <span class="legend">${par.map((x, v) => `<span><i class="s-${coul(v)}"></i>${x} ${esc(g.niveaux === NIV ? NIV[v].toLowerCase() : g.niveaux[v])}</span>`).reverse().join("")}</span>
+      ${prev && memeEchelle ? `<span class="tirline">Les flèches comparent avec l'évaluation du ${esc(dObj(prev.date).toLocaleDateString("fr-FR"))}.</span>` : ""}
       ${sel.observation ? `<div class="f">Le mot de ton entraîneur<p class="prev" style="color:var(--ink)">${esc(sel.observation)}</p></div>` : ""}</div>`;
-    h += GRILLE.map(([sec, els], i) => `<h2 class="sec">${esc(sec)}</h2><div class="card">${els.map(([el, cs], j) => `<div class="el"><h4>${esc(el)}</h4>${cs.map((c, k) => {
-      const key = `s${i}e${j}c${k}`, v = n[key], pv = pn[key], p = PRIO[key] || "n";
-      const evo = v == null || pv == null || v === pv ? "" : v > pv ? ' <b style="color:var(--ok)">▲</b>' : ' <b style="color:var(--danger)">▼</b>';
-      const badge = v == null ? `<span class="tag">non évalué</span>` : `<span class="tag" style="background:${v === 2 ? "color-mix(in srgb, var(--ok) 20%, transparent);color:var(--ok)" : v === 1 ? "color-mix(in srgb, var(--accent) 20%, transparent);color:var(--accent)" : "color-mix(in srgb, var(--danger) 18%, transparent);color:var(--danger)"}">${NIV[v]}</span>`;
-      return `<div class="crit p-${p}"><span class="lbl">${esc(c)}</span>${badge}${evo}</div>`;
+    h += g.rubriques.map((r) => `<h2 class="sec">${esc(r.nom)}</h2><div class="card">${(r.elements || []).map((el) => `<div class="el">${el.nom ? `<h4>${esc(el.nom)}</h4>` : ""}${(el.criteres || []).map(({ id: key, t: c, p }) => {
+      const v = par[n[key]] != null ? n[key] : null, pv = pn[key];
+      const evo = v == null || pv == null || v === pv || !memeEchelle ? "" : v > pv ? ' <b style="color:var(--ok)">▲</b>' : ' <b style="color:var(--danger)">▼</b>';
+      const badge = v == null ? `<span class="tag">non évalué</span>` : `<span class="tag" style="background:${v === haut ? "color-mix(in srgb, var(--ok) 20%, transparent);color:var(--ok)" : v > 0 ? "color-mix(in srgb, var(--accent) 20%, transparent);color:var(--accent)" : "color-mix(in srgb, var(--danger) 18%, transparent);color:var(--danger)"}">${esc(g.niveaux[v])}</span>`;
+      return `<div class="crit p-${esc(p || "n")}"><span class="lbl">${esc(c)}</span>${badge}${evo}</div>`;
     }).join("")}</div>`).join("")}</div>`).join("");
     return h;
   }

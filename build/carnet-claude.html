@@ -203,9 +203,24 @@ table.vol td[class^="k-"] { border-radius: 0; font-weight: 700; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; }
 .seg button { border: 0; background: var(--surface); padding: 9px 11px; font-size: .85rem; font-weight: 600; color: var(--muted); }
 .seg button + button { border-left: 1px solid var(--line); }
-.seg button[aria-pressed="true"][data-v="0"] { background: var(--accent); color: var(--accent-ink); }
-.seg button[aria-pressed="true"][data-v="1"] { background: var(--gold); color: #1d1600; }
-.seg button[aria-pressed="true"][data-v="2"] { background: var(--ok); color: var(--surface); }
+.seg button[aria-pressed="true"][data-niv="na"] { background: var(--accent); color: var(--accent-ink); }
+.seg button[aria-pressed="true"][data-niv="ec"] { background: var(--gold); color: #1d1600; }
+.seg button[aria-pressed="true"][data-niv="ac"] { background: var(--ok); color: var(--surface); }
+.seg.long { flex-wrap: wrap; flex: 0 1 auto; max-width: 100%; }
+.gr-l { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.gr-t { flex: 1 1 240px; min-width: 0; min-height: 0; padding: 8px 10px; resize: none; field-sizing: content; }
+.gr-t.gr-tr { font-weight: 700; font-size: 1.05rem; } .gr-t.gr-te { font-weight: 600; }
+.gr-o { display: inline-flex; gap: 4px; align-items: center; flex: none; margin-left: auto; }
+.gr-o select { width: auto; padding: 8px; }
+.gr-b { min-width: 42px; min-height: 42px; padding: 6px 10px; }
+.gr-e { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.gr-c.crit { margin-left: 0; }
+.gr-niv { display: flex; flex-wrap: wrap; gap: 8px; } .gr-n { display: inline-flex; align-items: center; gap: 6px; }
+.gr-n i { width: 14px; height: 14px; border-radius: 4px; flex: none; } .gr-n input { width: 150px; }
+.gr-i select { flex: 0 0 150px; width: 150px; }
+.gr-i[data-type="r"] .gr-t { font-weight: 700; } .gr-i[data-type="e"] .gr-t { font-weight: 600; } .gr-i[data-type="x"] .gr-t { color: var(--muted); text-decoration: line-through; }
+.btn:has(> .gr-file) { position: relative; } .gr-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; text-transform: uppercase; }
 .crumbs button { border: 0; background: none; padding: 2px 4px; color: var(--muted); font: inherit; text-transform: inherit; }
 .crumbs b { padding: 2px 4px; }
@@ -381,7 +396,7 @@ div.f > .checks label, div.f > .radio label { font-size: .95rem; font-weight: 50
 .pt[aria-pressed="true"] { background: var(--ok-soft); border-color: var(--ok); box-shadow: 0 1px 0 var(--ok); }
 
 /* Rouge du blason pour ce qui est négatif */
-.s-na, .seg button[aria-pressed="true"][data-v="0"] { background: var(--danger); color: var(--danger-ink); }
+.s-na, .seg button[aria-pressed="true"][data-niv="na"] { background: var(--danger); color: var(--danger-ink); }
 .seg { border-radius: 4px; }
 
 /* Graphiques et barres */
@@ -1344,7 +1359,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.162", date: "2026-12-26", site: "1.10.162", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.163", date: "2026-12-26", site: "1.10.163", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -2112,6 +2127,12 @@ window.CarnetArcherUI = (API, opts = {}) => {
     s3e1c0: "b", s3e1c1: "b", s3e1c2: "v", s3e1c3: "r", s3e1c4: "r", s3e2c2: "v", s3e3c0: "b",
   };
   const NIV = ["À travailler", "En cours", "Acquis"];
+  // V.1.10.160 : une évaluation faite avec la grille personnalisée de l'entraîneur en garde une copie (e.grille)
+  const GRILLE_BASE = { niveaux: NIV, rubriques: GRILLE.map(([nom, els], i) => ({ nom, elements: els.map(([en, cs], j) => ({ nom: en, criteres: cs.map((t, k) => ({ id: `s${i}e${j}c${k}`, t, p: PRIO[`s${i}e${j}c${k}`] || "n" })) })) })) };
+  const grilleDe = (e) => { const g = e?.grille; if (!g || !Array.isArray(g.niveaux) || !Array.isArray(g.rubriques)) return GRILLE_BASE; return { ...g, niveaux: g.niveaux.join("|") === "Non acquis|En cours|Acquis" ? NIV : g.niveaux }; };
+  const grCrits = (g) => g.rubriques.flatMap((r) => (r.elements || []).flatMap((e) => e.criteres || []));
+  // nombre de critères à chaque niveau
+  const grCompte = (e) => { const g = grilleDe(e), n = e.notes || {}, par = g.niveaux.map(() => 0); grCrits(g).forEach((c) => { if (par[n[c.id]] != null) par[n[c.id]]++; }); return par; };
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const dObj = (iso) => new Date(iso + "T12:00:00");
   const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -2315,7 +2336,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const ms = Object.keys(mois).filter((k) => mois[k] > 0).sort(), max = Math.max(1, ...Object.values(mois));
     const tc = {}; ent.filter((e) => !e.concoursId).forEach((e) => { const p = num(e.scoreCompte ?? e.auto?.scoreCompte); if (p == null) return; const d = e.tcDistance ? e.tcDistance + " m" : "tir compté"; if (!tc[d] || p > tc[d].p) tc[d] = { p, date: e.date }; });
     const co = (St.data.concours || []).filter((c) => ok(c.date) && num(c.resultat?.score) != null).sort((p, q) => p.date.localeCompare(q.date));
-    const ev = (St.data.evaluations || []).filter((x) => ok(x.date)).sort((p, q) => p.date.localeCompare(q.date)), acq = (x) => Object.values(x.notes || {}).filter((v) => v === 2).length;
+    const ev = (St.data.evaluations || []).filter((x) => ok(x.date)).sort((p, q) => p.date.localeCompare(q.date)), acq = (x) => { const p = grCompte(x), n = p[p.length - 1]; return ev.some((y) => y.grille) ? `${n} / ${grCrits(grilleDe(x)).length}` : n; };
     const o = (St.data.carnets || []).find((x) => x.saison === key)?.objectifs || {};
     const sec = (t, h) => h ? `<div class="bl-sec"><h4>${t}</h4>${h}</div>` : "";
     return `<div class="bar"><button class="btn" data-saison="-1" aria-label="Saison précédente">‹</button><b>Saison ${end - 1}-${end}</b><button class="btn" data-saison="1" aria-label="Saison suivante">›</button><span class="grow"></span><button class="btn" data-act="print-bilan">🖨 Imprimer / PDF</button></div>
@@ -3449,18 +3470,18 @@ window.CarnetArcherUI = (API, opts = {}) => {
     const list = St.data.evaluations.slice().sort((a, b) => b.date.localeCompare(a.date));
     if (!list.length) return `<p class="notice">Aucune évaluation technique partagée pour l'instant.</p>`;
     const sel = list.find((e) => e.id === St.evalId) || list[0], prev = list.find((e) => e.date < sel.date);
-    const n = sel.notes || {}, pn = prev?.notes || {}, vals = Object.values(n);
-    const cnt = (x) => vals.filter((v) => v === x).length;
+    const n = sel.notes || {}, pn = prev?.notes || {}, g = grilleDe(sel), par = grCompte(sel), haut = par.length - 1;
+    const memeEchelle = !prev || grilleDe(prev).niveaux.join("|") === g.niveaux.join("|"), coul = (v) => (v === haut ? "ac" : v === 0 ? "na" : "ec");
     let h = list.length > 1 ? `<div class="chips" role="group" aria-label="Évaluation">${list.map((e) => `<button class="chip" data-eval="${esc(e.id)}" aria-pressed="${e.id === sel.id}">${esc(dObj(e.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }))}</button>`).join("")}</div>` : "";
     h += `<div class="card"><b style="font-size:1.1rem">Évaluation du ${esc(fmtLong(sel.date))}</b>
-      <span class="legend"><span><i class="s-ac"></i>${cnt(2)} acquis</span><span><i class="s-ec"></i>${cnt(1)} en cours</span><span><i class="s-na"></i>${cnt(0)} à travailler</span></span>
-      ${prev ? `<span class="tirline">Les flèches comparent avec l'évaluation du ${esc(dObj(prev.date).toLocaleDateString("fr-FR"))}.</span>` : ""}
+      <span class="legend">${par.map((x, v) => `<span><i class="s-${coul(v)}"></i>${x} ${esc(g.niveaux === NIV ? NIV[v].toLowerCase() : g.niveaux[v])}</span>`).reverse().join("")}</span>
+      ${prev && memeEchelle ? `<span class="tirline">Les flèches comparent avec l'évaluation du ${esc(dObj(prev.date).toLocaleDateString("fr-FR"))}.</span>` : ""}
       ${sel.observation ? `<div class="f">Le mot de ton entraîneur<p class="prev" style="color:var(--ink)">${esc(sel.observation)}</p></div>` : ""}</div>`;
-    h += GRILLE.map(([sec, els], i) => `<h2 class="sec">${esc(sec)}</h2><div class="card">${els.map(([el, cs], j) => `<div class="el"><h4>${esc(el)}</h4>${cs.map((c, k) => {
-      const key = `s${i}e${j}c${k}`, v = n[key], pv = pn[key], p = PRIO[key] || "n";
-      const evo = v == null || pv == null || v === pv ? "" : v > pv ? ' <b style="color:var(--ok)">▲</b>' : ' <b style="color:var(--danger)">▼</b>';
-      const badge = v == null ? `<span class="tag">non évalué</span>` : `<span class="tag" style="background:${v === 2 ? "color-mix(in srgb, var(--ok) 20%, transparent);color:var(--ok)" : v === 1 ? "color-mix(in srgb, var(--accent) 20%, transparent);color:var(--accent)" : "color-mix(in srgb, var(--danger) 18%, transparent);color:var(--danger)"}">${NIV[v]}</span>`;
-      return `<div class="crit p-${p}"><span class="lbl">${esc(c)}</span>${badge}${evo}</div>`;
+    h += g.rubriques.map((r) => `<h2 class="sec">${esc(r.nom)}</h2><div class="card">${(r.elements || []).map((el) => `<div class="el">${el.nom ? `<h4>${esc(el.nom)}</h4>` : ""}${(el.criteres || []).map(({ id: key, t: c, p }) => {
+      const v = par[n[key]] != null ? n[key] : null, pv = pn[key];
+      const evo = v == null || pv == null || v === pv || !memeEchelle ? "" : v > pv ? ' <b style="color:var(--ok)">▲</b>' : ' <b style="color:var(--danger)">▼</b>';
+      const badge = v == null ? `<span class="tag">non évalué</span>` : `<span class="tag" style="background:${v === haut ? "color-mix(in srgb, var(--ok) 20%, transparent);color:var(--ok)" : v > 0 ? "color-mix(in srgb, var(--accent) 20%, transparent);color:var(--accent)" : "color-mix(in srgb, var(--danger) 18%, transparent);color:var(--danger)"}">${esc(g.niveaux[v])}</span>`;
+      return `<div class="crit p-${esc(p || "n")}"><span class="lbl">${esc(c)}</span>${badge}${evo}</div>`;
     }).join("")}</div>`).join("")}</div>`).join("");
     return h;
   }
@@ -3878,17 +3899,19 @@ const PRIO = {
 // Vert = priorité 1, bleu = 2, rouge = 3 ; sans couleur = à travailler à n'importe quel niveau (toujours affiché)
 const PRANK = { v: 1, b: 2, r: 3, n: 0 };
 const LEVELS = [[1, "Priorité 1", "v"], [2, "Priorités 1 et 2", "b"], [3, "Priorités 1 à 3", "r"]];
-// Clés stables : s{section}e{élément}c{critère}
-const CRITS = GRILLE.flatMap(([sec, els], i) => els.flatMap(([el, cs], j) => cs.map((c, k) => ({ key: `s${i}e${j}c${k}`, sec, el, c, si: i, p: PRIO[`s${i}e${j}c${k}`] || "n" }))));
 const NIV = ["Non acquis", "En cours", "Acquis"];
 function evalNotes(ev) { const ov = S.evalOv[ev.id]; return ov || ev.notes || {}; }
 function evalStats(ev, filter = () => true) {
-  const n = evalNotes(ev), st = { na: 0, ec: 0, ac: 0, total: 0 };
-  CRITS.filter(filter).forEach((c) => { st.total++; const v = n[c.key]; if (v === 0) st.na++; else if (v === 1) st.ec++; else if (v === 2) st.ac++; });
-  return st;
+  const g = grilleDe(ev), n = evalNotes(ev), par = g.niveaux.map(() => 0); let total = 0;
+  grCrits(g).filter(filter).forEach((c) => { total++; const v = n[c.key]; if (par[v] != null) par[v]++; });
+  const na = par[0], ac = par[par.length - 1], faits = par.reduce((a, b) => a + b, 0);
+  return { na, ec: faits - na - ac, ac, total, par, niveaux: g.niveaux, base: grNivBase(g), reste: total - faits };
 }
-const sbar = (st) => `<span class="sbar" aria-hidden="true"><span class="s-ac" style="width:${(st.ac / st.total) * 100}%"></span><span class="s-ec" style="width:${(st.ec / st.total) * 100}%"></span><span class="s-na" style="width:${(st.na / st.total) * 100}%"></span></span>`;
-const legend = (st) => `<span class="legend"><span><i class="s-ac"></i>${st.ac} acquis</span><span><i class="s-ec"></i>${st.ec} en cours</span><span><i class="s-na"></i>${st.na} non acquis</span><span>${st.total - st.ac - st.ec - st.na} non évalués</span></span>`;
+const pcent = (x, t) => (t ? (x / t) * 100 : 0);
+const sbar = (st) => `<span class="sbar" aria-hidden="true"><span class="s-ac" style="width:${pcent(st.ac, st.total)}%"></span><span class="s-ec" style="width:${pcent(st.ec, st.total)}%"></span><span class="s-na" style="width:${pcent(st.na, st.total)}%"></span></span>`;
+// du niveau le plus haut au plus bas : « 12 acquis, 5 en cours… » (ou les noms choisis par l'entraîneur)
+const statsTxt = (st) => (st.base ? [[st.ac, "acquis", "ac"], [st.ec, "en cours", "ec"], [st.na, "non acquis", "na"]] : st.par.map((x, i) => [x, st.niveaux[i], nivCouleur(i, st.par.length)]).reverse());
+const legend = (st) => `<span class="legend">${statsTxt(st).map(([x, l, c]) => `<span><i class="s-${c}"></i>${x} ${esc(l)}</span>`).join("")}<span>${st.reste} non évalués</span></span>`;
 const evalsOf = (aid) => S.evaluations.filter((e) => e.archerId === aid).sort((x, y) => (y.date + y.createdAt).localeCompare(x.date + x.createdAt));
 
 const byName = (a, b) => (a.nom || "").localeCompare(b.nom || "", "fr") || (a.prenom || "").localeCompare(b.prenom || "", "fr");
@@ -4799,7 +4822,7 @@ function viewSuivi() {
   const v = getSuivi(s, a.id), present = (s.presents || []).includes(a.id);
   const ev = S.evaluations.find((e) => e.seanceId === s.id && e.archerId === a.id);
   return `<div class="bar"><button class="btn ghost" data-act="back">← Séance</button><span class="grow"></span>
-      ${ev ? `<button class="btn" data-eval="${ev.id}">Évaluation technique ›</button>` : S.canWrite ? `<button class="btn" data-act="new-eval">+ Évaluation technique</button>` : ""}</div>
+      ${ev ? `<button class="btn" data-eval="${ev.id}">Évaluation technique ›</button>` : S.canWrite && grilleActive() ? `<button class="btn" data-act="new-eval">+ Évaluation technique</button>` : ""}</div>
     <div class="head"><span class="m" style="display:flex;gap:6px;align-items:center">${clubPuceId(s.clubId)}${esc(clubName(s.clubId))} · ${esc(fmtLong(s.date))}</span>
       <h2>${esc(fullName(a))}</h2><span class="m">${esc(s.theme || "Entraînement")}${present ? "" : " · non pointé présent"}</span>${pretTag(a.id) ? `<span>${pretTag(a.id)}</span>` : ""}</div>
     <div class="card"><label class="f" for="suivi-note">Note de l'entraîneur</label>
@@ -4898,6 +4921,289 @@ function editTirs(fn) {
   setTirs(s.id, S.suivi, tirs); render();
 }
 
+// ---------- V.1.10.160 : grille d'évaluation personnalisée ----------
+// Chaque entraîneur a la sienne (parametres/general › grilleEvalJson).
+// Une évaluation faite avec une grille personnalisée en garde une copie (ev.grille) : elle reste lisible quand la grille change.
+const GR_MAX = { niveaux: 5, criteres: 300, texte: 240, nom: 90, niveau: 30, fichier: 10 * 1048576, lignes: 500 };
+const GRILLE_BASE = { niveaux: NIV, rubriques: GRILLE.map(([nom, els], i) => ({ id: `s${i}`, nom, elements: els.map(([en, cs], j) => ({ id: `s${i}e${j}`, nom: en, criteres: cs.map((t, k) => ({ id: `s${i}e${j}c${k}`, t, p: PRIO[`s${i}e${j}c${k}`] || "n" })) })) })) };
+const grValide = (g) => !!g && Array.isArray(g.niveaux) && g.niveaux.length >= 2 && Array.isArray(g.rubriques) && g.rubriques.length > 0
+  && g.rubriques.every((r) => r && Array.isArray(r.elements) && r.elements.every((e) => e && Array.isArray(e.criteres) && e.criteres.every((c) => c && c.id)));
+// rangée en texte (comme apparenceJson) : elle s'enregistre d'un bloc, deux appareils ne peuvent pas mélanger leurs grilles
+let grLue = { json: null, g: null };
+const grillePerso = () => {
+  const json = prm().grilleEvalJson || null;
+  if (json !== grLue.json) { let g = null; try { g = JSON.parse(json); } catch (e) { console.error("grille d'évaluation illisible", e); } grLue = { json, g: grValide(g) ? g : null }; }
+  return grLue.g;
+};
+// V.1.10.161 : pas de grille par défaut. Chaque entraîneur crée ou importe la sienne ; GRILLE reste celle du carnet de Cédric seulement.
+const GRILLE_COMPTE = "b230ad12-4f48-4465-ace4-e481d9597a03";
+const grilleOrigine = () => window.carnetProprio?.() === GRILLE_COMPTE;
+const grilleActive = () => grillePerso() || (grilleOrigine() ? GRILLE_BASE : null);
+const grilleDe = (ev) => (grValide(ev.grille) ? ev.grille : GRILLE_BASE);
+const grCrits = (g) => g.rubriques.flatMap((r, i) => r.elements.flatMap((e) => e.criteres.map((c) => ({ key: c.id, si: i, p: PRANK[c.p] == null ? "n" : c.p }))));
+const grNivBase = (g) => g.niveaux.join("|") === NIV.join("|");
+// couleur d'un niveau : le premier en rouge, le dernier en vert, ceux du milieu en jaune
+const nivCouleur = (v, n) => (v === 0 ? "na" : v === n - 1 ? "ac" : "ec");
+const grCopie = (g) => JSON.parse(JSON.stringify(g));
+const grNorm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const grId = () => "p" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const grNeuf = { r: () => ({ id: grId(), nom: "", elements: [{ id: grId(), nom: "", criteres: [{ id: grId(), t: "", p: "n" }] }] }), e: () => ({ id: grId(), nom: "", criteres: [{ id: grId(), t: "", p: "n" }] }), c: () => ({ id: grId(), t: "", p: "n" }) };
+
+// Vérifie et nettoie le brouillon avant de l'enregistrer. Rien n'est retiré sans le dire, sauf les lignes laissées vides.
+function grPreparer(g) {
+  let long = null;
+  const net = (t, n) => { const x = String(t || "").replace(/\s+/g, " ").trim(); if (x.length > n && !long) long = `« ${x.slice(0, 40)}… » est trop long (${n} caractères au maximum)`; return x; };
+  const niveaux = g.niveaux.map((x) => net(x, GR_MAX.niveau));
+  if (niveaux.some((x) => !x)) return { erreur: "Donne un nom à chaque niveau" };
+  if (niveaux.length < 2 || niveaux.length > GR_MAX.niveaux) return { erreur: "Il faut entre 2 et 5 niveaux" };
+  if (new Set(niveaux.map(grNorm)).size < niveaux.length) return { erreur: "Deux niveaux portent le même nom" };
+  const rubriques = g.rubriques.map((r) => ({ id: r.id, nom: net(r.nom, GR_MAX.nom), elements: r.elements.map((e) => ({ id: e.id, nom: net(e.nom, GR_MAX.nom), criteres: e.criteres.map((c) => ({ id: c.id, t: net(c.t, GR_MAX.texte), p: PRANK[c.p] == null ? "n" : c.p })).filter((c) => c.t) })).filter((e) => e.nom || e.criteres.length) })).filter((r) => r.nom || r.elements.length);
+  if (long) return { erreur: long };
+  if (!rubriques.length) return { erreur: "Ajoute au moins un critère" };
+  for (const r of rubriques) {
+    if (!r.nom) return { erreur: "Une rubrique n'a pas de nom" };
+    if (!r.elements.length) return { erreur: `« ${r.nom} » n'a pas de critère : ajoute-en un ou retire la rubrique` };
+    const vide = r.elements.find((e) => !e.criteres.length);
+    if (vide) return { erreur: `« ${vide.nom} » n'a pas de critère : ajoute-en un ou retire-le` };
+  }
+  if (grCrits({ rubriques }).length > GR_MAX.criteres) return { erreur: `La grille est trop longue (${GR_MAX.criteres} critères au maximum)` };
+  return { grille: { niveaux, rubriques } };
+}
+
+// ----- Lecture d'un modèle Excel ou PDF : une liste de lignes { type, t } que l'entraîneur corrige avant d'en faire sa grille -----
+// type : r = rubrique, e = élément, c = critère, s = suite de la ligne du dessus, x = à ignorer
+const GR_NIVEAUX = [[/^(non acquis|pas acquis|a travailler|a revoir|insuffisant|non maitrise|debutant|faible)$/, 0], [/^(en cours|en cours d acquisition|partiellement acquis|a renforcer|a consolider|a ameliorer|moyen|en progres)$/, 1], [/^(acquis|bien|satisfaisant|bon|confirme)$/, 2], [/^(maitrise|tres bien|excellent|expert|parfait)$/, 3]];
+const grRang = (t) => { const n = grNorm(t), x = GR_NIVEAUX.find(([re]) => re.test(n)); return x ? x[1] : null; };
+const GR_ENTETES = [["r", /^(rubriques?|themes?|domaines?|categories?|parties?|sections?|phases?)$/], ["e", /^(elements?|sous (theme|rubrique|partie)s?|familles?|points?( cles?| techniques?)?)$/], ["c", /^(criteres?( d evaluation| observes?)?|items?|competences?|descriptions?|attendus?)$/], ["x", /^(commentaires?|observations?|remarques?|notes?|dates?|scores?|points obtenus|priorites?|n|no|numero)$/]];
+const grEntete = (t) => { const n = grNorm(t), x = GR_ENTETES.find(([, re]) => re.test(n)); return x ? x[0] : null; };
+const grUtile = (t) => (/\p{L}{2,}/u.test(t) && !/^(oui|non|ok|nc|na|xx+)$/i.test(t)) || /\d\s*[°″"%]/.test(t);
+const GR_PUCE = /^\s*(?:[-–—•●▪◦‣*·☐□❑❏✓✔►➢]|\uf0b7|\uf0a7|\uf0d8)+\s*/;
+const grMaj = (t) => { const l = t.replace(/[^\p{L}]/gu, ""); return l.length >= 3 && l === l.toUpperCase(); };
+
+// Repère la ligne qui donne l'échelle (« Non acquis | En cours | Acquis ») et retire ces mots du tableau (jamais les autres textes de la colonne)
+function grEchelle(rows) {
+  const i = rows.findIndex((r) => r.filter((t) => grRang(t) != null).length >= 2);
+  if (i < 0) return { rows, niveaux: null };
+  const cols = rows[i].map((t, k) => (grRang(t) != null ? k : -1)).filter((k) => k >= 0), noms = cols.map((k) => rows[i][k]);
+  const niveaux = [...new Set(grRang(noms[0]) > grRang(noms[noms.length - 1]) ? noms.reverse() : noms)].slice(0, GR_MAX.niveaux);
+  return { rows: rows.map((r) => r.map((t, k) => (cols.includes(k) && grRang(t) != null ? "" : t))), niveaux: niveaux.length >= 2 ? niveaux : null };
+}
+// Liste simple (une seule colonne) : les titres sont en majuscules, finissent par « : » ou sont plus gros (indice donné par le PDF)
+function grListe(lignes) {
+  const maj = lignes.some((l) => !l.indice && grMaj(l.t) && !GR_PUCE.test(l.t)), gros = lignes.some((l) => l.indice === "r");
+  return lignes.map((l) => {
+    const puce = GR_PUCE.test(l.t), t = l.t.replace(GR_PUCE, "").trim();
+    if (puce) return { type: "c", t };
+    if (l.indice) return { type: l.indice === "e" && !gros && !maj ? "r" : l.indice, t: t.replace(/\s*:$/, "") };
+    if (grMaj(t)) return { type: "r", t };
+    if (/:$/.test(t)) return { type: maj || gros ? "e" : "r", t: t.replace(/\s*:$/, "") };
+    return { type: "c", t };
+  });
+}
+function grLignes(brut) {
+  const { rows, niveaux } = grEchelle(brut.map((r) => r.map((t) => String(t ?? "").replace(/\s+/g, " ").trim())));
+  const hi = rows.findIndex((r) => r.filter((t) => ["r", "e", "c"].includes(grEntete(t))).length >= 2 || (niveaux && r.some((t) => grEntete(t) === "c")));
+  const out = [], large = Math.max(0, ...rows.map((r) => r.length)), avant = hi >= 0 ? rows.slice(0, hi) : [], corps = rows.slice(hi + 1);
+  avant.forEach((r) => { const t = r.filter(grUtile).join(" "); if (t) out.push({ type: "x", t }); });
+  let cols = [];
+  for (let k = 0; k < large; k++) { const e = hi >= 0 ? grEntete(rows[hi][k] || "") : null; if (corps.some((r) => grUtile(r[k] || ""))) cols.push({ k, e }); }
+  // une colonne non reconnue n'est pas perdue : ses textes arrivent dans l'aperçu en « Ignorer »
+  const utiles = cols.filter((c) => c.e !== "x"), nomme = utiles.some((c) => c.e), prises = nomme ? utiles.filter((c) => c.e) : utiles.slice(0, 3);
+  if (prises.length <= 1) return { lignes: [...out, ...grListe(corps.map((r) => ({ t: r[prises[0]?.k] || "" })).filter((l) => grUtile(l.t))), ...corps.flatMap((r) => cols.filter((c) => c !== prises[0] && grUtile(r[c.k] || "")).map((c) => ({ type: "x", t: r[c.k] })))], niveaux };
+  cols = cols.map((c) => { const i = prises.indexOf(c); return { k: c.k, e: i < 0 ? "x" : c.e || (i === prises.length - 1 ? "c" : i === 0 ? "r" : "e") }; });
+  const vu = { r: "", e: "" };
+  corps.forEach((r) => cols.forEach(({ k, e }) => {
+    const t = (r[k] || "").replace(GR_PUCE, "").trim(); if (!grUtile(t)) return;
+    if (e === "r" || e === "e") { if (vu[e] === t) return; vu[e] = t; if (e === "r") vu.e = ""; }
+    out.push({ type: e, t });
+  }));
+  return { lignes: out, niveaux };
+}
+async function grLireExcel(buf) {
+  const X = await chargerXlsx(), wb = X.read(buf, { type: "array" });
+  return wb.SheetNames.map((n) => grLignes(X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: "", blankrows: false }))).reduce((a, x) => ({ lignes: [...a.lignes, ...x.lignes], niveaux: a.niveaux || x.niveaux }), { lignes: [], niveaux: null });
+}
+// Une ligne de PDF = des morceaux de texte à la même hauteur ; un grand blanc entre deux morceaux sépare deux colonnes
+function grRangeesPdf(items) {
+  const hauteurs = [];
+  items.filter((it) => it.str.trim()).forEach((it) => {
+    const y = it.transform[5], h = Math.abs(it.transform[3]) || it.height || 10, m = { t: it.str, x: it.transform[4], fin: it.transform[4] + it.width, h, police: it.fontName };
+    const l = hauteurs.find((z) => Math.abs(z.y - y) <= h * 0.3); if (l) l.m.push(m); else hauteurs.push({ y, m: [m] });
+  });
+  return hauteurs.sort((a, b) => b.y - a.y).map((l) => l.m.sort((a, b) => a.x - b.x).reduce((cells, m) => {
+    const d = cells[cells.length - 1];
+    if (d && m.x - d.fin < m.h * 1.3) { d.t += (m.x - d.fin > m.h * 0.12 && !/\s$/.test(d.t) ? " " : "") + m.t; d.fin = Math.max(d.fin, m.fin); } else cells.push({ ...m });
+    return cells;
+  }, []));
+}
+function grLignesPdf(rangees) {
+  const net = rangees.map((r) => r.map((c) => ({ ...c, t: c.t.replace(/\s+/g, " ").trim() })).filter((c) => c.t && (grUtile(c.t) || GR_PUCE.test(c.t)))).filter((r) => r.length)
+    .map((r) => (r.length > 1 && !grUtile(r[0].t) ? [{ ...r[1], t: r[0].t + " " + r[1].t, x: r[0].x }, ...r.slice(2)] : r)).filter((r) => r.some((c) => grUtile(c.t)));
+  if (!net.length) return { lignes: [], niveaux: null };
+  const suite = (l) => l.map((x, i) => (i && x.type === "c" && ["c", "s"].includes(l[i - 1].type) && /^\p{Ll}/u.test(x.t) && /^\p{Lu}/u.test(l[i - 1].type === "c" ? l[i - 1].t : "A") ? { ...x, type: "s" } : x));
+  if (net.filter((r) => r.length > 1).length >= net.length * 0.4) {
+    const xs = []; net.flat().forEach((c) => { if (!xs.some((x) => Math.abs(x - c.x) <= 12)) xs.push(c.x); }); xs.sort((a, b) => a - b);
+    const col = (c) => xs.reduce((m, x, i) => (Math.abs(x - c.x) < Math.abs(xs[m] - c.x) ? i : m), 0);
+    const r = grLignes(net.map((l) => { const o = xs.map(() => ""); l.forEach((c) => { const k = col(c); o[k] = (o[k] + " " + c.t).trim(); }); return o; }));
+    return { ...r, lignes: suite(r.lignes) };
+  }
+  const { rows, niveaux } = grEchelle(net.map((r) => r.map((c) => c.t)));
+  const l = net.map((r, i) => ({ t: rows[i].filter(Boolean).join(" "), h: Math.round(Math.max(...r.map((c) => c.h)) * 2) / 2, police: r[0].police })).filter((x) => grUtile(x.t));
+  const compte = {}; l.forEach((x) => { const k = x.h + "|" + x.police; compte[k] = (compte[k] || 0) + 1; });
+  const [h0, p0] = (Object.entries(compte).sort((a, b) => b[1] - a[1])[0]?.[0] || "10|").split("|"), corps = Number(h0), maxi = Math.max(...l.map((x) => x.h));
+  const titre = l.length > 1 && l[0].h === maxi && maxi > corps * 1.12 && l.filter((x) => x.h === maxi).length === 1 && l.some((x, i) => i && (x.h > corps * 1.12 || x.police !== p0));
+  const res = grListe(l.map((x) => ({ t: x.t, indice: x.h > corps * 1.12 ? "r" : x.h >= corps * 0.95 && x.police !== p0 ? "e" : null })));
+  if (titre) res[0].type = "x";
+  return { lignes: suite(res), niveaux };
+}
+async function grLirePdf(buf) {
+  await loadPdfJs();
+  const pdf = await window.pdfjsLib.getDocument({ data: buf, isEvalSupported: false }).promise, rangees = [];
+  for (let i = 1; i <= Math.min(pdf.numPages, 20); i++) rangees.push(...grRangeesPdf((await (await pdf.getPage(i)).getTextContent()).items));
+  return { ...grLignesPdf(rangees), coupe: pdf.numPages > 20 };
+}
+async function grImporter(f) {
+  if (!f) return;
+  const pdf = /\.pdf$/i.test(f.name) || f.type === "application/pdf";
+  if (!pdf && !/\.(xlsx|xls|ods)$/i.test(f.name)) { toast("Choisis un fichier Excel ou PDF"); return; }
+  if (f.size > GR_MAX.fichier) { toast("Ce fichier est trop gros (10 Mo au maximum)"); return; }
+  toast("Lecture du fichier…");
+  let r;
+  try { const buf = await f.arrayBuffer(); r = pdf ? await grLirePdf(buf) : await grLireExcel(buf); }
+  catch (e) { console.error(e); S.gr = { ...(S.gr || {}), info: navigator.onLine ? "Ce fichier n'a pas pu être lu. S'il est protégé par un mot de passe, enlève-le puis réessaie." : "Il faut le réseau pour lire un fichier : réessaie une fois connecté." }; render(); return; }
+  if (!r.lignes.length) { S.gr = { ...(S.gr || {}), info: pdf ? "Aucun texte trouvé dans ce PDF : c'est sûrement un document scanné (une image). Importe la version Excel, ou crée ta grille à la main." : "Aucun texte trouvé dans ce fichier." }; render(); return; }
+  S.gr = { import: { nom: f.name, lignes: r.lignes.slice(0, GR_MAX.lignes).map((l) => ({ type: l.type, t: l.t })), coupe: r.lignes.length > GR_MAX.lignes || !!r.coupe, niveaux: r.niveaux } };
+  render(); window.scrollTo(0, 0);
+}
+// Les lignes corrigées deviennent une grille. Un critère déjà présent dans la grille actuelle garde son identifiant : la comparaison avec les anciennes évaluations continue.
+function grDepuisLignes(imp) {
+  const act = grilleActive() || { niveaux: NIV, rubriques: [] }, pris = new Set(), g = { niveaux: [...(imp.niveaux || act.niveaux)], rubriques: [] };
+  const connus = act.rubriques.flatMap((r) => r.elements.flatMap((e) => e.criteres.map((c) => ({ c, k: [r.nom, e.nom, c.t].map(grNorm).join("|"), k2: grNorm(r.nom) + "|" + grNorm(c.t) }))));
+  const lignes = []; imp.lignes.forEach((l) => { const t = l.t.trim(); if (l.type === "x" || !t) return; if (l.type === "s" && lignes.length) lignes[lignes.length - 1].t += " " + t; else lignes.push({ type: l.type === "s" ? "c" : l.type, t }); });
+  let r = null, e = null;
+  lignes.forEach((l) => {
+    if (l.type === "r") { r = { id: grId(), nom: l.t, elements: [] }; e = null; g.rubriques.push(r); return; }
+    if (!r) { r = { id: grId(), nom: "Ma grille", elements: [] }; g.rubriques.push(r); }
+    if (l.type === "e") { e = { id: grId(), nom: l.t, criteres: [] }; r.elements.push(e); return; }
+    if (!e) { e = { id: grId(), nom: "", criteres: [] }; r.elements.push(e); }
+    const libre = connus.filter((x) => !pris.has(x.c.id)), m = libre.find((x) => x.k === [r.nom, e.nom, l.t].map(grNorm).join("|")) || libre.find((x) => x.k2 === grNorm(r.nom) + "|" + grNorm(l.t));
+    if (m) pris.add(m.c.id);
+    e.criteres.push({ id: m ? m.c.id : grId(), t: l.t, p: m ? m.c.p : "n" });
+  });
+  return g;
+}
+
+// ----- Écran « Paramètres › Évaluations » -----
+const GR_TYPES = [["r", "Rubrique"], ["e", "Élément"], ["c", "Critère"], ["s", "Suite du dessus"], ["x", "Ignorer"]];
+const GR_PRIOS = [["n", "Tout niveau"], ["v", "Priorité 1"], ["b", "Priorité 2"], ["r", "Priorité 3"]];
+const grPos = (r, e, c) => `data-r="${r}"${e == null ? "" : ` data-e="${e}"`}${c == null ? "" : ` data-c="${c}"`}`;
+const grChamp = (pos, v, lab, ph, max, cl = "") => `<textarea class="gr-t ${cl}" rows="1" data-gr-txt ${pos} maxlength="${max}" aria-label="${esc(lab)}" placeholder="${esc(ph)}">${esc(v)}</textarea>`;
+const grOutils = (pos, quoi) => `<button type="button" class="btn gr-b" data-gr="monter" ${pos} aria-label="Monter ${quoi}">↑</button><button type="button" class="btn gr-b" data-gr="descendre" ${pos} aria-label="Descendre ${quoi}">↓</button><button type="button" class="btn gr-b" data-gr="retirer" ${pos} aria-label="Retirer ${quoi}">✕</button>`;
+const grImportBtn = () => `<label class="btn" style="cursor:pointer">📥 Importer mon modèle<input type="file" data-gr-fichier accept=".xlsx,.xls,.ods,.pdf,application/pdf" class="gr-file"></label>`;
+function grVueEditeur(g) {
+  const n = g.niveaux;
+  return `<div class="card"><b>Niveaux, du plus bas au plus haut</b>
+      <div class="gr-niv">${n.map((x, i) => `<span class="gr-n"><i class="s-${nivCouleur(i, n.length)}" aria-hidden="true"></i><input type="text" data-gr-niv="${i}" value="${esc(x)}" maxlength="${GR_MAX.niveau}" aria-label="Niveau ${i + 1}">${n.length > 2 ? `<button type="button" class="btn gr-b" data-gr="niv-moins" data-i="${i}" aria-label="Retirer le niveau ${i + 1}">✕</button>` : ""}</span>`).join("")}${n.length < GR_MAX.niveaux ? `<button type="button" class="btn" data-gr="niv-plus">+ Niveau</button>` : ""}</div></div>
+    ${g.rubriques.map((r, i) => `<div class="card gr-r"><div class="gr-l">${grChamp(grPos(i), r.nom, "Nom de la rubrique", "Nom de la rubrique", GR_MAX.nom, "gr-tr")}<span class="gr-o">${grOutils(grPos(i), "la rubrique")}</span></div>
+      ${r.elements.map((e, j) => `<div class="gr-e"><div class="gr-l">${grChamp(grPos(i, j), e.nom, "Nom de l'élément", "Élément (facultatif, ex. Pieds)", GR_MAX.nom, "gr-te")}<span class="gr-o">${grOutils(grPos(i, j), "l'élément")}</span></div>
+        ${e.criteres.map((c, k) => `<div class="gr-l gr-c crit p-${esc(c.p)}">${grChamp(grPos(i, j, k), c.t, "Critère", "Critère à évaluer", GR_MAX.texte)}<span class="gr-o"><select data-gr-prio ${grPos(i, j, k)} aria-label="Priorité du critère">${GR_PRIOS.map(([v, l]) => `<option value="${v}" ${c.p === v ? "selected" : ""}>${l}</option>`).join("")}</select>${grOutils(grPos(i, j, k), "le critère")}</span></div>`).join("")}
+        <div><button type="button" class="btn ghost" data-gr="plus-c" ${grPos(i, j)}>+ Critère</button></div></div>`).join("")}
+      <div><button type="button" class="btn" data-gr="plus-e" ${grPos(i)}>+ Élément</button></div></div>`).join("")}
+    <div class="bar"><button type="button" class="btn" data-gr="plus-r">+ Rubrique</button></div>
+    <div class="card gr-fin"><span class="tirline" style="margin:0">Rien n'est changé tant que tu n'as pas enregistré. Les évaluations déjà faites gardent leur grille.</span>
+      <div class="bar"><button type="button" class="btn" data-gr="annuler">Annuler</button><span class="grow"></span><button type="button" class="btn primary" data-gr="enregistrer">Enregistrer ma grille</button></div></div>`;
+}
+function grVueImport(imp) {
+  const nb = (k) => imp.lignes.filter((l) => l.type === k).length;
+  return `<div class="card"><b>Aperçu de « ${esc(imp.nom)} »</b>
+      <span class="tirline" style="margin:0">Pour chaque ligne, vérifie si c'est une rubrique (ex. Posture), un élément (ex. Pieds) ou un critère à noter. Mets « Ignorer » pour ce qui ne sert pas. Tu pourras encore tout modifier à l'étape suivante.</span>
+      <span class="tirline" style="margin:0" id="gr-compte">${nb("r")} rubrique${nb("r") > 1 ? "s" : ""} · ${nb("e")} élément${nb("e") > 1 ? "s" : ""} · ${nb("c")} critère${nb("c") > 1 ? "s" : ""}</span>
+      ${imp.niveaux ? `<span class="tirline" style="margin:0">Niveaux trouvés : ${imp.niveaux.map(esc).join(" · ")}</span>` : ""}
+      ${imp.coupe ? `<p class="notice" style="margin:0">Ce fichier est très long : seul le début est repris (${GR_MAX.lignes} lignes ou 20 pages au maximum).</p>` : ""}</div>
+    <div class="card gr-imp">${imp.lignes.map((l, i) => `<div class="gr-l gr-i" data-type="${l.type}"><select data-gr-type="${i}" aria-label="Type de la ligne ${i + 1}">${GR_TYPES.map(([v, t]) => `<option value="${v}" ${l.type === v ? "selected" : ""}>${t}</option>`).join("")}</select><textarea class="gr-t" rows="1" data-gr-ligne="${i}" maxlength="${GR_MAX.texte}" aria-label="Texte de la ligne ${i + 1}">${esc(l.t)}</textarea></div>`).join("")}</div>
+    <div class="card gr-fin"><div class="bar"><button type="button" class="btn" data-gr="imp-annuler">Annuler</button><span class="grow"></span><button type="button" class="btn primary" data-gr="imp-suite">Continuer ›</button></div></div>`;
+}
+function grVueResume() {
+  const p = grillePerso(), g = grilleActive();
+  if (!g) return `<div class="card"><b>Pas encore de grille</b>
+      <span class="tirline" style="margin:0">Crée ta grille, ou importe la tienne : les évaluations techniques apparaîtront alors dans les fiches de tes archers.</span>
+      ${S.canWrite ? `<div class="bar" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn primary" data-gr="modifier">+ Créer ma grille</button>${grImportBtn()}</div>
+      <span class="tirline" style="margin:0">Modèle accepté : Excel, ou PDF avec du texte (pas un document scanné).</span>` : ""}</div>`;
+  const n = grCrits(g).length;
+  return `<div class="card"><b>${p ? "Ta grille personnalisée" : "Grille d'origine"}</b>
+      <span class="tirline" style="margin:0">${g.rubriques.length} rubrique${g.rubriques.length > 1 ? "s" : ""}, ${n} critère${n > 1 ? "s" : ""}. Elle sert pour toutes tes nouvelles évaluations.</span>
+      <span class="legend">${g.niveaux.map((x, i) => `<span><i class="s-${nivCouleur(i, g.niveaux.length)}"></i>${esc(x)}</span>`).join("")}</span>
+      ${S.canWrite ? `<div class="bar" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn primary" data-gr="modifier">✏️ ${p ? "Modifier ma grille" : "Personnaliser"}</button>${grImportBtn()}${p ? `<button type="button" class="btn" data-gr="origine">${grilleOrigine() ? "Revenir à la grille d'origine" : "Retirer ma grille"}</button>` : ""}</div>
+      <span class="tirline" style="margin:0">Modèle accepté : Excel, ou PDF avec du texte (pas un document scanné).</span>` : ""}</div>
+    ${g.rubriques.map((r) => `<div class="card"><h3 class="hub-h">${esc(r.nom)}</h3>${r.elements.map((e) => `<div class="el">${e.nom ? `<h4>${esc(e.nom)}</h4>` : ""}${e.criteres.map((c) => `<div class="crit p-${esc(c.p)}"><span class="lbl">${esc(c.t)}</span></div>`).join("")}</div>`).join("")}</div>`).join("")}`;
+}
+function viewGrille() {
+  const s = S.gr || {};
+  return `<h2 class="sec">Ma grille d'évaluation technique</h2>${s.info ? `<p class="notice" role="alert">${esc(s.info)}</p>` : ""}
+    ${s.import ? grVueImport(s.import) : s.g ? grVueEditeur(s.g) : grVueResume()}`;
+}
+// Déplace un élément d'une liste ; arrivé au bout, il passe dans le groupe voisin
+function grDeplacer(groupes, gi, i, sens) {
+  const l = groupes[gi], j = i + sens;
+  if (j >= 0 && j < l.length) { [l[i], l[j]] = [l[j], l[i]]; return [gi, j]; }
+  const v = groupes[gi + sens]; if (!v) return null;
+  const [x] = l.splice(i, 1); if (sens < 0) v.push(x); else v.unshift(x);
+  return [gi + sens, sens < 0 ? v.length - 1 : 0];
+}
+function grBouger(g, r, e, c, sens) {
+  if (e == null) { const p = grDeplacer([g.rubriques], 0, r, sens); return p && [p[1]]; }
+  if (c == null) return grDeplacer(g.rubriques.map((x) => x.elements), r, e, sens);
+  const els = g.rubriques.flatMap((x, i) => x.elements.map((y, j) => ({ i, j, l: y.criteres }))), p = grDeplacer(els.map((x) => x.l), els.findIndex((x) => x.i === r && x.j === e), c, sens);
+  return p && [els[p[0]].i, els[p[0]].j, p[1]];
+}
+const grFocus = (sel) => { const el = $("#view")?.querySelector(sel); if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: "nearest" }); } };
+const grSel = (r, e, c) => `[data-r="${r}"]${e == null ? ":not([data-e])" : `[data-e="${e}"]`}${c == null ? ":not([data-c])" : `[data-c="${c}"]`}`;
+function grEnregistrer() {
+  const r = grPreparer(S.gr.g); if (r.erreur) { toast(r.erreur); return; }
+  { const json = JSON.stringify(r.grille); setParam({ grilleEvalJson: grilleOrigine() && json === JSON.stringify(GRILLE_BASE) ? null : json }); }
+  S.gr = null; render(); window.scrollTo(0, 0); toast("Grille enregistrée : elle servira aux prochaines évaluations");
+}
+document.addEventListener("click", (ev) => {
+  const t = ev.target.closest?.("#view [data-gr]"); if (!t || !S.canWrite) return;
+  const op = t.dataset.gr, [r, e, c] = ["r", "e", "c"].map((k) => (t.dataset[k] == null ? null : Number(t.dataset[k]))), g = S.gr?.g;
+  const confirmer = (txt) => { if (t.dataset.confirm) return true; t.dataset.confirm = 1; t.textContent = txt; return false; };
+  if (op === "modifier") { S.gr = { g: grCopie(grilleActive() || { niveaux: NIV, rubriques: [grNeuf.r()] }) }; render(); window.scrollTo(0, 0); return; }
+  if (op === "origine") { if (!confirmer(grilleOrigine() ? "Confirmer le retour à la grille d'origine" : "Confirmer : retirer ma grille")) return; setParam({ grilleEvalJson: null }); S.gr = null; render(); toast(grilleOrigine() ? "Grille d'origine remise" : "Grille retirée : les évaluations déjà faites restent lisibles"); return; }
+  if (op === "imp-annuler") { S.gr = null; render(); return; }
+  if (op === "imp-suite") { const n = grDepuisLignes(S.gr.import); if (!grCrits(n).length) { toast("Il faut au moins une ligne « Critère »"); return; } S.gr = { g: n }; render(); window.scrollTo(0, 0); return; }
+  if (!g) return;
+  if (op === "annuler") { if (!confirmer("Confirmer : perdre mes changements")) return; S.gr = null; render(); window.scrollTo(0, 0); return; }
+  if (op === "enregistrer") { grEnregistrer(); return; }
+  if (op === "niv-plus") { g.niveaux.push(""); render(); grFocus(`[data-gr-niv="${g.niveaux.length - 1}"]`); return; }
+  if (op === "niv-moins") { g.niveaux.splice(Number(t.dataset.i), 1); render(); return; }
+  if (op === "plus-r") { g.rubriques.push(grNeuf.r()); render(); grFocus(`textarea${grSel(g.rubriques.length - 1)}`); return; }
+  const R = g.rubriques[r], E = e == null ? null : R?.elements[e]; if (!R) return;
+  if (op === "plus-e") { R.elements.push(grNeuf.e()); render(); grFocus(`textarea${grSel(r, R.elements.length - 1)}`); return; }
+  if (op === "plus-c") { E.criteres.push(grNeuf.c()); render(); grFocus(`textarea${grSel(r, e, E.criteres.length - 1)}`); return; }
+  if (op === "monter" || op === "descendre") { const p = grBouger(g, r, e, c, op === "monter" ? -1 : 1); if (p) { render(); grFocus(`[data-gr="${op}"]${grSel(...p)}`); } return; }
+  if (op === "retirer") {
+    if (c != null) E.criteres.splice(c, 1);
+    else if (E) { if (E.criteres.some((x) => x.t) && !confirmer("Retirer ?")) return; R.elements.splice(e, 1); }
+    else { if (R.elements.some((x) => x.criteres.some((y) => y.t)) && !confirmer("Retirer ?")) return; g.rubriques.splice(r, 1); }
+    render();
+  }
+});
+document.addEventListener("input", (ev) => {
+  const t = ev.target, d = t.dataset; if (!d || !S.gr) return;
+  if (d.grLigne != null && S.gr.import) { S.gr.import.lignes[d.grLigne].t = t.value; return; }
+  const g = S.gr.g; if (!g) return;
+  if (d.grNiv != null) { g.niveaux[d.grNiv] = t.value; return; }
+  if (d.grTxt == null) return;
+  const R = g.rubriques[d.r], E = d.e == null ? null : R?.elements[d.e], x = d.c == null ? E || R : E?.criteres[d.c]; if (!x) return;
+  if (d.c == null) x.nom = t.value; else x.t = t.value;
+});
+document.addEventListener("change", (ev) => {
+  const t = ev.target, d = t.dataset; if (!d) return;
+  if (d.grFichier != null) { const f = t.files?.[0]; t.value = ""; grImporter(f); return; }
+  if (d.grType != null && S.gr?.import) { S.gr.import.lignes[d.grType].type = t.value; render(); grFocus(`[data-gr-type="${d.grType}"]`); return; }
+  if (d.grPrio != null && S.gr?.g) { const c = S.gr.g.rubriques[d.r]?.elements[d.e]?.criteres[d.c]; if (c) { c.p = t.value; t.closest(".gr-c").className = `gr-l gr-c crit p-${t.value}`; } }
+});
+
 // ---------- Évaluation technique ----------
 function viewEval() {
   const ev = S.evaluations.find((e) => e.id === S.evaluation);
@@ -4907,24 +5213,22 @@ function viewEval() {
   const prev = evalsOf(ev.archerId).find((e) => (e.date + e.createdAt) < (ev.date + ev.createdAt));
   const pn = prev ? evalNotes(prev) : {};
   const ro = S.canWrite ? "" : "disabled";
-  const fil = Number(S.evalFilter) || 3;
-  const inLvl = (p, l) => PRANK[p] <= l;
-  const show = (key) => inLvl(PRIO[key] || "n", fil);
-  const chips = `<span class="tirline"><span class="dot pdot-v" style="display:inline-block"></span> priorité 1 · <span class="dot pdot-b" style="display:inline-block"></span> priorité 2 · <span class="dot pdot-r" style="display:inline-block"></span> priorité 3 · en noir : à tout niveau, toujours affichés</span>`;
+  const g = grilleDe(ev), gp = prev ? grilleDe(prev) : g, nNiv = g.niveaux.length;
+  const chips = !grCrits(g).some((c) => c.p !== "n") ? "" : `<span class="tirline"><span class="dot pdot-v" style="display:inline-block"></span> priorité 1 · <span class="dot pdot-b" style="display:inline-block"></span> priorité 2 · <span class="dot pdot-r" style="display:inline-block"></span> priorité 3 · en noir : à tout niveau, toujours affichés</span>`;
   return `<div class="bar"><button class="btn ghost" data-act="back">← Retour</button><span class="grow"></span>${window.CarnetArcherUI && S.canWrite ? `<button class="btn ${ev.partage ? "primary" : ""}" data-act="eval-share">${ev.partage ? "Partagée avec l'archer ✓" : "Partager avec l'archer"}</button>` : ""}</div>
     <div class="head"><span class="m">Évaluation technique${ev.clubId ? " · " + esc(clubName(ev.clubId)) : ""}</span><h2>${esc(a ? fullName(a) : "Archer supprimé")}</h2></div>
     <div class="card"><div class="grid2"><label class="f" for="eval-date">Date de l'évaluation<input type="date" id="eval-date" value="${esc(ev.date)}" ${S.canWrite ? "" : "readonly"}></label>
       <div style="display:grid;gap:6px;align-content:end">${sbar(st)}${legend(st)}</div></div>
       ${prev ? `<span class="tirline">Sous chaque critère : le niveau à l'évaluation précédente (${esc(fmtLong(prev.date))}).</span>` : ""}
-      ${chips}</div>
-    ${GRILLE.map(([sec, els], i) => {
-      const vis = els.map(([el, cs], j) => [el, cs.map((c, k) => [c, k]), j]);
+      ${chips}
+      ${!grilleActive() || JSON.stringify(g) === JSON.stringify(grilleActive()) ? "" : `<span class="tirline">Ta grille a changé depuis : cette évaluation garde celle avec laquelle elle a été faite.</span>`}</div>
+    ${g.rubriques.map((r, i) => {
       const ss = evalStats(ev, (c) => c.si === i);
-      return `<div class="bar"><h2 class="sec" style="margin:0">${esc(sec)}</h2><span class="grow"></span><span class="tirline">${ss.ac} / ${ss.total} acquis</span></div>
-      <div class="card">${vis.map(([el, cs, j]) => `<div class="el"><h4>${esc(el)}</h4>${cs.map(([c, k]) => {
-        const key = `s${i}e${j}c${k}`, v = n[key], pv = pn[key];
-        return `<div class="crit p-${PRIO[key] || "n"}"><span class="lbl">${esc(c)}${prev && (pv === 0 || pv === 1 || pv === 2) ? `<span class="before">Avant : ${NIV[pv]}</span>` : ""}</span>
-          <span class="seg" role="group" aria-label="${esc(c)}">${NIV.map((lab, x) => `<button data-crit="${key}" data-v="${x}" aria-pressed="${v === x}" ${ro}>${lab}</button>`).join("")}</span></div>`;
+      return `<div class="bar"><h2 class="sec" style="margin:0">${esc(r.nom)}</h2><span class="grow"></span><span class="tirline">${ss.ac} / ${ss.total} ${ss.base ? "acquis" : "« " + esc(g.niveaux[nNiv - 1]) + " »"}</span></div>
+      <div class="card">${r.elements.map((el) => `<div class="el">${el.nom ? `<h4>${esc(el.nom)}</h4>` : ""}${el.criteres.map(({ id: key, t: c, p }) => {
+        const v = n[key], avant = pn[key] == null ? null : gp.niveaux[pn[key]];
+        return `<div class="crit p-${esc(p || "n")}"><span class="lbl">${esc(c)}${avant ? `<span class="before">Avant : ${esc(avant)}</span>` : ""}</span>
+          <span class="seg${nNiv > 3 ? " long" : ""}" role="group" aria-label="${esc(c)}">${g.niveaux.map((lab, x) => `<button data-crit="${esc(key)}" data-v="${x}" data-niv="${nivCouleur(x, nNiv)}" aria-pressed="${v === x}" ${ro}>${esc(lab)}</button>`).join("")}</span></div>`;
       }).join("")}</div>`).join("")}</div>`;
     }).join("")}
     <div class="card"><label class="f" for="eval-obs">Observation</label>
@@ -4933,11 +5237,11 @@ function viewEval() {
 }
 function openEval(id) { S.evalFrom = { seance: S.seance, suivi: S.suivi, archer: S.archer }; S.evaluation = id; render(); window.scrollTo(0, 0); }
 function newEval() {
-  const aid = S.suivi || S.archer; if (!aid) return;
+  const aid = S.suivi || S.archer; if (!aid || !grilleActive()) return;
   const s = S.suivi ? S.seances.find((x) => x.id === S.seance) : null;
   const a = S.archers.find((x) => x.id === aid);
   const id = newId("evaluations");
-  const data = { archerId: aid, seanceId: s?.id || null, clubId: s?.clubId || (a?.clubIds || [])[0] || null, date: s?.date || todayISO(), notes: {}, observation: "", createdAt: Date.now() };
+  const data = { archerId: aid, seanceId: s?.id || null, clubId: s?.clubId || (a?.clubIds || [])[0] || null, date: s?.date || todayISO(), notes: {}, observation: "", createdAt: Date.now(), ...(grillePerso() ? { grille: grCopie(grillePerso()) } : {}) };
   S.evaluations.push({ id, ...data }); save("evaluations", id, data); openEval(id);
 }
 function setCrit(key, v) {
@@ -8507,7 +8811,7 @@ async function previewArcher(aid, testWrite = false) {
       concours: S.concours.filter((c) => c.resultats && c.resultats[aid] && typeof c.resultats[aid] === "object").map((c) => ({ id: c.id, nom: c.nom, lieu: c.lieu, date: c.date, dateFin: c.dateFin, types: c.types, federation: c.federation, resultat: c.resultats[aid], classements: (c.classements || []).map((k) => ({ id: k.id, nom: k.nom, assetId: k.assetId, taille: k.taille })) })),
       exercices: S.attributions.filter((x) => x.archerId === aid && x.visible === true).map((x) => { const d = docOf(x.documentId), se = S.seances.find((y) => y.id === x.seanceId);
         return { id: x.id, remarque: x.remarque, fait: x.fait, seanceId: x.seanceId, date: se?.date || null, createdAt: x.createdAt, document: d ? { id: d.id, titre: d.titre, description: d.description, assetId: d.assetId, contentType: d.contentType, nomFichier: d.nomFichier } : null }; }),
-      evaluations: S.evaluations.filter((e) => e.archerId === aid && e.partage === true).map((e) => ({ id: e.id, date: e.date, notes: e.notes, observation: e.observation })),
+      evaluations: S.evaluations.filter((e) => e.archerId === aid && e.partage === true).map((e) => ({ id: e.id, date: e.date, notes: e.notes, observation: e.observation, grille: e.grille || null })),
       reglagesEspace: espaceCfg(),
       mots: S.mots.filter((m) => m.archerId === aid).map((m) => ({ id: m.id, date: m.date, texte: m.texte, reponse: m.reponse || "", reponseLe: m.reponseLe || null, archive: !!m.archive })),
       seances: S.seances.filter((x) => (x.presents || []).includes(aid)).map((x) => ({ id: x.id, date: x.date, heure: x.heure, groupe: x.groupe, theme: x.theme, lieu: x.lieu, clubId: x.clubId, exercices: (x.exercices || []).map((d) => docOf(d)?.titre).filter(Boolean) })),
@@ -8910,8 +9214,8 @@ function viewArcher() {
     concours: () => `    ${archerConcours(a)}
     ${progressScores(a)}`,
     technique: () => `    ${evs.length >= 2 ? (() => {
-      const pts = evs.slice().reverse().map((e) => { const st = evalStats(e); return { label: dObj(e.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), y: st.total ? Math.round((st.ac / st.total) * 100) : 0, tip: `${fmtLong(e.date)} : ${st.ac} acquis, ${st.ec} en cours, ${st.na} non acquis` }; });
-      return `<h2 class="sec">Progression technique</h2><div class="card"><span class="tirline">Part des critères acquis à chaque évaluation</span>${lineChart(pts, { min: 0, max: 100, unit: " %" })}</div>`;
+      const pts = evs.slice().reverse().map((e) => { const st = evalStats(e); return { label: dObj(e.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), y: st.total ? Math.round((st.ac / st.total) * 100) : 0, tip: `${fmtLong(e.date)} : ${statsTxt(st).map(([x, l]) => x + " " + l).join(", ")}` }; });
+      return `<h2 class="sec">Progression technique</h2><div class="card"><span class="tirline">${evs.some((e) => e.grille) ? "Part des critères au niveau le plus haut, à chaque évaluation" : "Part des critères acquis à chaque évaluation"}</span>${lineChart(pts, { min: 0, max: 100, unit: " %" })}</div>`;
     })() : ""}
     ${evs.length ? `<h2 class="sec">Évaluations techniques</h2><div class="list">${evs.map((e) => {
       const st = evalStats(e);
@@ -8928,7 +9232,7 @@ function viewArcher() {
     ${equipCard(a)}`,
   };
   const corps = part[ft]().trim() || `<p class="empty">Rien pour l'instant dans cette rubrique.</p>`;
-  return `<div class="bar"><button class="btn ghost" data-act="back">← Archers</button><span class="grow"></span><button class="btn primary" data-act="open-carnet">Carnet d'entraînement</button>${S.canWrite ? `<button class="btn" data-act="new-eval">+ Évaluation technique</button><button class="btn" data-act="edit-archer">Modifier</button>` : ""}</div>
+  return `<div class="bar"><button class="btn ghost" data-act="back">← Archers</button><span class="grow"></span><button class="btn primary" data-act="open-carnet">Carnet d'entraînement</button>${S.canWrite ? `${grilleActive() ? `<button class="btn" data-act="new-eval">+ Évaluation technique</button>` : ""}<button class="btn" data-act="edit-archer">Modifier</button>` : ""}</div>
     <div class="head"><span class="m">${esc((a.clubIds || []).map(clubName).join(", "))}${a.actif === false ? " · inactif" : ""}</span><div class="av-head">${S.canWrite ? `<button type="button" class="av-btn" data-act="avatar" aria-label="Changer l'avatar de ${esc(fullName(a))}">${avatarSvg(a, 64)}<span class="av-edit" aria-hidden="true">✎</span></button>` : avatarSvg(a, 64)}<h2>${esc(fullName(a))}</h2></div>
       ${badgesHtml(a)}${nzPill(a.id)}${a.demo ? `<span class="tag" title="Personnage fictif : exclu des chiffres « Tous les clubs »">Démo</span>` : ""}
       <span class="m">${esc([a.naissance ? `${ageSaison(a)} ans en ${saisonLabel()}` : "", a.sexe === "F" ? "Femme" : a.sexe === "H" ? "Homme" : "", (a.arcs || []).join(", ") || "Type d'arc non renseigné", a.mainTir ? (a.mainTir === "G" ? (a.sexe === "F" ? "gauchère" : "gaucher") : (a.sexe === "F" ? "droitière" : "droitier")) : "", a.oeil ? `œil directeur ${a.oeil === "G" ? "gauche" : "droit"}` : "", a.anciennete || ""].filter(Boolean).join(" · "))}</span>
@@ -11267,8 +11571,8 @@ function viewData(seul) {
   const p = prm(), ro = S.canWrite ? "" : "disabled";
   const nEnt = S.carnets.length;
   const PT = [["general", "Général"], // V.1.10.99 : « Thèmes et apparence » est dans l'appli ADMIN seulement
-    ...(APP_ADMIN ? [] : [["clubs", "🏟 Mes clubs"], ["fiches", "🧾 Fiches des archers"]]), ["seances", "Séances"], ["concours", "Concours"], ["archers", "Espace archers"], ["materiel", "Matériel"], ...(window.carnetEncadrants && !ENC() ? [["acces", "Accès"]] : []), ...(APP_ADMIN ? [["donnees", "Données"]] : [["carnets", "Carnets d'entraînement"]])], pt = PT.some(([k]) => k === S.pTab) ? S.pTab : PT.some(([k]) => k === LS.get("ptab", "general")) ? LS.get("ptab", "general") : "general";
-  const part = { general: () => `    ${versionCard() /* V.1.10.100 : la carte Version revient pour tous les entraîneurs */}
+    ...(APP_ADMIN ? [] : [["clubs", "🏟 Mes clubs"], ["fiches", "🧾 Fiches des archers"]]), ["seances", "Séances"], ["concours", "Concours"], ["archers", "Espace archers"], ...(APP_ADMIN ? [] : [["evals", "Évaluations"]]), ["materiel", "Matériel"], ...(window.carnetEncadrants && !ENC() ? [["acces", "Accès"]] : []), ...(APP_ADMIN ? [["donnees", "Données"]] : [["carnets", "Carnets d'entraînement"]])], pt = PT.some(([k]) => k === S.pTab) ? S.pTab : PT.some(([k]) => k === LS.get("ptab", "general")) ? LS.get("ptab", "general") : "general";
+  const part = { evals: () => viewGrille(), general: () => `    ${versionCard() /* V.1.10.100 : la carte Version revient pour tous les entraîneurs */}
     <h2 class="sec">Entraîneur</h2>
     <div class="card"><label class="f" for="pr-nom">Ton prénom ou nom (affiché en haut du carnet)<input type="text" id="pr-nom" data-prm="nom" value="${esc(p.nom)}" placeholder="Ex. Cédric" ${ro}></label></div>
     ${monEspaceCard()}

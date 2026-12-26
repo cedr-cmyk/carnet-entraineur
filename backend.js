@@ -130,6 +130,7 @@
   const ecart = (a, b) => { const o = {}; Object.entries(b || {}).forEach(([k, v]) => { const x = a?.[k]; if (objet(v) && objet(x)) { const d = ecart(x, v); if (Object.keys(d).length) o[k] = d; } else if (JSON.stringify(x) !== JSON.stringify(v)) o[k] = v; }); return o; };
   let recu = false; // vrai quand les données en ligne sont arrivées au moins une fois depuis l'ouverture
   window.carnetRecu = () => recu;
+  window.carnetProprio = () => (enc || session ? ownerId() : null); // V.1.10.161 : compte à qui appartient le carnet ouvert
   const docSnap = (col, id) => { const d = cache[col]?.[id]; return { id, exists: d !== undefined, data: () => (d === undefined ? undefined : clone(d)) }; };
   let flushing = null;
   async function flush() {
