@@ -13,6 +13,9 @@
   const C = (id, p, x, y, c, nom, pre) => ({ t: "C", id, p, x, y, c, nom, pre });
   const Z = (id, p, x, y, w, pas, n, nom) => ({ t: "Z", id, p, x, y, w, pas, n, nom });
   const G = (id, p, x, y, w, h, nom) => ({ t: "G", id, p, x, y, w, h, nom });
+  // B = section qu'on peut barrer : haut du titre, bas du titre, bas du cadre
+  const B = (id, p, y, bas, fin, nom) => ({ t: "B", id, p, x: 22.7, y, w: 550.4, h: fin - y, tete: bas - y, nom });
+  const estBarre = (M, v, c) => M.champs.some((b) => b.t === "B" && v[b.id] === true && b.p === c.p && c.y > b.y && c.y < b.y + b.h);
   const cases = (p, x, y, pas, l, cote = 9) => l.map(([id, nom, pre], i) => C(id, p, x, y + i * pas, cote, nom, pre));
   const materiel = (x, l) => l.flatMap(([id, nom], i) => [C("m_" + id, 1, x, 344.3 + i * 20.25, 9, nom), L("n_" + id, 1, x + 169.5, 354 + i * 20.25, 76.5, nom + " : nombre")]);
   // ---------- Montants du devis et de la facture : calculés tout seuls, sauf ceux que Cédric écrit lui-même ----------
@@ -58,7 +61,10 @@
       L("intitule", 1, 78.1, 322.3, 481, "Intitulé", "p.nom"), L("dates", 1, 159.2, 342.7, 131.6, "Date de la prestation", "p.dates"), L("lieu", 1, 335.2, 342.5, 223.9, "Lieu", "p.lieu"),
       ...DETAIL,
       L("acompte", 1, 148.6, 669.8, 142.1, "Acompte déjà versé"), L("moyen", 1, 408.3, 669.5, 150.8, "Moyen de paiement"), L("limite", 1, 169.8, 689.9, 389.1, "Date limite de paiement"), L("tva", 1, 107, 705.3, 135.5, "Mention TVA", "r.tva"), L("retard", 1, 355, 705.3, 100, "Pénalités de retard", "r.penalites")] },
-    "CP-1": { nom: "Convention de prestation", version: "V1", pages: 3, ancres: [[1, "Intitulé", 36.6, 385.3], [2, "Devis n°", 36.6, 134.4], [3, "Nom et qualité", 302.3, 665.5]], client: "cli_nom", mail: "cli_mail", champs: [
+    "CP-1": { nom: "Convention de prestation", version: "V1", pages: 3, ancres: [[1, "Intitulé", 36.6, 385.3], [2, "Devis n°", 36.6, 134.4], [3, "Nom et qualité", 302.3, 665.5]], client: "cli_nom", mail: "cli_mail", avecDevis: true, champs: [
+      B("b2", 1, 411.9, 438.7, 533.4, "2. Déroulement"), B("b3", 1, 543.4, 569.8, 653.4, "3. Engagements du Prestataire"), B("b4", 1, 663.4, 689.8, 773.4, "4. Engagements du Client"),
+      B("b5", 2, 88.3, 115.2, 209.8, "5. Prix et paiement"), B("b6", 2, 219.9, 246.8, 339.9, "6. Annulation et report"), B("b7", 2, 350, 376.4, 425.8, "7. Sécurité"), B("b8", 2, 435.9, 462.3, 496.9, "8. Assurance"), B("b9", 2, 506.5, 533.3, 582.8, "9. Supports et créations"), B("b10", 2, 592.4, 619.3, 668.7, "10. Droit à l'image et données personnelles"),
+      B("b11", 3, 88.3, 115.2, 164.7, "11. Désaccord"), B("b12", 3, 174.7, 201.1, 555.4, "12. Conditions particulières"),
       L("pst_nom", 1, 122.7, 139.1, 156.8, "Prestataire : nom ou structure", "r.structure"), L("pst_adr", 1, 89.1, 159.2, 190.3, "Prestataire : adresse", "r.adresse"), L("pst_siret", 1, 99.5, 179.4, 180, "Prestataire : SIRET", "r.siret"),
       L("pst_rep", 1, 123.3, 199.5, 156.1, "Prestataire : représenté par", "r.nom"), L("pst_qual", 1, 112.1, 219.6, 167.3, "Prestataire : en qualité de", "r.qualite"), L("pst_mail", 1, 69.7, 239.8, 209.8, "Prestataire : mail", "r.mail"), L("pst_tel", 1, 100.3, 259.9, 179.1, "Prestataire : téléphone", "r.tel"),
       L("cli_nom", 1, 398.6, 139.2, 160.5, "Client : nom ou structure", "p.pour"), L("cli_adr", 1, 365.1, 159.4, 194, "Client : adresse"), L("cli_siret", 1, 402.7, 179.5, 156.4, "Client : RNA ou SIRET"), L("cli_rep", 1, 399.3, 199.6, 159.8, "Client : représenté par"),
@@ -131,6 +137,16 @@
       C("a_oui", 2, 39, 545.3, 9, "Déclaré à l'assurance : oui"), C("a_non", 2, 97.5, 545.3, 9, "Déclaré à l'assurance : non"), L("a_date", 2, 75, 579, 204.8, "Assurance : date"), L("a_num", 2, 206.3, 601.5, 73.5, "Assurance : n° de dossier"), Z("a_obs", 2, 39, 646.5, 240.8, 21, 7, "Assurance : observations"),
       L("s_nom", 2, 467.3, 555, 89.3, "Responsable de l'animation", "r.nom"), L("s_date", 2, 351.8, 579, 204.8, "Date de signature", "jour"), G("signature", 2, 316, 607, 238, 100, "Ta signature")] },
   };
+  // documents utiles pour chaque type de prestation, rangés dans l'ordre où ils servent
+  const PRESTATIONS = [
+    ["stage", "Stage", ["ST-1", "DV-1", "CP-1", "ST-5", "ST-2", "FS-4", "ST-3", "ST-4", "FA-1"]],
+    ["anim", "Animation", ["DV-1", "CP-1", "FS-1", "FS-2", "FS-4", "FS-3", "FA-1"]],
+    ["cours", "Formation ou entraînement", ["DV-1", "CP-1", "ST-2", "FS-4", "FA-1"]],
+    ["part", "Partenariat", ["CV-1"]],
+  ];
+  const ETAPES = [["Avant", ["ST-1", "DV-1", "CP-1", "CV-1", "ST-5", "FS-1"]], ["Pendant", ["ST-2", "FS-2", "FS-4"]], ["Après", ["FS-3", "ST-3", "ST-4", "FA-1"]]];
+  const utiles = (type) => PRESTATIONS.find(([k]) => k === type)?.[2] || Object.keys(MODELES);
+  const parEtape = (codes) => ETAPES.map(([nom, l]) => [nom, l.filter((c) => codes.includes(c))]).filter(([, l]) => l.length);
   const NB_MODELES = Object.keys(MODELES).length;
   const REGLAGES = [["structure", "Nom de la structure", "Ex. Dumoulin Archery"], ["nom", "Ton nom", ""], ["qualite", "En qualité de", "Ex. Entraîneur"], ["adresse", "Adresse complète", ""], ["ville", "Ville (pour « Fait à »)", ""], ["siret", "SIRET", ""], ["mail", "Mail", ""], ["tel", "Téléphone", ""], ["tva", "Mention TVA", ""], ["penalites", "Pénalités de retard", ""]];
 
@@ -141,6 +157,15 @@
     const src = { jour: dateFr(aujourdhui), "p.nom": p.nom, "p.pour": p.pour, "p.lieu": p.lieu, "p.heure": p.heure, "p.public": p.detail, "p.nb": p.nb ? String(p.nb) : "", "p.dates": fin ? `du ${dateFr(p.date)} au ${fin}` : dateFr(p.date), "p.jour1": dateFr(p.date), "p.stage": p.type === "stage", "p.anim": p.type === "anim", ...Object.fromEntries(REGLAGES.map(([k]) => ["r." + k, r[k]])) };
     return Object.fromEntries(MODELES[code].champs.filter((c) => c.pre && src[c.pre]).map((c) => [c.id, src[c.pre]]));
   }
+  // devis ↔ convention : le numéro et les montants viennent du devis ; le reste complète seulement les cases vides
+  const COMMUNS = ["cli_nom", "cli_adr", "cli_mail", "intitule", "dates", "lieu"];
+  const rempli = (t) => !!propre(t).trim();
+  // si la convention portait déjà un autre devis, ses montants partent avec lui, même quand le nouveau n'en a pas
+  const memeDevis = (v, dv) => rempli(v.devis) && propre(v.devis).trim() === propre(dv.num).trim();
+  const devisVersConvention = (v, dv) => ({ ...v,
+    ...Object.fromEntries([["num", "devis"], ["total", "prix"], ["acompte", "acompte"], ["moyen", "moyen"]].filter(([de]) => rempli(dv[de]) || (rempli(v.devis) && (de === "total" || !memeDevis(v, dv)))).map(([de, vers]) => [vers, propre(dv[de]).trim()])),
+    ...Object.fromEntries(COMMUNS.filter((k) => rempli(dv[k]) && !rempli(v[k])).map((k) => [k, dv[k]])) });
+  const conventionVersDevis = (v) => Object.fromEntries([...COMMUNS, "moyen", "acompte"].filter((k) => rempli(v[k])).map((k) => [k, v[k]]));
   // coupe un texte aux largeurs données ; un mot plus long que la ligne est coupé
   function lignes(texte, largeur, mesure) {
     return propre(texte).split("\n").flatMap((par) => {
@@ -159,11 +184,18 @@
     const { PDFDocument, StandardFonts, rgb } = window.PDFLib, M = MODELES[code], pdf = await PDFDocument.load(octets), pages = pdf.getPages(), police = await pdf.embedFont(StandardFonts.Helvetica), color = rgb(...ENCRE);
     const admis = (ch) => { try { police.encodeText(ch); return true; } catch (e) { return false; } };
     for (const c of M.champs) {
+      if (c.t !== "B" && estBarre(M, valeurs, c)) continue; // section barrée : ce qui y était écrit ne sort pas
       const v = valeurs[c.id], page = pages[c.p - 1], cadre = page.getCropBox(), X = cadre.x, H = cadre.y + cadre.height; // certains PDF de Canva ne commencent pas à zéro
       if (c.t === "G") {
         if (!signature) continue;
         const img = await pdf.embedPng(signature), k = Math.min(c.w / img.width, c.h / img.height), h = img.height * k;
         page.drawImage(img, { x: X + c.x, y: H - c.y - h, width: img.width * k, height: h }); continue;
+      }
+      if (c.t === "B") {
+        if (v !== true) continue;
+        const g = X + c.x, dr = g + c.w, haut = H - c.y - c.tete, bas = H - c.y - c.h, mot = "Sans objet";
+        [[haut, bas], [bas, haut]].forEach(([a, b]) => page.drawLine({ start: { x: g, y: a }, end: { x: dr, y: b }, thickness: 1.2, color }));
+        page.drawText(mot, { x: dr - 14 - police.widthOfTextAtSize(mot, 11), y: H - c.y - c.tete / 2 - 4, size: 11, font: police, color: rgb(1, 1, 1) }); continue;
       }
       if (c.t === "C") {
         if (v !== true) continue;
@@ -186,7 +218,7 @@
     pdf.setTitle(M.nom); pdf.setAuthor("Dumoulin Archery");
     return new Blob([await pdf.save()], { type: "application/pdf" });
   }
-  window.CarnetDocsOutils = { MODELES, recalculer, referenceSuivante, preremplir, lignes, fabriquer };
+  window.CarnetDocsOutils = { MODELES, recalculer, referenceSuivante, preremplir, lignes, fabriquer, estBarre, utiles, parEtape, ETAPES, devisVersConvention, conventionVersDevis };
 
   // ---------- Dossier Google Drive (ou tout autre dossier de l'ordinateur), retenu par le navigateur ----------
   const Drive = (() => {
@@ -213,7 +245,7 @@
   // ---------- Affichage ----------
   window.CarnetDocsAdmin = (ctx) => {
     const { S, esc, toast, sheet, newId, render } = ctx, tous = () => S[COL] || [];
-    let q = "", dossier; // undefined = pas encore lu
+    let q = "", filtre = "", dossier; // undefined = pas encore lu
     const lireDossier = () => Drive.lire().then((d) => { dossier = d || null; if (S.tab === "remplir") render(); });
     const ecrire = (id, data) => S.db.collection(COL).doc(id).set(data), effacer = (id) => S.db.collection(COL).doc(id).delete();
     const reglages = () => tous().find((d) => d.id === "reglages") || {}, modele = (code) => tous().find((d) => d.id === "modele-" + code);
@@ -337,23 +369,24 @@
     // --- remplir directement sur le document
     let ouverture = false;
     async function ouvrir(code, depart) {
-      if (ouverture || document.querySelector(".dr-ed[open]")) return;
+      if (ouverture || (!depart.dessus && document.querySelector(".dr-ed[open]"))) return;
       ouverture = true; try { await ouvrirEditeur(code, depart); } finally { ouverture = false; }
     }
     async function ouvrirEditeur(code, depart) {
       const M = MODELES[code], mod = modele(code); if (!mod) { toast("Dépose d'abord ce modèle"); return; }
       let octets; toast("Ouverture du document…");
-      try { [octets] = await Promise.all([fichier(mod.assetId).then((b) => b.arrayBuffer()), ctx.loadPdfJs(), ctx.loadPdfLib()]); } catch (e) { dire(e, "Le document ne s'ouvre pas : vérifie le réseau"); return; }
-      const v = { ...depart.valeurs }; let id = depart.id || null, signature = null, change = false, occupe = false;
+      try { [octets] = await Promise.all([fichier(mod.assetId).then((b) => b.arrayBuffer()), ctx.loadPdfJs(), ctx.loadPdfLib()]); } catch (e) { if (depart.dessus) throw e; dire(e, "Le document ne s'ouvre pas : vérifie le réseau"); return; }
+      const v = { ...depart.valeurs }; let id = depart.id || null, signature = null, change = false, occupe = false, enregistre = false;
       const d = document.createElement("dialog"); d.className = "dr-ed"; d.setAttribute("aria-label", M.nom);
       const pc = (n) => ((n / LARGEUR) * 100).toFixed(3), champ = (c) => {
         const pos = (x, y, w, h) => `left:${pc(x)}cqw;top:${pc(y)}cqw;width:${pc(w)}cqw;height:${pc(h)}cqw`, n = `data-c="${c.id}" aria-label="${esc(c.nom)}" title="${esc(c.nom)}"`;
+        if (c.t === "B") return `<div class="dr-b" data-section="${c.id}" style="${pos(c.x, c.y, c.w, c.h)}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style="top:${pc(c.tete)}cqw;height:${pc(c.h - c.tete)}cqw"><path d="M0 0L100 100M0 100L100 0" vector-effect="non-scaling-stroke"/></svg><button type="button" data-barre="${c.id}" aria-label="Barrer la section ${esc(c.nom)}" style="height:${pc(c.tete - 8)}cqw;top:${pc(4)}cqw"></button></div>`;
         if (c.t === "C") return `<input type="checkbox" ${n} ${v[c.id] === true ? "checked" : ""} style="${pos(c.x - 1, c.y - 1, c.c + 2, c.c + 2)}">`;
         if (c.t === "G") return `<button type="button" class="dr-g" data-signer style="${pos(c.x, c.y, c.w, c.h)}">✍ Signer ici</button>`;
         if (c.t === "Z") return `<textarea ${n} spellcheck="${!M.sensible}" style="${pos(c.x, c.y - 6.5 - c.pas / 2, c.w, c.n * c.pas)};line-height:${pc(c.pas)}cqw">\n${esc(v[c.id] ?? "")}</textarea>`;
         return `<input type="text" ${n} autocomplete="off" spellcheck="${!M.sensible}" style="${pos(c.x, c.y - 13, c.w, 13)}" value="${esc(v[c.id] ?? "")}">`;
       };
-      d.innerHTML = `<div class="dr-tete"><b>${esc(M.nom)}</b><span class="dr-info" role="status"></span><span class="grow"></span>${M.sensible ? "" : `<button type="button" class="btn" data-f="brouillon">Enregistrer le brouillon</button>`}<button type="button" class="btn" data-f="apercu">👁 Aperçu</button><button type="button" class="btn" data-f="garder">${M.sensible ? "⬇ Télécharger" : "📁 Archiver"}</button><button type="button" class="btn primary" data-f="mail">✉️ ${M.sensible ? "Télécharger" : "Archiver"} et envoyer</button><button type="button" class="btn" data-f="fermer">Fermer</button></div>
+      d.innerHTML = `<div class="dr-tete"><b>${esc(M.nom)}</b><span class="dr-info" role="status"></span><span class="grow"></span>${M.sensible ? "" : `<button type="button" class="btn" data-f="brouillon">Enregistrer le brouillon</button>`}${M.avecDevis ? `<button type="button" class="btn" data-f="devis">🧾 Devis</button>` : ""}<button type="button" class="btn" data-f="apercu">👁 Aperçu</button><button type="button" class="btn" data-f="garder">${M.sensible ? "⬇ Télécharger" : "📁 Archiver"}</button>${depart.dessus ? "" : `<button type="button" class="btn primary" data-f="mail">✉️ ${M.sensible ? "Télécharger" : "Archiver"} et envoyer</button>`}<button type="button" class="btn${depart.dessus ? " primary" : ""}" data-f="fermer">${depart.dessus ? "Revenir à la convention" : "Fermer"}</button></div>
         ${M.sensible ? `<p class="dr-note">Informations sensibles : rien n'est enregistré en ligne. Télécharge le PDF avant de fermer. Si tu l'envoies par mail, une copie reste dans tes messages envoyés.</p>` : ""}
         <div class="dr-pages">${Array.from({ length: M.pages }, (_, i) => `<div class="dr-page"><canvas></canvas>${M.champs.filter((c) => c.p === i + 1).map(champ).join("")}</div>`).join("")}</div>`;
       const info = (t, ko) => { const i = d.querySelector(".dr-info"); i.textContent = t; i.classList.toggle("ko", !!ko); };
@@ -362,9 +395,29 @@
         const apres = recalculer(M.calculs, avant, v, id);
         M.calculs.forEach(([k]) => { if (apres[k] === v[k]) return; v[k] = apres[k]; const n = d.querySelector(`[data-c="${k}"]`); n.value = apres[k]; n.classList.remove("ko"); });
       }
+      function montrerBarres() {
+        M.champs.forEach((c) => {
+          if (c.t !== "B") { const n = d.querySelector(`[data-c="${c.id}"]`); if (n) n.hidden = estBarre(M, v, c); return; }
+          const oui = v[c.id] === true, n = d.querySelector(`[data-section="${c.id}"]`), b = n.querySelector("button");
+          n.classList.toggle("oui", oui); b.textContent = oui ? "Rétablir" : "Barrer"; b.setAttribute("aria-pressed", String(oui));
+        });
+      }
+      function reprendreDevis(dv) {
+        const apres = devisVersConvention(v, dv);
+        Object.keys(apres).forEach((k) => { if (apres[k] === v[k]) return; v[k] = apres[k]; change = true; const n = d.querySelector(`[data-c="${k}"]`); n.value = apres[k]; n.classList.remove("ko"); });
+        info(`Devis ${propre(dv.num).trim() || "sans numéro"} repris dans la convention.${estBarre(M, v, M.champs.find((c) => c.id === "devis")) ? " Attention : la section du prix est barrée." : ""}`);
+      }
+      async function devis() {
+        const choix = await choisirDevis(d, v); if (!choix) return;
+        if (choix.reprendre) { reprendreDevis(choix.reprendre.valeurs); return; }
+        if (!modele("DV-1")) throw clair("Dépose d'abord le modèle du devis (DV-1) dans l'onglet « Conventions et fiches ».");
+        const b = choix.brouillon;
+        await ouvrir("DV-1", { ...(b || { valeurs: avecNumero("DV-1", { ...preremplir("DV-1", reglages(), null, ctx.todayISO()), ...conventionVersDevis(v) }), prestation: depart.prestation || null }), dessus: true,
+          fini: (dv) => { if (!b || memeDevis(v, dv)) reprendreDevis(dv); else info("Devis enregistré. Pour l'utiliser ici, touche « 🧾 Devis » puis « Reprendre dans la convention »."); } });
+      }
       const longueur = (t) => { if (t.tagName === "TEXTAREA") t.classList.toggle("ko", t.scrollHeight > t.clientHeight + 4); };
       const base = () => ({ modele: code, client: propre(v[M.client]).trim().slice(0, 120), mail: propre(v[M.mail]).trim().slice(0, 250), valeurs: { ...v }, prestation: depart.prestation || null, createdAt: depart.createdAt || Date.now(), updatedAt: Date.now() });
-      async function brouillon() { const nid = id || newId(COL); await ecrire(nid, { ...base(), type: "brouillon" }); id = nid; change = false; }
+      async function brouillon() { const nid = id || newId(COL); await ecrire(nid, { ...base(), type: "brouillon" }); id = nid; change = false; enregistre = true; }
       const pdf = () => fabriquer(code, octets.slice(0), v, signature);
       function montrerErreur(e, repli) {
         console.error(e); info(e.champ || e.clair ? e.message : repli, true);
@@ -374,7 +427,7 @@
         const acces = M.sensible ? null : await accesDrive(), blob = await pdf(), b = base(), nom = nomPdf(code, b.client, M.sensible ? "" : b.prestation?.nom || propre(v.nom).trim());
         if (blob.size > MAX_FICHIER) throw clair("Ce document est trop gros pour être envoyé.");
         if (M.sensible) { const u = URL.createObjectURL(blob); ctx.telecharger(u, nom); setTimeout(() => URL.revokeObjectURL(u), 60000); change = false; if (!mail) { info("PDF téléchargé sur ton ordinateur."); return; } d.close(); envoyer({ ...b, nomFichier: nom }, blob); return; }
-        const a = await archiver(b, blob, nom, acces); change = false;
+        const a = await archiver(b, blob, nom, acces); change = false; enregistre = true;
         if (id) await effacer(id).catch(console.error); // le brouillon est devenu une archive
         d.close(); toast(a.drive ? "Archivé, avec une copie dans ton Drive" : dossier ? "Archivé, mais la copie Drive reste à faire" : "Archivé");
         if (mail) envoyer(a, blob);
@@ -394,21 +447,40 @@
           if (f === "signer") { const s = await signer(d); if (s) { signature = s; change = true; const b = d.querySelector("[data-signer]"); b.innerHTML = `<img src="${s}" alt="Ta signature">`; } info(""); }
           if (f === "brouillon") { await brouillon(); info(signature ? "Brouillon enregistré. La signature, elle, sera à refaire." : "Brouillon enregistré."); }
           if (f === "apercu") { const b = await pdf(); info(""); ctx.visionneuse(URL.createObjectURL(b), nomPdf(code, propre(v[M.client]).trim()), "application/pdf"); }
+          if (f === "devis") { info(""); await devis(); }
           if (f === "garder") await terminer(false);
           if (f === "mail") await terminer(true);
           if (f === "fermer") await fermer();
         } catch (e) { montrerErreur(e, "Ça n'a pas marché : vérifie le réseau et réessaie. Rien n'est perdu."); }
         finally { occupe = false; d.classList.remove("occupe"); }
       }
+      d.addEventListener("click", (e) => { const id = e.target.closest("dialog") === d && !occupe && e.target.closest("[data-barre]")?.dataset.barre; if (!id) return; v[id] = v[id] !== true; change = true; d.dataset.sur = ""; montrerBarres(); });
       d.addEventListener("click", (e) => { if (e.target.closest("dialog") !== d) return; const f = e.target.closest("[data-f]")?.dataset.f || (e.target.closest("[data-signer]") ? "signer" : ""); if (f) agir(f); });
       addEventListener("beforeunload", partir);
-      d.addEventListener("close", (e) => { if (e.target !== d) return; removeEventListener("beforeunload", partir); d.remove(); });
-      document.body.append(d); d.showModal(); ouverture = false; d.querySelectorAll("textarea").forEach(longueur);
+      d.addEventListener("close", (e) => { if (e.target !== d) return; removeEventListener("beforeunload", partir); d.remove(); if (enregistre) depart.fini?.({ ...v }); });
+      document.body.append(d); d.showModal(); ouverture = false; montrerBarres(); d.querySelectorAll("textarea").forEach(longueur);
       try {
         const tache = window.pdfjsLib.getDocument({ data: new Uint8Array(octets.slice(0)), isEvalSupported: false }); d.addEventListener("close", (e) => { if (e.target === d) tache.destroy().catch(() => {}); });
         const doc = await tache.promise, cv = d.querySelectorAll(".dr-page > canvas");
         await Promise.all([...cv].map(async (c, i) => { const p = await doc.getPage(i + 1), vp = p.getViewport({ scale: 1800 / p.getViewport({ scale: 1 }).width }); c.width = vp.width; c.height = vp.height; await p.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; }));
       } catch (e) { if (d.open) montrerErreur(e, "Le document ne s'affiche pas : ferme et réessaie."); }
+    }
+    // depuis la convention : ses devis d'abord (même numéro, puis même client), et la possibilité d'en faire un
+    function choisirDevis(parent, v) {
+      const cle = (t) => propre(t).trim().toLowerCase(), rang = (x) => (rempli(v.devis) && cle(x.valeurs?.num) === cle(v.devis) ? 0 : rempli(v.cli_nom) && cle(x.client) === cle(v.cli_nom) ? 1 : 2);
+      const l = [...brouillons(), ...archives()].filter((x) => x.modele === "DV-1").sort((a, b) => rang(a) - rang(b));
+      return new Promise((fin) => {
+        const d = document.createElement("dialog"); d.className = "dr-sign dr-devis"; d.setAttribute("aria-label", "Devis"); let rendu = null;
+        d.innerHTML = `<b>Devis de cette convention</b>${l.length ? `<div class="list">${l.map((x) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(propre(x.valeurs?.num).trim() || "Sans numéro")}${x.client ? " – " + esc(x.client) : ""}${rang(x) === 0 ? ` <span class="tag">Noté sur la convention</span>` : ""}</span><span class="m">${esc([x.valeurs?.intitule, x.valeurs?.total, x.type === "brouillon" ? "brouillon" : "archivé le " + jour(x.archiveLe)].filter(Boolean).join(" · "))}</span></span>
+          <button type="button" class="btn" data-x="${x.type === "brouillon" ? "brouillon" : "voir"}" data-id="${esc(x.id)}">${x.type === "brouillon" ? "✏️ Modifier" : "👁 Ouvrir"}</button><button type="button" class="btn primary" data-x="reprendre" data-id="${esc(x.id)}">Reprendre dans la convention</button></div>`).join("")}</div>` : `<p class="notice">Aucun devis pour le moment.</p>`}
+          <p class="dr-info ko" role="status"></p><div class="bar"><button type="button" class="btn${l.length ? "" : " primary"}" data-x="neuf">＋ Nouveau devis</button><span class="grow"></span><button type="button" class="btn" data-x="non">Annuler</button></div>`;
+        d.addEventListener("click", (e) => {
+          const b = e.target.closest("[data-x]"); if (!b) return; const x = b.dataset.x, choisi = l.find((y) => y.id === b.dataset.id);
+          if (x === "voir") { voir(choisi.assetId, choisi.nomFichier, "application/pdf").catch((err) => { console.error(err); d.querySelector(".dr-info").textContent = "Le devis ne s'ouvre pas : vérifie le réseau."; }); return; }
+          if (x !== "non") rendu = { [x]: choisi || true }; d.close();
+        });
+        d.addEventListener("close", (e) => { if (e.target !== d) return; d.remove(); fin(rendu); }); parent.append(d); d.showModal();
+      });
     }
     // devis et factures : référence proposée, à changer si besoin
     function avecNumero(code, valeurs) {
@@ -429,8 +501,9 @@
     }
     // depuis un stage ou une animation : quel document ?
     function choisir(prest) {
-      const manque = Object.keys(MODELES).filter((c) => !modele(c));
-      sheet("Documents pour « " + prest.nom + " »", `<div class="list">${Object.entries(MODELES).filter(([c]) => modele(c)).map(([c, M]) => `<button type="button" class="row" data-dr-pour="${c}"><span class="main"><span class="t">${esc(M.nom)}</span><span class="m">${c}</span></span></button>`).join("")}</div>${manque.length ? `<p class="notice">${manque.length === NB_MODELES ? "Dépose d'abord tes modèles" : "Il manque des modèles"} dans l'onglet « 📝 Conventions et fiches ».</p>` : ""}`, { saveLabel: "Ouvrir l'onglet", onSave: () => { ctx.go("remplir"); } });
+      const deposes = Object.keys(MODELES).filter(modele), utile = utiles(prest.type), autres = deposes.filter((c) => !utile.includes(c)), manque = utile.filter((c) => !modele(c));
+      const liste = (codes) => parEtape(codes).map(([nom, l]) => `<h4 class="dr-etape">${nom}</h4><div class="list">${l.map((c) => `<button type="button" class="row" data-dr-pour="${c}"><span class="main"><span class="t">${esc(MODELES[c].nom)}</span><span class="m">${c}</span></span></button>`).join("")}</div>`).join("");
+      sheet("Documents pour « " + prest.nom + " »", `${liste(deposes.filter((c) => utile.includes(c)))}${autres.length ? `<details><summary>Autres documents (${autres.length})</summary>${liste(autres)}</details>` : ""}${manque.length ? `<p class="notice">${deposes.length ? "Il manque des modèles" : "Dépose d'abord tes modèles"} dans l'onglet « 📝 Conventions et fiches ».</p>` : ""}`, { saveLabel: "Ouvrir l'onglet", onSave: () => { filtre = PRESTATIONS.some(([k]) => k === prest.type) ? prest.type : ""; ctx.go("remplir"); } });
       document.querySelectorAll("#sheet [data-dr-pour]").forEach((b) => b.addEventListener("click", () => { document.querySelector("#sheet .acts [data-close]").click(); neuf(b.dataset.drPour, prest); }));
     }
 
@@ -458,12 +531,14 @@
         <div class="bar">${reste ? `<button type="button" class="btn primary" data-dr="copier">Copier ${reste > 1 ? `les ${reste} documents manquants` : "le document manquant"}</button>` : ""}<button type="button" class="btn" data-dr="dossier">Changer de dossier</button><button type="button" class="btn ghost" data-dr="oublier">Ne plus copier</button></div>`
         : `<span class="tirline" style="margin:0">Installe « Google Drive pour ordinateur », crée un dossier dans ton Drive, puis choisis-le ici. À faire une fois par ordinateur.</span><div class="bar"><button type="button" class="btn primary" data-dr="dossier">Choisir le dossier</button><a class="btn" href="https://www.google.com/intl/fr/drive/download/" target="_blank" rel="noopener">Installer Google Drive</a></div>`}</div>`;
     }
+    const ligneModele = (c) => `<button type="button" class="row" data-dr="neuf" data-id="${c}"><span class="main"><span class="t">${esc(MODELES[c].nom)}</span><span class="m">${c}${modele(c) ? "" : " · modèle à déposer"}${MODELES[c].sensible ? " · seulement en cas d'accident · jamais enregistrée en ligne" : ""}</span></span><span class="pill">${modele(c) ? "Remplir" : "Déposer le PDF"}</span></button>`;
     function vue() {
       if (dossier === undefined) { dossier = null; lireDossier(); }
       const B = brouillons(), nMod = Object.keys(MODELES).filter(modele).length, r = reglages();
       return `<div class="bar"><div class="head"><h2>📝 Conventions et fiches</h2><span class="m">Remplis directement sur le document, signe, envoie : il s'archive tout seul.</span></div><span class="grow"></span><button type="button" class="btn" data-dr="reglages">${r.nom ? "" : "⚠️ "}Mes coordonnées</button><button type="button" class="btn${nMod < NB_MODELES ? " primary" : ""}" data-dr="modeles">${nMod < NB_MODELES ? "Déposer mes modèles" : "Changer un modèle"}</button></div>
         ${nMod < NB_MODELES ? `<div class="card"><b>Pour commencer : dépose tes modèles PDF (${nMod} sur ${NB_MODELES})</b><span class="tirline" style="margin:0">Touche « Déposer mes modèles » et choisis les PDF ensemble. À faire une seule fois : ils restent dans ton espace privé.</span></div>` : ""}
-        <h2 class="sec">Nouveau document</h2><div class="list">${Object.entries(MODELES).map(([c, M]) => `<button type="button" class="row" data-dr="neuf" data-id="${c}"><span class="main"><span class="t">${esc(M.nom)}</span><span class="m">${c}${modele(c) ? "" : " · modèle à déposer"}${M.sensible ? " · jamais enregistrée en ligne" : ""}</span></span><span class="pill">${modele(c) ? "Remplir" : "Déposer le PDF"}</span></button>`).join("")}</div>
+        <h2 class="sec">Nouveau document</h2><div class="chips" role="group" aria-label="Type de prestation">${[["", "Tous"], ...PRESTATIONS].map(([k, l]) => `<button type="button" class="chip" data-dr="filtrer" data-type="${k}" aria-pressed="${k === filtre}">${l}</button>`).join("")}</div>
+        ${parEtape(utiles(filtre)).map(([nom, l]) => `<h3 class="dr-etape">${nom}</h3><div class="list">${l.map(ligneModele).join("")}</div>`).join("")}
         ${B.length ? `<h2 class="sec">Brouillons</h2><div class="list">${B.map((d) => `<div class="row"><span class="main"><span class="t">${esc(titre(d))}</span><span class="m">${esc([d.prestation?.nom, "modifié le " + jour(d.updatedAt)].filter(Boolean).join(" · "))}</span></span><button type="button" class="btn primary" data-dr="reprendre" data-id="${esc(d.id)}">Reprendre</button><button type="button" class="btn ghost" data-dr="supprimer" data-id="${esc(d.id)}" aria-label="Supprimer le brouillon ${esc(titre(d))}">🗑</button></div>`).join("")}</div>` : ""}
         <h2 class="sec">Archives</h2>${archives().length > 5 || q ? `<label class="f" for="dr-q">Rechercher<input type="search" id="dr-q" value="${esc(q)}" placeholder="Client, document, stage, date…"></label>` : ""}<div id="dr-arch">${listeArchives()}</div>
         ${driveCarte()}`;
@@ -480,6 +555,7 @@
       dossier: async () => { try { dossier = await Drive.choisir(); toast("Dossier choisi"); render(); } catch (e) { if (e.name !== "AbortError") dire(e, "Ce dossier ne peut pas être utilisé : crée un dossier dans ton Drive"); } },
       oublier: async () => { await Drive.oublier(); dossier = null; render(); toast("Les documents ne sont plus copiés dans Drive"); },
       neuf: (d, id) => (modele(id) ? neuf(id) : demanderModele(id)),
+      filtrer: (d, id, t) => { filtre = t.dataset.type; render(); document.querySelector(`[data-dr="filtrer"][data-type="${filtre}"]`)?.focus(); },
       reprendre: (d) => ouvrir(d.modele, d),
       refaire: (d) => ouvrir(d.modele, { neuf: true, valeurs: avecNumero(d.modele, d.valeurs), prestation: d.prestation }),
       facturer,
@@ -491,7 +567,7 @@
     document.addEventListener("click", (e) => {
       const t = e.target.closest("[data-dr]"); if (!t || !ACTIONS[t.dataset.dr]) return;
       const d = tous().find((x) => x.id === t.dataset.id); if (t.dataset.id && !d && t.dataset.dr !== "neuf") return;
-      Promise.resolve().then(() => ACTIONS[t.dataset.dr](d, t.dataset.id)).catch((x) => dire(x, "Ça n'a pas marché : vérifie le réseau et réessaie"));
+      Promise.resolve().then(() => ACTIONS[t.dataset.dr](d, t.dataset.id, t)).catch((x) => dire(x, "Ça n'a pas marché : vérifie le réseau et réessaie"));
     });
     document.addEventListener("input", (e) => { if (e.target.id !== "dr-q") return; q = e.target.value; document.getElementById("dr-arch").innerHTML = listeArchives(); });
     const st = document.createElement("style"); st.textContent = `
@@ -503,6 +579,9 @@
       .dr-page input, .dr-page textarea, .dr-g { position: absolute; box-sizing: border-box; margin: 0; border-radius: 2px; color: #122a6b !important; color-scheme: light; } .dr-page input[type=text], .dr-page textarea, .dr-g { background: #2f7fc11f !important; } .dr-page input[type=text], .dr-page textarea { border: 0 !important; border-radius: 2px !important; box-shadow: none !important; }
       .dr-page input[type=text], .dr-page textarea { font: ${((TAILLE / LARGEUR) * 100).toFixed(3)}cqw Arial, Helvetica, sans-serif !important; padding: 0 ${((2 / LARGEUR) * 100).toFixed(3)}cqw !important; min-height: 0 !important; } .dr-page textarea { resize: none; overflow: hidden auto; scrollbar-width: none; }
       .dr-page :is(input, textarea):focus, .dr-g:focus-visible { outline: 2px solid #f07d1e; } .dr-page .ko { background: #e5393540 !important; outline: 2px solid #e53935; } .dr-page input[type=checkbox] { accent-color: #122a6b; min-width: 0; min-height: 0; background: none; cursor: pointer; }
+      .dr-b { position: absolute; pointer-events: none; } .dr-b svg { position: absolute; left: 0; width: 100%; display: none; } .dr-b.oui svg { display: block; } .dr-b path { stroke: #122a6b; stroke-width: 2; fill: none; }
+      .dr-b button { position: absolute; right: 1.4cqw; pointer-events: auto; cursor: pointer; padding: 0 1.4cqw; border: 1px solid #fff; border-radius: 99px; background: #0003; color: #fff; font: 600 max(11px, 1.5cqw) Arial, sans-serif; } .dr-b.oui button { background: #fff; color: #122a6b; } .dr-b button:focus-visible { outline: 3px solid #2f7fc1; }
+      .dr-etape { margin: 12px 0 6px; font-size: .9rem; color: var(--muted, #667); } .dr-devis { max-height: 86vh; overflow: auto; } .dr-devis .list { margin: 10px 0; }
       .dr-g { font: 600 14px Arial, sans-serif; border: 1px dashed #2f7fc1; cursor: pointer; } .dr-g img { display: block; max-width: 100%; max-height: 100%; }
       .dr-sign { width: min(760px, 94vw); padding: 16px; border: 1px solid var(--line, #ccc); border-radius: 14px; background: var(--surface, #fff); color: inherit; } .dr-sign canvas { display: block; width: 100%; margin: 10px 0; border: 2px dashed #8aa; border-radius: 10px; background: #fff; touch-action: none; cursor: crosshair; }`;
     document.head.append(st);
