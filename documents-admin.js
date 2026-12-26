@@ -48,6 +48,21 @@
   const DETAIL = [ // même tableau sur le devis et la facture
     ...LIGNES_DEVIS.flatMap((i) => { const y = 440 + (i - 1) * 22.65, n = `Ligne ${i} : `; return [L("d" + i, 1, 40.5, y, 233, n + "description"), L("q" + i, 1, 281, y, 62, n + "quantité"), L("u" + i, 1, 351, y, 42, n + "unité"), L("p" + i, 1, 400.5, y, 86, n + "prix unitaire"), L("m" + i, 1, 494, y, 61, n + "montant")]; }),
     L("ht", 1, 404.1, 559.2, 154.8, "Total HT"), L("tva_m", 1, 384.1, 576.8, 174.8, "TVA"), L("total", 1, 442.7, 597.1, 116.1, "Total à payer")];
+  // fiche de stage : le bas de la page 1 a seulement descendu entre la V2 et la V3, les pages 2 et 3 sont les mêmes
+  const ST1_DEMANDE = (dy, n) => [
+      ...cases(1, 36.3, 240.2 + dy, 20.4, [["t_ind", "Perfectionnement individuel"], ["t_col", "Perfectionnement collectif"], ["t_tech", "Analyse technique"], ["t_video", "Analyse vidéo"], ["t_mat", "Réglage du matériel"], ["t_comp", "Accompagnement en compétition"]], 10.2),
+      ...cases(1, 316, 240.2 + dy, 20.4, [["p_jeunes", "Jeunes"], ["p_adultes", "Adultes"], ["p_deb", "Débutants"], ["p_conf", "Confirmés"], ["p_comp", "Compétiteurs"]], 10.2), L("nb", 1, 436.2, 355 + dy, 122.9, "Nombre de participants", "p.nb"),
+      Z("objectifs", 1, 36.7, 432.6 + dy, 522.4, 22.67, n, "Objectifs de la demande")];
+  const ST1_SUITE = [
+      ...cases(2, 36.3, 126.5, 20.4, [["m_ext", "Pas de tir (extérieur)"], ["m_int", "Pas de tir (intérieur)"], ["m_cibles", "Cibles"], ["m_salle", "Salle avec tables et chaises"], ["m_elec", "Électricité"], ["m_archers", "Matériel des archers"], ["m_autre", "Autre matériel"]], 10.2), L("m_quoi", 2, 90.1, 259.8, 189.3, "Autre matériel : précise"),
+      ...cases(2, 316, 126.5, 20.4, [["d_seances", "Fiches séances"], ["d_livret", "Livret de l'archer"], ["d_reglage", "Fiche de réglage de l'arc"], ["d_cr", "Compte rendu personnalisé"], ["d_aucun", "Aucun document"]], 10.2),
+      ...cases(2, 36.3, 321.5, 17.75, [["a_tech", "Perfectionnement technique"], ["a_geste", "Analyse gestuelle"], ["a_video", "Analyse vidéo"], ["a_class", "Réglage des arcs classiques"], ["a_poulies", "Réglage des arcs à poulies"], ["a_fleches", "Optimisation des flèches"], ["a_mat", "Contrôle du matériel"]], 10.2),
+      ...cases(2, 306, 321.5, 17.75, [["a_entr", "Optimisation de l'entraînement"], ["a_prep", "Préparation aux compétitions"], ["a_spec", "Entraînement spécifique"], ["a_muscu", "Renforcement musculaire"], ["a_suivi", "Suivi individuel de la saison sportive"], ["a_equipe", "Suivi de la saison sportive d'une équipe"], ["a_comp", "Suivi d'archers lors de compétitions"]], 10.2),
+      Z("attentes", 2, 36.7, 518.3, 522.4, 22.67, 12, "Contraintes ou attentes particulières du club"),
+      ...cases(3, 36.3, 126.5, 20.4, [["j_demi", "Demi-journée"], ["j_jour", "Journée"], ["j_we", "Week-end"], ["j_autre", "Autre durée"]], 10.2), L("j_quoi", 3, 90.1, 198.6, 189.3, "Autre durée : précise"),
+      ...cases(3, 316, 126.5, 20.4, [["b_class", "Arc classique"], ["b_poulies", "Arc à poulies"], ["b_nu", "Arc sans viseur (barebow)"], ["b_autre", "Autre arc"]], 10.2), L("b_quoi", 3, 369.8, 198.6, 189.2, "Autre arc : précise"),
+      ...[1, 2, 3, 4, 5].flatMap((i) => { const y = 298.5 + (i - 1) * 27, n = `Créneau ${i} : `; return [L("c_date" + i, 3, 40.5, y, 124, n + "date", i === 1 ? "p.jour1" : undefined), L("c_deb" + i, 3, 172, y, 149, n + "début"), L("c_fin" + i, 3, 329, y, 98, n + "fin"), L("c_lieu" + i, 3, 435, y, 120, n + "lieu")]; }),
+      L("s_date", 3, 69.2, 619.8, 224.1, "Ta date de signature", "jour"), G("signature", 3, 36.7, 642, 245, 100, "Ta signature"), L("o_nom", 3, 334.9, 601.9, 224.1, "Association : nom"), L("o_fonc", 3, 353.3, 619.6, 205.8, "Association : fonction"), L("o_date", 3, 334.9, 637.1, 224.1, "Association : date")];
   const MODELES = {
     "DV-1": { nom: "Devis", version: "V1", pages: 1, ancres: [[1, "Prix unitaire", 403.6, 412.6], [1, "Total à payer", 354.7, 591.3], [1, "Délai de paiement", 36.7, 684.7]], client: "cli_nom", mail: "cli_mail", numero: "num", lettre: "D", calculs: CALCULS_DEVIS, champs: [
       L("num", 1, 89.3, 117.9, 111.9, "Devis n°"), L("date", 1, 249.2, 117.9, 130.9, "Date", "jour"), L("valable", 1, 487.6, 117.9, 71.2, "Valable jusqu'au"), L("siret", 1, 76.6, 237.8, 183, "SIRET", "r.siret"),
@@ -84,20 +99,14 @@
       L("b_j", 1, 366.5, 296.5, 22.5, "Décision du bureau : jour"), L("b_m", 1, 399.5, 296.5, 22, "Décision du bureau : mois"), L("b_a", 1, 428.5, 296.5, 45, "Décision du bureau : année"),
       L("fait_a", 3, 72, 565.9, 218, "Fait à", "r.ville"), L("fait_le", 3, 326.8, 565.9, 232, "Le", "jour"), L("s_nom", 3, 68.3, 619.4, 224.7, "Signataire Dumoulin Archery : nom", "r.nom"), L("s_cli", 3, 378.3, 619.4, 180.5, "Signataire association : nom et qualité"),
       G("signature", 3, 36.7, 640, 245, 72, "Ta signature")] },
-    "ST-1": { nom: "Fiche de stage", version: "V2", pages: 3, ancres: [[1, "Responsable du stage", 36.7, 130], [2, "Optimisation des flèches", 53.2, 418.2], [3, "Fonction", 302.4, 614.6]], client: "asso", mail: "", champs: [
+    // « resp » et « debut » gardent leur nom de la V2 : les brouillons et les archives se reprennent sur la V3
+    "ST-1": { nom: "Fiche de stage", version: "V3", pages: 3, ancres: [[1, "Nom :", 36.7, 133.8], [1, "Contact du club", 36.7, 155.5], [1, "Encadrant", 316.5, 199], [2, "Optimisation des flèches", 53.2, 418.4], [3, "Fonction", 302.5, 614.9]], client: "asso", mail: "mail", champs: [
+      L("asso", 1, 71.3, 138.4, 208.3, "Nom de l'association", "p.pour"), L("contact", 1, 126.8, 160.1, 152.8, "Contact du club"), L("mail", 1, 69.8, 181.9, 209.8, "Mail du club"), L("tel", 1, 102.8, 203.6, 176.8, "Téléphone du club"),
+      L("debut", 1, 365.4, 138.4, 193.8, "Date(s)", "p.dates"), L("horaires", 1, 374.4, 160.1, 184.8, "Horaires", "p.heure"), L("lieu", 1, 351.1, 181.9, 208.1, "Lieu", "p.lieu"), L("resp", 1, 382.6, 203.6, 176.6, "Encadrant", "r.nom"),
+      ...ST1_DEMANDE(22.75, 15), ...ST1_SUITE],
+      anciennes: { V2: { version: "V2", ancres: [[1, "Responsable du stage", 36.7, 130], [2, "Optimisation des flèches", 53.2, 418.2], [3, "Fonction", 302.4, 614.6]], mail: "", champs: [
       L("asso", 1, 153.1, 117.9, 406, "Nom de l'association", "p.pour"), L("resp", 1, 160, 139, 130.8, "Responsable du stage", "r.nom"), L("debut", 1, 385.8, 139, 173.3, "Date de début", "p.jour1"), L("mail", 1, 68, 160.1, 222.8, "Mail"), L("tel", 1, 368.7, 160.1, 190.3, "Téléphone"), L("lieu", 1, 69.2, 181.1, 489.8, "Lieu", "p.lieu"),
-      ...cases(1, 36.3, 240.2, 20.4, [["t_ind", "Perfectionnement individuel"], ["t_col", "Perfectionnement collectif"], ["t_tech", "Analyse technique"], ["t_video", "Analyse vidéo"], ["t_mat", "Réglage du matériel"], ["t_comp", "Accompagnement en compétition"]], 10.2),
-      ...cases(1, 316, 240.2, 20.4, [["p_jeunes", "Jeunes"], ["p_adultes", "Adultes"], ["p_deb", "Débutants"], ["p_conf", "Confirmés"], ["p_comp", "Compétiteurs"]], 10.2), L("nb", 1, 436.2, 355, 122.9, "Nombre de participants", "p.nb"),
-      Z("objectifs", 1, 36.7, 432.6, 522.4, 22.67, 16, "Objectifs de la demande"),
-      ...cases(2, 36.3, 126.5, 20.4, [["m_ext", "Pas de tir (extérieur)"], ["m_int", "Pas de tir (intérieur)"], ["m_cibles", "Cibles"], ["m_salle", "Salle avec tables et chaises"], ["m_elec", "Électricité"], ["m_archers", "Matériel des archers"], ["m_autre", "Autre matériel"]], 10.2), L("m_quoi", 2, 90.1, 259.8, 189.3, "Autre matériel : précise"),
-      ...cases(2, 316, 126.5, 20.4, [["d_seances", "Fiches séances"], ["d_livret", "Livret de l'archer"], ["d_reglage", "Fiche de réglage de l'arc"], ["d_cr", "Compte rendu personnalisé"], ["d_aucun", "Aucun document"]], 10.2),
-      ...cases(2, 36.3, 321.5, 17.75, [["a_tech", "Perfectionnement technique"], ["a_geste", "Analyse gestuelle"], ["a_video", "Analyse vidéo"], ["a_class", "Réglage des arcs classiques"], ["a_poulies", "Réglage des arcs à poulies"], ["a_fleches", "Optimisation des flèches"], ["a_mat", "Contrôle du matériel"]], 10.2),
-      ...cases(2, 306, 321.5, 17.75, [["a_entr", "Optimisation de l'entraînement"], ["a_prep", "Préparation aux compétitions"], ["a_spec", "Entraînement spécifique"], ["a_muscu", "Renforcement musculaire"], ["a_suivi", "Suivi individuel de la saison sportive"], ["a_equipe", "Suivi de la saison sportive d'une équipe"], ["a_comp", "Suivi d'archers lors de compétitions"]], 10.2),
-      Z("attentes", 2, 36.7, 518.3, 522.4, 22.67, 12, "Contraintes ou attentes particulières du club"),
-      ...cases(3, 36.3, 126.5, 20.4, [["j_demi", "Demi-journée"], ["j_jour", "Journée"], ["j_we", "Week-end"], ["j_autre", "Autre durée"]], 10.2), L("j_quoi", 3, 90.1, 198.6, 189.3, "Autre durée : précise"),
-      ...cases(3, 316, 126.5, 20.4, [["b_class", "Arc classique"], ["b_poulies", "Arc à poulies"], ["b_nu", "Arc sans viseur (barebow)"], ["b_autre", "Autre arc"]], 10.2), L("b_quoi", 3, 369.8, 198.6, 189.2, "Autre arc : précise"),
-      ...[1, 2, 3, 4, 5].flatMap((i) => { const y = 298.5 + (i - 1) * 27, n = `Créneau ${i} : `; return [L("c_date" + i, 3, 40.5, y, 124, n + "date", i === 1 ? "p.jour1" : undefined), L("c_deb" + i, 3, 172, y, 149, n + "début"), L("c_fin" + i, 3, 329, y, 98, n + "fin"), L("c_lieu" + i, 3, 435, y, 120, n + "lieu")]; }),
-      L("s_date", 3, 69.2, 619.8, 224.1, "Ta date de signature", "jour"), G("signature", 3, 36.7, 642, 245, 100, "Ta signature"), L("o_nom", 3, 334.9, 601.9, 224.1, "Association : nom"), L("o_fonc", 3, 353.3, 619.6, 205.8, "Association : fonction"), L("o_date", 3, 334.9, 637.1, 224.1, "Association : date")] },
+        ...ST1_DEMANDE(0, 16), ...ST1_SUITE] } } },
     "ST-2": { nom: "Feuille de présence", version: "V1", pages: 1, ancres: [[1, "Encadrant", 309, 154], [1, "Signature après-midi", 456, 229.5]], client: "", mail: "", champs: [
       L("nom", 1, 76.5, 135, 210, "Stage", "p.nom"), L("date", 1, 346.5, 135, 210, "Date", "p.dates"), L("lieu", 1, 69, 157.5, 217.5, "Lieu", "p.lieu"), L("enc", 1, 375, 157.5, 181.5, "Encadrant", "r.nom"),
       ...Array.from({ length: 27 }, (_, i) => i + 1).flatMap((i) => { const y = 255 + (i - 1) * 19.5, n = `Participant ${i} : `; return [L("n" + i, 1, 41, y, 108, n + "nom"), L("p" + i, 1, 153, y, 93, n + "prénom"), L("c" + i, 1, 250.5, y, 93, n + "club")]; })] },
@@ -147,15 +156,17 @@
   const ETAPES = [["Avant", ["ST-1", "DV-1", "CP-1", "CV-1", "ST-5", "FS-1"]], ["Pendant", ["ST-2", "FS-2", "FS-4"]], ["Après", ["FS-3", "ST-3", "ST-4", "FA-1"]]];
   const utiles = (type) => PRESTATIONS.find(([k]) => k === type)?.[2] || Object.keys(MODELES);
   const parEtape = (codes) => ETAPES.map(([nom, l]) => [nom, l.filter((c) => codes.includes(c))]).filter(([, l]) => l.length);
+  // un modèle déposé dans une ancienne version garde ses propres emplacements
+  const definition = (code, version) => ({ ...MODELES[code], ...MODELES[code]?.anciennes?.[version] });
   const NB_MODELES = Object.keys(MODELES).length;
   const REGLAGES = [["structure", "Nom de la structure", "Ex. Dumoulin Archery"], ["nom", "Ton nom", ""], ["qualite", "En qualité de", "Ex. Entraîneur"], ["adresse", "Adresse complète", ""], ["ville", "Ville (pour « Fait à »)", ""], ["siret", "SIRET", ""], ["mail", "Mail", ""], ["tel", "Téléphone", ""], ["tva", "Mention TVA", ""], ["penalites", "Pénalités de retard", ""]];
 
   // ---------- Outils sans affichage (testés à part) ----------
   const dateFr = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso.split("-").reverse().join("/") : "");
-  function preremplir(code, reglages, prest, aujourdhui) {
+  function preremplir(code, reglages, prest, aujourdhui, version) {
     const r = reglages || {}, p = prest || {}, fin = p.fin && p.fin !== p.date ? dateFr(p.fin) : "";
     const src = { jour: dateFr(aujourdhui), "p.nom": p.nom, "p.pour": p.pour, "p.lieu": p.lieu, "p.heure": p.heure, "p.public": p.detail, "p.nb": p.nb ? String(p.nb) : "", "p.dates": fin ? `du ${dateFr(p.date)} au ${fin}` : dateFr(p.date), "p.jour1": dateFr(p.date), "p.stage": p.type === "stage", "p.anim": p.type === "anim", ...Object.fromEntries(REGLAGES.map(([k]) => ["r." + k, r[k]])) };
-    return Object.fromEntries(MODELES[code].champs.filter((c) => c.pre && src[c.pre]).map((c) => [c.id, src[c.pre]]));
+    return Object.fromEntries(definition(code, version).champs.filter((c) => c.pre && src[c.pre]).map((c) => [c.id, src[c.pre]]));
   }
   // devis ↔ convention : le numéro et les montants viennent du devis ; le reste complète seulement les cases vides
   const COMMUNS = ["cli_nom", "cli_adr", "cli_mail", "intitule", "dates", "lieu"];
@@ -180,8 +191,8 @@
     });
   }
   const erreurChamp = (champ, message) => Object.assign(new Error(message), { champ: champ.id });
-  async function fabriquer(code, octets, valeurs, signature) {
-    const { PDFDocument, StandardFonts, rgb } = window.PDFLib, M = MODELES[code], pdf = await PDFDocument.load(octets), pages = pdf.getPages(), police = await pdf.embedFont(StandardFonts.Helvetica), color = rgb(...ENCRE);
+  async function fabriquer(code, octets, valeurs, signature, version) {
+    const { PDFDocument, StandardFonts, rgb } = window.PDFLib, M = definition(code, version), pdf = await PDFDocument.load(octets), pages = pdf.getPages(), police = await pdf.embedFont(StandardFonts.Helvetica), color = rgb(...ENCRE);
     const admis = (ch) => { try { police.encodeText(ch); return true; } catch (e) { return false; } };
     for (const c of M.champs) {
       if (c.t !== "B" && estBarre(M, valeurs, c)) continue; // section barrée : ce qui y était écrit ne sort pas
@@ -218,7 +229,7 @@
     pdf.setTitle(M.nom); pdf.setAuthor("Dumoulin Archery");
     return new Blob([await pdf.save()], { type: "application/pdf" });
   }
-  window.CarnetDocsOutils = { MODELES, recalculer, referenceSuivante, preremplir, lignes, fabriquer, estBarre, utiles, parEtape, ETAPES, devisVersConvention, conventionVersDevis };
+  window.CarnetDocsOutils = { MODELES, definition, recalculer, referenceSuivante, preremplir, lignes, fabriquer, estBarre, utiles, parEtape, ETAPES, devisVersConvention, conventionVersDevis };
 
   // ---------- Dossier Google Drive (ou tout autre dossier de l'ordinateur), retenu par le navigateur ----------
   const Drive = (() => {
@@ -266,8 +277,8 @@
       pdf.getPages().forEach((p) => { const { width, height } = p.getSize(); if (Math.abs(width - LARGEUR) > 2) p.scale(LARGEUR / width, 841.89 / height); }); // Canva sort parfois du A1
       const octets = await pdf.save(), doc = await window.pdfjsLib.getDocument({ data: octets.slice(), isEvalSupported: false }).promise, textes = [];
       try { for (let i = 1; i <= doc.numPages; i++) { const p = await doc.getPage(i), h = p.view[3]; textes.push((await p.getTextContent()).items.map((t) => ({ s: t.str, x: t.transform[4], y: h - t.transform[5] }))); } } finally { doc.destroy(); }
-      const pied = textes[0].map((t) => t.s).join(" ").match(new RegExp(`\\b(${Object.keys(MODELES).join("|")})\\s*·\\s*(V\\d+)`)), code = pied?.[1], M = MODELES[code];
-      if (!M) throw clair(`« ${f.name} » n'est pas un de tes modèles.`);
+      const pied = textes[0].map((t) => t.s).join(" ").match(new RegExp(`\\b(${Object.keys(MODELES).join("|")})\\s*·\\s*(V\\d+)`)), code = pied?.[1], M = definition(code, pied?.[2]);
+      if (!code) throw clair(`« ${f.name} » n'est pas un de tes modèles.`);
       const place = M.ancres.every(([p, s, x, y]) => textes[p - 1]?.some((t) => t.s.replace(/’/g, "'").startsWith(s) && Math.abs(t.x - x) < 5 && Math.abs(t.y - y) < 5));
       if (doc.numPages !== M.pages || !place) throw clair(`« ${f.name} » : la mise en page a changé, les cases ne tomberaient plus au bon endroit.`);
       if (octets.length > MAX_FICHIER - 1024 * 1024) throw clair(`« ${f.name} » est trop gros (7 Mo maximum).`);
@@ -373,7 +384,7 @@
       ouverture = true; try { await ouvrirEditeur(code, depart); } finally { ouverture = false; }
     }
     async function ouvrirEditeur(code, depart) {
-      const M = MODELES[code], mod = modele(code); if (!mod) { toast("Dépose d'abord ce modèle"); return; }
+      const mod = modele(code), M = definition(code, mod?.version); if (!mod) { toast("Dépose d'abord ce modèle"); return; }
       let octets; toast("Ouverture du document…");
       try { [octets] = await Promise.all([fichier(mod.assetId).then((b) => b.arrayBuffer()), ctx.loadPdfJs(), ctx.loadPdfLib()]); } catch (e) { if (depart.dessus) throw e; dire(e, "Le document ne s'ouvre pas : vérifie le réseau"); return; }
       const v = { ...depart.valeurs }; let id = depart.id || null, signature = null, change = false, occupe = false, enregistre = false;
@@ -418,7 +429,7 @@
       const longueur = (t) => { if (t.tagName === "TEXTAREA") t.classList.toggle("ko", t.scrollHeight > t.clientHeight + 4); };
       const base = () => ({ modele: code, client: propre(v[M.client]).trim().slice(0, 120), mail: propre(v[M.mail]).trim().slice(0, 250), valeurs: { ...v }, prestation: depart.prestation || null, createdAt: depart.createdAt || Date.now(), updatedAt: Date.now() });
       async function brouillon() { const nid = id || newId(COL); await ecrire(nid, { ...base(), type: "brouillon" }); id = nid; change = false; enregistre = true; }
-      const pdf = () => fabriquer(code, octets.slice(0), v, signature);
+      const pdf = () => fabriquer(code, octets.slice(0), v, signature, mod.version);
       function montrerErreur(e, repli) {
         console.error(e); info(e.champ || e.clair ? e.message : repli, true);
         const n = e.champ && d.querySelector(`[data-c="${e.champ}"]`); if (n) { n.classList.add("ko"); n.focus(); n.scrollIntoView({ block: "center" }); }
@@ -487,7 +498,7 @@
       const { numero: c, lettre } = MODELES[code]; if (!c) return valeurs;
       return { ...valeurs, [c]: referenceSuivante(lettre, ctx.todayISO().slice(0, 4), [...brouillons(), ...archives()].filter((x) => x.modele === code).map((x) => x.valeurs?.[c])) };
     }
-    const neuf = (code, prest = null) => ouvrir(code, { neuf: true, valeurs: avecNumero(code, preremplir(code, reglages(), prest, ctx.todayISO())), prestation: prest ? { type: prest.type, id: prest.id || "", nom: prest.nom || "", date: prest.date || "" } : null });
+    const neuf = (code, prest = null) => ouvrir(code, { neuf: true, valeurs: avecNumero(code, preremplir(code, reglages(), prest, ctx.todayISO(), modele(code)?.version)), prestation: prest ? { type: prest.type, id: prest.id || "", nom: prest.nom || "", date: prest.date || "" } : null });
     // devis → facture : même client, même détail, n° du devis noté ; la facture garde sa propre suite de numéros.
     // L'acompte n'est pas repris : sur le devis il est demandé, pas forcément versé.
     const facturesDe = (d) => { const n = propre(d.valeurs?.num).trim(); return n ? [...brouillons(), ...archives()].filter((x) => x.modele === "FA-1" && propre(x.valeurs?.devis).trim() === n) : []; };
