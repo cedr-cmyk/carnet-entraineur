@@ -1348,7 +1348,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.159", date: "2026-12-26", site: "1.10.156", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.162.271", date: "2026-12-26", site: "1.10.159", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -4042,11 +4042,14 @@ function viewNzAdmin() {
 // ---------- V.1.10.87-88 : appli ADMIN › Comptes : une ligne par personne (son nom), et son profil (scripts 40 et 41) ----------
 let CPT = null, cptErr = "", cptFiltre = "tous", cptQ = "", cptOuvert = null;
 async function chargerCpt() { cptErr = ""; try { CPT = (await window.carnetAdmin.comptes()) || { comptes: [], journal: [] }; } catch (e) { CPT = null; cptErr = /admin_comptes|function/i.test(e.message) ? "script" : e.message; } if (S.tab === "comptes") render(); if (cptOuvert) ouvrirProfil(cptOuvert); }
-const cptRole = (c) => c.entraineur ? "entraineur" : c.archer.length ? "archer" : c.encadrant.length ? "encadrant" : "libre";
-const CPT_FILTRES = [["tous", "Tous"], ["libre", "Pas reliés"], ["nonconf", "Adresse non confirmée"], ["archer", "Archers"], ["encadrant", "Encadrants"], ["entraineur", "Entraîneurs"]];
+// V.1.10.162 : un entraîneur de club se range avec les entraîneurs de club, même s'il a aussi des fiches archer
+const cptEntClub = (c) => c.encadrant.find((x) => x.role === "entraineur" && x.actif);
+const cptRole = (c) => c.entraineur ? "entraineur" : cptEntClub(c) ? "entclub" : c.archer.length ? "archer" : c.encadrant.length ? "encadrant" : "libre";
+const CPT_FILTRES = [["tous", "Tous"], ["libre", "Pas reliés"], ["nonconf", "Adresse non confirmée"], ["archer", "Archers"], ["encadrant", "Encadrants"], ["entclub", "Entraîneurs de club"], ["entraineur", "Entraîneurs"]];
 const cptDate = (ms) => (ms ? new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "");
 // nom de la personne : sa fiche archer, sinon son nom d'encadrant ou d'entraîneur ; l'adresse mail ne se voit que dans le profil
 function cptNom(c) {
+  const k = !c.entraineur && cptEntClub(c); if (k) return k.nom || c.email || "";
   const f = c.archer.find((x) => x.prenom || x.nom); if (f) return [f.prenom, f.nom].filter(Boolean).join(" ");
   const e = c.encadrant.find((x) => x.nom); if (e) return e.nom;
   if (c.entraineur) return c.entraineur.nom;
@@ -4055,7 +4058,7 @@ function cptNom(c) {
 function cptRoleTxt(c) {
   return [c.entraineur ? `<span class="tag">Entraîneur</span>${c.entraineur.admin ? " administrateur" : ""}${c.entraineur.actif ? "" : " · <b>suspendu</b>"}` : "",
     ...c.archer.map((x) => `<span class="tag">Archer</span> ${x.moi ? "dans ton carnet" : "chez " + esc(x.carnet)}${x.clubs?.length ? " · " + x.clubs.map(esc).join(", ") : ""}`),
-    ...c.encadrant.map((x) => `<span class="tag">Encadrant</span> chez ${esc(x.carnet)}${x.actif ? "" : " (désactivé)"}`)].filter(Boolean).join(" · ")
+    ...c.encadrant.map((x) => `<span class="tag">${x.role === "entraineur" ? "Entraîneur du club" : "Encadrant"}</span> ${x.role === "entraineur" && x.clubs?.length ? x.clubs.map(esc).join(", ") + " · " : ""}chez ${esc(x.carnet)}${x.actif ? "" : " (désactivé)"}`)].filter(Boolean).join(" · ")
     || `<span class="tag today">Pas relié</span> ce compte ne voit rien`;
 }
 function viewComptesAdmin() {
@@ -4073,6 +4076,7 @@ function viewComptesAdmin() {
       <span class="m">${cptRoleTxt(c)}</span><span class="m">Compte créé le ${cptDate(c.creeLe)} · ${c.derniere ? "dernière connexion le " + cptDate(c.derniere) : "jamais connecté"}</span></span><span aria-hidden="true">›</span></button>`; };
   const J = CPT.journal || [];
   return `<div class="head"><h2>👤 Comptes</h2><span class="m">Une ligne par personne. Clique sur une ligne pour ouvrir son profil : adresse mail, clubs, entraîneur, codes d'invitation, et les actions possibles.</span></div>
+    ${window.carnetAdmin.accesClubs ? aclCard() + `<h2 class="sec">Tous les comptes</h2>` : ""}
     <div class="bar"><input type="search" id="cpt-q" placeholder="Chercher un nom ou une adresse…" value="${esc(cptQ)}" style="flex:1;min-width:220px"><button class="btn ghost" data-cpt="maj">↻ Actualiser</button></div>
     <div class="chips">${CPT_FILTRES.map(([k, l]) => `<button class="chip" data-cptf="${k}" aria-pressed="${cptFiltre === k}">${l} (${L.filter((c) => dansFiltre(c, k)).length})</button>`).join("")}</div>
     <div class="list">${liste.length ? liste.map(ligne).join("") : `<p class="notice">Aucun compte dans cette liste.</p>`}</div>
@@ -4087,7 +4091,7 @@ function ouvrirProfil(id) {
       <span class="tirline" style="margin:0">Entraîneur : <b>${esc(f.carnet)}</b> · Club${f.clubs?.length > 1 ? "s" : ""} : <b>${f.clubs?.length ? f.clubs.map(esc).join(", ") : "aucun"}</b></span>
       <span class="tirline" style="margin:4px 0 0">Codes d'invitation</span>${f.codes ? codes(f) : `<span class="tirline">Lance le script 41 pour voir les codes.</span>`}
       ${f.codes ? `<div class="bar"><button type="button" class="btn" data-cpt="code-creer" data-owner="${esc(f.owner)}" data-archer="${esc(f.archerId)}" data-nom="${esc(f.prenom || n)}">+ Nouveau code d'invitation</button></div>` : ""}</div>`).join("");
-  const enc = c.encadrant.map((e) => `<div class="card" style="gap:6px"><b>🧑‍🏫 Encadrant chez ${esc(e.carnet)}${e.actif ? "" : " (désactivé)"}</b><span class="tirline" style="margin:0">Club${e.clubs?.length > 1 ? "s" : ""} : <b>${e.clubs?.length ? e.clubs.map(esc).join(", ") : "aucun"}</b></span></div>`).join("");
+  const enc = c.encadrant.map((e) => `<div class="card" style="gap:6px"><b>🧑‍🏫 ${e.role === "entraineur" ? "Entraîneur du club" : "Encadrant"} chez ${esc(e.carnet)}${e.actif ? "" : " (désactivé)"}</b><span class="tirline" style="margin:0">Club${e.clubs?.length > 1 ? "s" : ""} : <b>${e.clubs?.length ? e.clubs.map(esc).join(", ") : "aucun"}</b></span></div>`).join("");
   const ent = c.entraineur ? `<div class="card" style="gap:6px"><b>🛡 Entraîneur${c.entraineur.admin ? " · administrateur" : ""}${c.entraineur.actif ? "" : " · suspendu"}</b><span class="tirline" style="margin:0">Carnet : <b>${esc(c.entraineur.nom)}</b>${c.entraineur.clubs ? ` · Clubs : <b>${c.entraineur.clubs.length ? c.entraineur.clubs.map(esc).join(", ") : "aucun"}</b>` : ""}</span><span class="tirline" style="margin:0">Pour suspendre ou réactiver son espace : Tableau de bord.</span></div>` : "";
   const ok = !c.moi && !c.entraineur;
   sheet(n || "Compte sans fiche", `
@@ -4111,13 +4115,72 @@ document.addEventListener("click", (e) => {
   const f = e.target.closest("[data-cptf]"); if (f) { cptFiltre = f.dataset.cptf; render(); return; }
   const t = e.target.closest("[data-cpt]"); if (!t || !window.carnetAdmin?.comptes) return;
   const a = t.dataset.cpt, c = (CPT?.comptes || []).find((x) => x.id === t.dataset.id), err = (x) => toast("Impossible : " + x.message);
-  if (a === "maj") { CPT = null; cptErr = ""; comptesL = null; render(); }
+  if (a === "maj") { CPT = null; cptErr = ""; comptesL = null; ACL = null; aclErr = ""; render(); }
   else if (a === "profil" && c) ouvrirProfil(c.id);
   else if (a === "conf" && c) window.carnetAdmin.confirmer(c.id).then(() => { toast("Adresse confirmée : la personne peut se connecter"); cptRecharger(); }).catch(err);
   else if (a === "renvoyer" && c) window.carnetAdmin.renvoyer(c.email).then(() => toast("Mail d'activation renvoyé à " + c.email)).catch(err);
   else if (a === "code-creer") window.carnetAdmin.codeCreer(t.dataset.owner, t.dataset.archer).then((code) => { copier(cptMsgCode(t.dataset.nom, code), `Code ${code} créé · message copié`); cptRecharger(); }).catch(err);
   else if (a === "code-copier") copier(cptMsgCode(t.dataset.nom, t.dataset.code), "Message copié");
   else if (a === "code-suppr") { if (!t.dataset.ok) { t.dataset.ok = 1; t.textContent = "Confirmer la suppression"; return; } window.carnetAdmin.codeSupprimer(t.dataset.code).then(() => { toast("Code supprimé"); cptRecharger(); }).catch(err); }
+});
+// ---------- V.1.10.162 (script 58) : Comptes › Entraîneurs de club : l'ADMIN donne un accès à un club, à une adresse mail ----------
+let ACL = null, aclErr = "";
+async function chargerAcl() {
+  aclErr = "";
+  try { ACL = (await window.carnetAdmin.accesClubs()) || { clubs: [], acces: [] }; }
+  catch (e) { ACL = null; aclErr = /admin_acces_clubs|function/i.test(e.message) ? "script" : e.message || "erreur"; }
+  if (S.tab === "comptes") render();
+}
+const aclRecharger = () => { ACL = null; aclErr = ""; CPT = null; render(); };
+const aclClubs = (a) => (a.clubs || []).map((id) => ACL.clubs.find((c) => c.owner === a.owner && c.id === id)?.nom).filter(Boolean);
+const aclMessage = (nom, email, clubs) => `Bonjour ${nom},\n\nTu as maintenant un accès entraîneur au Carnet d'entraînement pour : ${clubs.join(", ")}.\n1. Ouvre ${pageBase()}\n2. Connecte-toi, ou crée ton compte, avec cette adresse mail : ${email}\n3. Le carnet du club s'ouvre tout seul.\n\nDumoulin Archery`;
+function aclCard() {
+  if (ACL === null && !aclErr) { ACL = undefined; chargerAcl(); }
+  const tete = `<h2 class="sec">🏹 Entraîneurs de club</h2>`;
+  if (aclErr === "script") return `${tete}<p class="notice">Lance le script Supabase <b>58-acces-par-club.sql</b> pour donner des accès par club ici.</p>`;
+  if (aclErr) return `${tete}<p class="notice">Impossible de charger les accès : ${esc(aclErr)}</p><button class="btn" data-acl="maj">Réessayer</button>`;
+  if (!ACL) return `${tete}<p class="notice">Chargement…</p>`;
+  const etat = (a) => !a.actif ? `<span class="tag">Suspendu</span>` : a.relie ? `<span class="tag ar-app">Actif</span>` : `<span class="tag today">En attente</span>`;
+  const suite = (a) => a.vuLe ? "dernière ouverture le " + cptDate(a.vuLe) : a.compte ? "compte créé, carnet pas encore ouvert" : "pas encore de compte";
+  const ligne = (a, i) => `<button type="button" class="row" data-acl="modifier" data-i="${i}"><span class="main"><span class="t">${esc(a.nom || a.email)} ${etat(a)}</span>
+      <span class="m">${esc(aclClubs(a).join(", ") || "aucun club")}</span><span class="m">${esc(a.email)} · ${suite(a)}</span></span><span aria-hidden="true">›</span></button>`;
+  return `${tete}<div class="card"><span class="tirline" style="margin:0">Il gère les séances, les archers, les concours et le matériel de son club, et ne voit rien d'autre. Un entraîneur qui a son propre carnet donne lui-même les accès à ses clubs.</span>
+      <div class="bar"><button type="button" class="btn primary" data-acl="nouveau" ${ACL.clubs.length ? "" : "disabled"}>+ Donner un accès à un club</button></div></div>
+    <div class="list">${ACL.acces.length ? ACL.acces.map(ligne).join("") : `<p class="notice">Aucun entraîneur de club pour l'instant.</p>`}</div>`;
+}
+function formAcl(a = null) {
+  const valeur = (c) => c.owner + "|" + c.id, coche = (c) => !!a && a.owner === c.owner && (a.clubs || []).includes(c.id);
+  // un accès existant reste dans son carnet : on ne propose que les clubs de ce carnet
+  const clubs = a ? ACL.clubs.filter((c) => c.owner === a.owner) : ACL.clubs;
+  sheet(a ? "Modifier l'accès" : "Donner un accès à un club", `
+    <div class="f">Club<div class="checks">${clubs.map((c) => `<label><input type="checkbox" name="club" value="${esc(valeur(c))}" ${coche(c) ? "checked" : ""}>${esc(c.nom)}</label>`).join("")}</div></div>
+    <label class="f" for="acl-nom">Nom de l'entraîneur<input type="text" id="acl-nom" name="nom" maxlength="80" value="${esc(a?.nom || "")}" placeholder="Ex. Paul Martin"></label>
+    <label class="f" for="acl-mail">Adresse mail (celle de son compte)<input type="text" inputmode="email" id="acl-mail" name="email" value="${esc(a?.email || "")}" placeholder="exemple@mail.fr" autocomplete="off"></label>
+    <div class="checks"><label><input type="checkbox" name="actif" ${a?.actif === false ? "" : "checked"}>Accès actif (décoche pour le suspendre)</label></div>
+    ${a ? `<div class="bar"><button type="button" class="btn ghost" data-acl="message" data-i="${ACL.acces.indexOf(a)}">Copier le message à lui envoyer</button></div>` : `<span class="tirline">Pas besoin de code : dès qu'il se connecte avec cette adresse, le carnet du club s'ouvre.</span>`}`, {
+    onSave(fd) {
+      const choix = fd.getAll("club").map((v) => v.split("|")), email = String(fd.get("email") || "").trim().toLowerCase(), nom = String(fd.get("nom") || "").trim();
+      if (!choix.length) { toast("Choisis au moins un club"); return false; }
+      if (new Set(choix.map(([o]) => o)).size > 1) { toast("Ces clubs sont dans deux carnets différents : choisis ceux d'un seul carnet"); return false; }
+      if (!nom) { toast("Indique le nom de l'entraîneur"); return false; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast("Adresse mail invalide"); return false; }
+      const btn = $("#sheet-form [type=submit]"); if (btn) btn.disabled = true;
+      window.carnetAdmin.accesClubEnregistrer({ owner: choix[0][0], clubs: choix.map(([, id]) => id), email, nom, actif: fd.get("actif") === "on", ancien: a?.email || null })
+        .then(() => { $("#sheet").innerHTML = ""; toast(a ? "Accès enregistré" : "Accès donné : ouvre sa ligne pour copier le message à lui envoyer"); aclRecharger(); })
+        .catch((e) => { if (btn) btn.disabled = false; toast("Impossible : " + e.message); });
+      return false;
+    },
+    onDelete: a ? () => { window.carnetAdmin.accesClubRetirer(a.owner, a.email).then(() => { toast("Accès retiré"); aclRecharger(); }).catch((e) => toast("Impossible : " + e.message)); } : null,
+    deleteLabel: "Retirer l'accès",
+  });
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-acl]"); if (!t || !window.carnetAdmin?.accesClubs) return;
+  const a = ACL?.acces?.[+t.dataset.i];
+  if (t.dataset.acl === "maj") aclRecharger();
+  else if (t.dataset.acl === "nouveau" && ACL) formAcl();
+  else if (t.dataset.acl === "modifier" && a) formAcl(a);
+  else if (t.dataset.acl === "message" && a) copier(aclMessage(a.nom || "", a.email, aclClubs(a)), "Message copié");
 });
 document.addEventListener("input", (e) => { if (e.target.id !== "fict-q") return; S.fictQ = e.target.value; const pos = e.target.selectionStart; render(); const i = $("#fict-q"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } });
 document.addEventListener("input", (e) => { if (e.target.id !== "cpt-q") return; cptQ = e.target.value; const pos = e.target.selectionStart; render(); const i = $("#cpt-q"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } });

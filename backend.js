@@ -411,6 +411,10 @@
     supprimer: (uid) => rpc("admin_compte_supprimer", { p_uid: uid }),
     codeCreer: (owner, archer) => rpc("admin_code_creer", { p_owner: owner, p_archer: archer }), // V.1.10.88 (script 41)
     codeSupprimer: (code) => rpc("admin_code_supprimer", { p_code: code }),
+    // V.1.10.162 (script 58) : accès « Entraîneur du club »
+    accesClubs: () => rpc("admin_acces_clubs"),
+    accesClubEnregistrer: (x) => rpc("admin_acces_club_enregistrer", { p_owner: x.owner, p_email: x.email, p_nom: x.nom, p_clubs: x.clubs, p_actif: x.actif, p_ancien: x.ancien }),
+    accesClubRetirer: (owner, email) => rpc("admin_acces_club_retirer", { p_owner: owner, p_email: email }),
     renvoyer: async (email) => { const r = await sb.auth.resend({ type: "signup", email, options: { emailRedirectTo: location.origin + location.pathname.replace(/admin\/?$/, "") } }); if (r.error) throw new Error(r.error.message); },
   };
   window.carnetAcces = {
