@@ -732,6 +732,11 @@ button.ia-l { cursor: pointer; } button.ia-l:hover { border-color: var(--line-2,
 .top-chrono { margin-left: 10px; min-height: 38px; padding: 6px 12px; } .dash-chrono { width: 100%; min-height: 54px; font-size: 1.05rem; margin-bottom: 4px; }
 .ar-root .top-chrono { display: none; } @media (max-width: 520px) { .top-chrono .tc-l { display: none; } .top-chrono { font-size: 1.2rem; padding: 6px 10px; } }
 .av { display: block; flex: none; border-radius: 50%; }
+/* V.1.10.167 : avatar et cadre de la boutique des noisettes */
+.av-t { position: relative; display: block; flex: none; }
+.av-in { position: absolute; inset: 0; display: block; } .av-cadre .av-in { inset: 6.5%; }
+.av-in .av, .av-in .av-ach { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+.av-cad { position: absolute; left: -9%; top: -9%; width: 118%; height: 118%; max-width: none; display: block; pointer-events: none; }
 .row-av { flex: none; display: flex; align-items: center; }
 .av-head { display: flex; align-items: center; gap: 14px; } .av-head h2 { margin: 0; }
 .badges { display: inline-flex; flex-wrap: wrap; gap: 6px; } .badge { display: inline-flex; align-items: center; font-size: .72rem; font-weight: 800; letter-spacing: .04em; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
@@ -5799,8 +5804,18 @@ const estPartenaire = (a) => a?.espace?.badges?.partenaire === true;
 const LISERE = ["", "#B87333", "#C0C7D1", "#D4A017"]; // bronze, argent, or
 const avHash = (s) => [...String(s || "")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 const avInit = (a) => ((a?.prenom || "").trim()[0] || "") + ((a?.nom || "").trim()[0] || "") || "?";
-// Avatar d'un archer (ou de toute fiche {prenom, nom, avatar}) ; size en px
+// V.1.10.167 : avatar et cadre achetés à la boutique des noisettes et portés (a.tenue = { avatar, cadre }, script 59).
+// L'avatar habituel reste dessous : il s'affiche si l'image ne se charge pas (hors connexion).
+const BOUT_PORT = "https://cedr-cmyk.github.io/carnet-entraineur/boutique/port/";
+const tenueDe = (a, k) => { const v = a?.tenue?.[k]; return typeof v === "string" && /^[a-z]{2,20}$/.test(v) ? v : ""; };
 function avatarSvg(a, size = 40) {
+  const av = tenueDe(a, "avatar"), ca = tenueDe(a, "cadre"), base = avatarBase(a, size);
+  if (!av && !ca) return base;
+  const img = (f, c) => `<img class="${c}" src="${BOUT_PORT}${f}.svg" alt="" onerror="this.remove()">`;
+  return `<span class="av-t${ca ? " av-cadre" : ""}" style="width:${size}px;height:${size}px" aria-hidden="true"><span class="av-in">${base}${av ? img("avatar-" + av, "av-ach") : ""}</span>${ca ? img("cadre-" + ca, "av-cad") : ""}</span>`;
+}
+// Avatar d'un archer (ou de toute fiche {prenom, nom, avatar}) ; size en px
+function avatarBase(a, size = 40) {
   const av = a?.avatar, d = av && avDef(av.id), img = av?.id === "img" && imgOk(a?.espace?.badgeImg) ? a.espace.badgeImg : "", sv = !d && !img && av?.svg ? avSvgPropre(av.svg) : "";
   const fond = (av && av.fond) || AV_FONDS[avHash(a?.id || (a?.prenom || "") + (a?.nom || "")) % AV_FONDS.length];
   const cid = img ? "avc" + ++avClipN : "";
@@ -5810,6 +5825,7 @@ function avatarSvg(a, size = 40) {
 }
 // Fenêtre de choix : onPick({id, fond} | null pour revenir aux initiales)
 function avatarPicker(a, onPick) {
+  a = { ...a, tenue: null }; // ici on choisit l'avatar habituel, pas celui de la boutique
   let cur = { id: a?.avatar?.id || "", fond: a?.avatar?.fond || "" };
   const el = document.createElement("div"); el.className = "sheet-bg av-layer"; document.body.appendChild(el);
   const draw = () => {
@@ -6540,7 +6556,7 @@ async function previewArcher(aid, testWrite = false) {
   const build = async () => {
     const entrees = S.db ? (await S.db.collection("carnetEntrees").where("archerId", "==", aid).get()).docs.map((d) => ({ id: d.id, ...d.data() })) : [];
     return {
-      archer: { id: aid, prenom: a.prenom, nom: a.nom, arcs: a.arcs, clubIds: a.clubIds, federations: a.federations, role: roleOf(a), avatar: a.avatar || null, naissance: a.naissance || null, espace: a.espace || null },
+      archer: { id: aid, prenom: a.prenom, nom: a.nom, arcs: a.arcs, clubIds: a.clubIds, federations: a.federations, role: roleOf(a), avatar: a.avatar || null, tenue: a.tenue || null, naissance: a.naissance || null, espace: a.espace || null },
       clubs: S.clubs.filter((c) => (a.clubIds || []).includes(c.id)).map((c) => ({ id: c.id, nom: c.nom, couleur: c.couleur, logo: c.logo || "" })),
       entrees,
       carnets: S.carnets.filter((c) => c.archerId === aid).map((c) => ({ id: c.id, saison: c.saison, objectifs: c.objectifs, dates: c.dates })),
@@ -10491,7 +10507,7 @@ document.addEventListener("click", (e) => {
   if (a === "rg-add") setRegles((rs) => rs.push({ id: "r" + Date.now().toString(36), profil: sinonOf() }));
   if (a === "rg-del") setRegles((rs) => rs.splice(+t.dataset.rgI, 1));
   if (a === "rg-up" || a === "rg-down") setRegles((rs) => { const i = +t.dataset.rgI, j = a === "rg-up" ? i - 1 : i + 1; if (rs[j]) [rs[i], rs[j]] = [rs[j], rs[i]]; });
-  if (a === "avatar") { const ar = S.archers.find((x) => x.id === S.archer); if (ar) avatarPicker(ar, (v) => { ar.avatar = v; patch("archers", ar.id, { avatar: v }); toast("Avatar enregistré"); render(); }); }
+  if (a === "avatar") { const ar = S.archers.find((x) => x.id === S.archer); if (ar) avatarPicker(ar, (v) => { ar.avatar = v; const pa = { avatar: v }; if (ar.tenue?.avatar) pa.tenue = ar.tenue = { ...ar.tenue, avatar: null }; patch("archers", ar.id, pa); toast("Avatar enregistré"); render(); }); }
   if (a === "chrono") openChrono(coachChronoStore);
   if (a === "acc-perso") { accPerso(); return; }
   if (a === "anim-partage") { const n = animCur(); if (n) { animEnregistrer(n, { ...sansId(n), partage: true, updatedAt: Date.now() }); toast("Les archers participants voient leurs résultats dans leur espace"); } return; }

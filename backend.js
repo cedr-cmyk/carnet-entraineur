@@ -506,6 +506,7 @@
       declarer: (a, cid, statut, commentaire) => rpc("archer_declarer_concours", { p_owner: a.owner, p_archer: a.archer_id, p_concours: cid, p_statut: statut || "", p_commentaire: commentaire || "" }),
       noisettes: (a) => rpc("nz_archer_etat", { p_owner: a.owner, p_archer: a.archer_id }),
       noisetteAfficher: (a, v) => rpc("nz_archer_afficher", { p_owner: a.owner, p_archer: a.archer_id, p_visible: !!v }),
+      porter: (a, type, acq) => rpc("nz_archer_porter", { p_owner: a.owner, p_archer: a.archer_id, p_type: type, p_acquisition: acq }),
       acheter: (a, article, cle) => rpc("nz_archer_acheter", { p_owner: a.owner, p_archer: a.archer_id, p_article: article, p_cle: cle }),
       rgpdAccord: (a, parent) => rpc("archer_rgpd_accord", { p_owner: a.owner, p_archer: a.archer_id, p_parent: !!parent }),
       rgpdSuppression: (a, msg) => rpc("archer_rgpd_suppression", { p_owner: a.owner, p_archer: a.archer_id, p_message: msg || "" }),

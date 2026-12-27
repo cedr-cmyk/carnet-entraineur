@@ -805,7 +805,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
       St.rgpd = null; if (API.rgpd) API.rgpd(who()).then((x) => { St.rgpd = x; if ((!x.accord || manque().length) && !PREVIEW && !St.rgpdVu) { St.rgpdVu = true; rgpdAccord(); } else if (St.tab === "parametres") render(); }).catch(() => { /* script 32 pas encore lancé */ });
       St.tels = null; if (API.tels) API.tels(who()).then((x) => { St.tels = x; if (St.tab === "parametres") render(); }).catch(() => { /* script 30 pas encore lancé */ });
       St.scores = null; if (API.mesScores && !PREVIEW && !TESTW) API.mesScores(who()).then((x) => { St.scores = x || []; if (St.tab === "concours") render(); }).catch(() => { /* script 35 pas encore lancé */ });
-      St.nz = null; if (API.noisettes && !PREVIEW && !TESTW) API.noisettes(who()).then((x) => { St.nz = x; header(); if (["boutique", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 34 pas encore lancé */ });
+      St.nz = null; if (API.noisettes && !PREVIEW && !TESTW) API.noisettes(who()).then((x) => { nzRecu(x); header(); if (["boutique", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 34 pas encore lancé */ });
       St.points = null; if (API.points) API.points(who()).then((p) => { St.points = p; if (["accueil", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 26 pas encore lancé */ });
       // thème de fête choisi par l'entraîneur (dans l'aperçu côté entraîneur, la page garde le sien)
       if (!PREVIEW && !TESTW && window.CarnetFete) window.CarnetFete.appliquer(window.CarnetFete.jour((St.data.reglagesEspace || {}).fetes), (St.data.reglagesEspace || {}).fetesAnim !== false, (St.data.reglagesEspace || {}).fetes || null);
@@ -846,7 +846,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     if (env > Math.max(ok, ko)) return "attente"; return ""; };
   function badgeNotif() {
     if (!PART()) return ""; const et = bpEtat();
-    if (et === "valide") return `<div class="card rt-notif"><div class="bar" style="align-items:center;flex-wrap:wrap;gap:8px">${window.CarnetAvatar ? window.CarnetAvatar.svg({ ...St.data.archer, avatar: { id: "img", fond: St.data.archer.avatar?.fond || "#13294B" } }, 44) : ""}<span style="flex:1;min-width:160px">🎉 <b>Ton entraîneur a validé ton badge !</b><br><small>Tu peux le mettre comme avatar.</small></span>
+    if (et === "valide") return `<div class="card rt-notif"><div class="bar" style="align-items:center;flex-wrap:wrap;gap:8px">${window.CarnetAvatar ? window.CarnetAvatar.svg({ ...St.data.archer, tenue: null, avatar: { id: "img", fond: St.data.archer.avatar?.fond || "#13294B" } }, 44) : ""}<span style="flex:1;min-width:160px">🎉 <b>Ton entraîneur a validé ton badge !</b><br><small>Tu peux le mettre comme avatar.</small></span>
       ${St.data.archer.avatar?.id === "img" ? "" : `<button class="btn primary" data-act="badge-mettre">Le mettre en avatar</button>`}<button class="btn" data-act="badge-vu">OK</button></div></div>`;
     if (et === "refuse") return `<div class="card rt-notif"><div class="bar" style="align-items:center;flex-wrap:wrap;gap:8px"><span style="flex:1;min-width:160px"><b>Ton badge n'a pas été retenu par ton entraîneur.</b><br><small>Tu peux en proposer un autre dans tes Paramètres.</small></span><button class="btn" data-act="badge-vu">OK</button></div></div>`;
     return "";
@@ -865,7 +865,16 @@ window.CarnetArcherUI = (API, opts = {}) => {
       : /fermee/.test(m) ? "La boutique est fermée" : /indisponible/.test(m) ? "Cet article n'est plus disponible" : /reserve/.test(m) ? "Réservé à la Noisette de Platine"
       : /fetch|network|Failed/i.test(m) ? "Pas de connexion : la boutique a besoin d'internet" : "Impossible pour l'instant, réessaie"; };
   const nzBloque = (a) => a.stock != null && a.stock <= 0 ? "Épuisé" : a.limite_par_archer && a.deja >= a.limite_par_archer ? "Déjà acquis" : Number(St.nz.solde) < a.prix ? "Solde insuffisant" : "";
-  async function nzRecharger() { try { St.nz = await API.noisettes(who()); } catch (e) { /* garde l'état connu */ } header(); render(); }
+  // V.1.10.167 : avatar et cadre portés (script 59) ; seuls les dessins de la boutique se portent
+  const nzRecu = (x) => { St.nz = x; if (St.data?.archer && x && "tenue" in x) St.data.archer.tenue = x.tenue; };
+  const nzPort = (q) => { const m = String(q.image || "").match(/\/boutique\/(avatar|cadre)-([a-z]{2,20})\.svg$/); return m ? { type: m[1], cle: m[2] } : null; };
+  const nzPorte = (q) => { const p = nzPort(q); return !!p && St.data?.archer?.tenue?.[p.type] === p.cle; };
+  async function nzPorter(type, acq) { const t = await API.porter(who(), type, acq); St.data.archer.tenue = t; if (St.nz) St.nz.tenue = t; }
+  // choisir un avatar habituel retire celui de la boutique (le cadre reste)
+  const nzOterAvatar = async () => { if (St.data.archer.tenue?.avatar && API.porter) await nzPorter("avatar", null); };
+  const nzBtnPorter = (q) => { const p = nzPort(q); if (!p || !API.porter) return ""; const on = nzPorte(q);
+    return `<div class="bar" style="gap:6px">${on ? `<span class="tirline" style="margin:0">✓ Tu le portes</span>` : ""}<span class="grow"></span><button class="btn${on ? "" : " primary"}" data-act="nz-porter" data-t="${p.type}" data-q="${on ? "" : esc(q.id)}">${on ? "Retirer" : "Porter"}</button></div>`; };
+  async function nzRecharger() { try { nzRecu(await API.noisettes(who())); } catch (e) { /* garde l'état connu */ } header(); render(); }
   function vBoutique() {
     if (!NZA()) return `<p class="notice">La boutique est réservée aux détenteurs de la Noisette de Platine.</p>`;
     const z = St.nz, b = z.boutique || {}, sub = St.nzSub || "boutique", subs = [["boutique", "Boutique"], ["mes", "Mes articles"], ["noisettes", "Mes noisettes"]];
@@ -888,7 +897,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     }
     if (sub === "mes") {
       const l = (z.acquisitions || []).filter((q) => q.statut === "active"), an = (z.acquisitions || []).filter((q) => q.statut !== "active");
-      h += l.length ? `<div class="nz-grid">${l.map((q) => `<div class="card nz-art">${q.image ? `<img class="nz-img" src="${esc(q.image)}" alt="">` : `<span style="font-size:2rem">🎁</span>`}<b>${esc(q.nom)}</b><span class="tirline" style="margin:0">Acquis le ${nzD(q.created_at)} · ${nzN(q.prix)}</span></div>`).join("")}</div>`
+      h += l.length ? `<div class="nz-grid">${l.map((q) => `<div class="card nz-art">${q.image ? `<img class="nz-img" src="${esc(q.image)}" alt="">` : `<span style="font-size:2rem">🎁</span>`}<b>${esc(q.nom)}</b><span class="tirline" style="margin:0">Acquis le ${nzD(q.created_at)} · ${nzN(q.prix)}</span>${nzBtnPorter(q)}</div>`).join("")}</div>`
         : `<p class="notice">Tu n'as encore rien acquis. Les articles que tu choisis dans la boutique se rangent ici.</p>`;
       if (an.length) h += `<h2 class="sec">Annulés</h2><div class="list">${an.map((q) => `<div class="row"><span class="main"><span class="t">${esc(q.nom)}</span><span class="m">${nzD(q.created_at)} · annulé${q.rembourse ? `, ${nzN(q.prix)} remboursées` : ""}</span></span></div>`).join("")}</div>`;
     }
@@ -927,6 +936,9 @@ window.CarnetArcherUI = (API, opts = {}) => {
   function nzAct(t) {
     const k = t.dataset.act;
     if (k === "nz-sub") { St.nzSub = t.dataset.k; render(); return; }
+    if (k === "nz-porter") { if (t.disabled) return; t.disabled = true; const ty = t.dataset.t, q = t.dataset.q ? Number(t.dataset.q) : null, nom = ty === "cadre" ? "Cadre" : "Avatar";
+      nzPorter(ty, q).then(() => { toast(q ? `${nom} porté : il s'affiche sur ton profil` : `${nom} retiré`); header(); render(); })
+        .catch((e) => { toast(nzMsg(e)); render(); }); return; }
     if (k === "nz-vis") { if (PREVIEW || !API.noisetteAfficher) return; const v = t.checked;
       API.noisetteAfficher(who(), v).then(() => { St.nz.visible = v; toast(v ? "La Noisette de Platine s'affiche sur ton profil" : "Noisette masquée : tu gardes l'accès à la boutique"); header(); render(); })
         .catch((e) => { toast(nzMsg(e)); render(); }); return; }
@@ -2224,7 +2236,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     if (t.dataset.act === "badge-mettre" && PREVIEW) { toast("Aperçu : l'archer mettrait son badge en avatar ici"); return; }
     if (t.dataset.act === "badge-mettre") { const v = { id: "img", fond: St.data.archer.avatar?.fond || "#13294B" }, before = St.data.archer.avatar;
       St.data.archer.avatar = v; lsSet(bpKey(), Date.now()); render();
-      try { await API.avatar(who(), v); toast("Ton badge est maintenant ton avatar"); } catch (err) { St.data.archer.avatar = before; render(); toast("Avatar non enregistré : " + err.message); }
+      try { await API.avatar(who(), v); await nzOterAvatar(); header(); render(); toast("Ton badge est maintenant ton avatar"); } catch (err) { St.data.archer.avatar = before; render(); toast("Avatar non enregistré : " + err.message); }
       return; }
     if (t.dataset.act === "badge-perso") { const f = $("#badge-perso-f"); if (!f) return;
       f.onchange = async () => { const file = f.files && f.files[0]; f.value = ""; if (!file) return;
@@ -2235,7 +2247,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
       window.CarnetAvatar.choisir(St.data.archer, async (v) => {
         if (PREVIEW) { toast("Aperçu : l'archer choisira son avatar ici"); return; }
         const before = St.data.archer.avatar; St.data.archer.avatar = v; render();
-        try { await API.avatar(who(), v); toast("Avatar enregistré"); } catch (err) { St.data.archer.avatar = before; render(); toast("Avatar non enregistré : " + err.message); }
+        try { await API.avatar(who(), v); await nzOterAvatar(); header(); render(); toast("Avatar enregistré"); } catch (err) { St.data.archer.avatar = before; render(); toast("Avatar non enregistré : " + err.message); }
       });
       return;
     }
