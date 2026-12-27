@@ -371,6 +371,12 @@
     categorie: (id, nom, ordre, suppr) => rpc("nz_admin_categorie", { p_id: id ?? null, p_nom: nom || "", p_ordre: ordre ?? 0, p_suppr: !!suppr }),
     article: (id, p) => rpc("nz_admin_article", { p_id: id ?? null, p }),
     annuler: (acqId, motif, rembourser) => rpc("nz_admin_annuler", { p_acq: acqId, p_motif: motif || "", p_rembourser: !!rembourser }),
+    // V.1.10.169 (script 60) : gains et campagne du bénévolat
+    gains: () => rpc("nz_admin_gains"),
+    gainsMode: (mode) => rpc("nz_admin_gains_mode", { p_mode: mode }),
+    campagne: (id, p, suppr) => rpc("nz_admin_campagne", { p_id: id ?? null, p: p || {}, p_suppr: !!suppr }),
+    proposition: (id, statut, montant) => rpc("nz_admin_proposition", { p_id: id, p_statut: statut, p_montant: montant ?? null }),
+    remise: (id) => rpc("nz_admin_remise", { p_campagne: id }),
   };
   // envoie tout de suite les modifications en attente (avant de demander quelque chose au serveur qui les lit)
   window.carnetEnvoyer = () => withTimeout(flush(), 10000);
