@@ -1363,7 +1363,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.163.272", date: "2026-12-26", site: "1.10.162", test: true };</script>
+<script>window.CARNET_VERSION = { v: "1.10.166.273", date: "2026-12-27", site: "1.10.163", test: true };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -4057,11 +4057,6 @@ function lienAdmin() {
   if (q.get("apercu") === "archer" && window.carnetAcces?.basculer && !ENC()) { window.carnetAcces.basculer("archer"); return; }
   if (q.has("studio")) setTimeout(() => { if (studioPossible()) ouvrirStudio(); else toast("Le studio s'ouvre sur ordinateur (grand écran)."); }, 400);
 }
-function viewNzAdmin() {
-  if (!NZ) { if (!NZerr) nzCharger(); return NZerr === "script" ? `<p class="notice">Le script Supabase 34-noisettes.sql n'est pas encore lancé.</p>` : NZerr ? `<p class="notice">Impossible de charger : ${esc(NZerr)}</p><button class="btn" data-act="nz-refresh">Réessayer</button>` : `<p class="notice">Chargement…</p>`; }
-  return `<div class="head"><h2>🌰 Noisettes</h2><span class="m">Noisette de Platine, soldes, boutique fictive.</span></div>
-    <div class="bar" style="align-items:center"><span class="tirline" style="margin:0">Soldes et opérations des détenteurs de la Noisette de Platine.</span><span class="grow"></span><button class="btn ghost" data-act="nz-refresh">↻</button><button class="btn" data-act="nz-open">Administration complète ›</button></div>` + nzNoisettes();
-}
 // ---------- V.1.10.87-88 : appli ADMIN › Comptes : une ligne par personne (son nom), et son profil (scripts 40 et 41) ----------
 let CPT = null, cptErr = "", cptFiltre = "tous", cptQ = "", cptOuvert = null;
 async function chargerCpt() { cptErr = ""; try { CPT = (await window.carnetAdmin.comptes()) || { comptes: [], journal: [] }; } catch (e) { CPT = null; cptErr = /admin_comptes|function/i.test(e.message) ? "script" : e.message; } if (S.tab === "comptes") render(); if (cptOuvert) ouvrirProfil(cptOuvert); }
@@ -4484,7 +4479,7 @@ function viewAppAdmin(tab) {
   if (tab === "animations") return viewPrestations(); // V.1.10.132 : le code des points est réglé ici, plus dans les Paramètres du carnet
   if (tab === "mails") return viewMails();
   if (tab === "remplir") return viewRemplir();
-  if (tab === "noisettes") return viewNzAdmin();
+  if (tab === "noisettes") return viewNoisettes(); // V.1.10.166 : administration complète directement dans l'onglet
   if (tab === "comptes") return viewComptesAdmin();
   if (tab === "docsadm") return viewDocsAdmin();
   if (tab === "infosadm") return viewInfosAdmin();
@@ -4604,7 +4599,7 @@ function render() {
   if (S.seance) { v.innerHTML = viewSeance(); return; }
   if (!APP_ADMIN) lienAdmin();
   if (APP_ADMIN && admBlocage() === null) chargerAdmAppli();
-  if (APP_ADMIN && !S.archer) { const bl = admBlocage(); v.innerHTML = bl === null ? viewAppAdmin(S.tab) : bl ? `<div class="empty"><h3>🛡 Carnet Dumoulin Archery ADMIN</h3><p>${esc(bl)}</p></div>` : `<p class="notice">Chargement…</p>`; if (bl === null && S.tab === "animations" && S.canWrite && !S.anim && !S.stage && S.prestVue !== "tout") { const st = S.prestVue === "stages"; fab.hidden = false; fab.textContent = st ? "+ Nouveau stage" : "+ Nouvelle animation"; fab.onclick = () => (st ? formStage() : formAnimation()); } return; }
+  if (APP_ADMIN && !S.archer) { const bl = admBlocage(); v.innerHTML = bl === null ? viewAppAdmin(S.tab) : bl ? `<div class="empty"><h3>🛡 Carnet Dumoulin Archery ADMIN</h3><p>${esc(bl)}</p></div>` : `<p class="notice">Chargement…</p>`; if (bl === null && S.tab === "noisettes") nzBind(); if (bl === null && S.tab === "animations" && S.canWrite && !S.anim && !S.stage && S.prestVue !== "tout") { const st = S.prestVue === "stages"; fab.hidden = false; fab.textContent = st ? "+ Nouveau stage" : "+ Nouvelle animation"; fab.onclick = () => (st ? formStage() : formAnimation()); } return; }
   if (S.archer) { v.innerHTML = viewArcher(); if ($("#acc-box")) fillAcces(S.archer); return; }
   if (S.tab === "seances") { v.innerHTML = viewSeances(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouvelle séance"; fab.onclick = () => formSeance(); } }
   if (S.tab === "archers") { v.innerHTML = viewArchers(); if (S.canWrite && S.clubs.length) { fab.hidden = false; fab.textContent = "+ Nouvel archer"; fab.onclick = () => formArcher(); } }
@@ -7724,7 +7719,7 @@ function nzOps(aid) {
 }
 const nzOpsHtml = (l, nom = true) => l.length ? `<div class="list">${l.map((o) => `<div class="row"><span class="main"><span class="t">${nom ? esc(nzNom(o.aid)) + " · " : ""}${esc(o.txt)}</span><span class="m">${esc(nzDate(o.at))}${o.sub ? " · " + esc(o.sub) : ""}</span></span></div>`).join("")}</div>` : `<p class="notice">Aucune opération pour l'instant.</p>`;
 function viewNoisettes() {
-  const back = `<div class="bar"><button class="btn ghost" data-act="nz-back">← Accueil</button><span class="grow"></span>${NZ ? `<button class="btn ghost" data-act="nz-refresh">↻ Actualiser</button>` : ""}</div>`;
+  const back = `<div class="bar">${APP_ADMIN ? "" : `<button class="btn ghost" data-act="nz-back">← Accueil</button>`}<span class="grow"></span>${NZ ? `<button class="btn ghost" data-act="nz-refresh">↻ Actualiser</button>` : ""}</div>`;
   if (!NZ_API()) return back + `<p class="notice">Réservé à l'entraîneur propriétaire du carnet.</p>`;
   if (!NZ) { if (!NZerr) nzCharger(); return back + (NZerr === "script" ? `<p class="notice">Le script Supabase 34-noisettes.sql n'est pas encore lancé.</p>` : NZerr ? `<p class="notice">Impossible de charger : ${esc(NZerr)}</p><button class="btn" data-act="nz-refresh">Réessayer</button>` : `<p class="notice">Chargement…</p>`); }
   const tb = S.nzTab || "bord", tabs = [["bord", "Tableau de bord"], ["detenteurs", "Détenteurs"], ["noisettes", "🌰 Noisettes"], ["boutique", "Boutique"], ["parametres", "Paramètres"]];
@@ -7863,6 +7858,7 @@ function nzClick(t) {
   if (k === "nz-refresh") { NZerr = ""; nzCharger(true); return; }
   if (k === "nz-tab") { S.nzTab = t.dataset.k; render(); return; }
   if (k === "nz-bt") { S.nzBt = t.dataset.k; render(); return; }
+  if (k === "nz-voir" && APP_ADMIN) { S.nzTab = "noisettes"; S.nzFa = id; go("noisettes"); return; }
   if (k === "nz-voir") { go("parametres"); S.pTab = "noisettes"; LS.set("ptab", "noisettes"); S.nzFa = id; render(); return; }
   if (k === "nz-badge") { const on = t.dataset.on === "1";
     sheet(on ? "Attribuer la Noisette de Platine" : "Retirer la Noisette de Platine", `<p style="margin:0"><b>${esc(nzNom(id))}</b></p>
