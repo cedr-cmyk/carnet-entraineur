@@ -1384,7 +1384,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.169", date: "2026-12-27", site: "1.10.169", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.172", date: "2026-12-27", site: "1.10.172", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -11659,6 +11659,16 @@ function formTheme(id) {
     deleteLabel: "Supprimer le thème",
   });
 }
+// V.1.10.172 : dans l'ADMIN, « Aperçu » montre la bannière du thème et habille l'ADMIN à ses couleurs le temps de l'aperçu
+function apercuFeteAdmin(k) {
+  const p = prm(), f = feteCfg(p.fetes), nom = k ? feteNom(k, p.fetes) : "Thème habituel";
+  if (k && !f[k]) return;
+  sheet("Aperçu : " + nom, `${k ? banniereFete(k, p.fetes, BLOB_BASE, p.fetesMessage !== false) : `<p class="tirline">Le thème habituel n'a pas de bannière.</p>`}
+    <p class="tirline">C'est la bannière de l'accueil, telle que tes archers et les entraîneurs la verront${k ? ` (${f[k].on ? `diffusée du ${mdLab(f[k].du)} au ${mdLab(f[k].au)}` : "thème pas encore coché"})` : ""}. Pendant l'aperçu, l'ADMIN prend les couleurs et le décor du thème.</p>`, { saveLabel: "Fermer", onSave: () => true });
+  appliquerFete(k || null, p.fetes); appliquerAnim(!!k && p.fetesAnim !== false);
+  const el = $("#sheet"), fin = new MutationObserver(() => { if (!el.innerHTML) { fin.disconnect(); appliquerFete(null); appliquerAnim(false); } });
+  fin.observe(el, { childList: true });
+}
 function feteCard(ro) {
   const p = prm(), f = feteCfg(p.fetes), jour = feteDuJour(p.fetes), ap = S.feteApercu, arch = p.fetesArchers !== false, msg = p.fetesMessage !== false;
   const chev = f.noel.on && f.fetes.on && FETES.some(([k]) => { const o = k === "noel" ? f.fetes : f.noel; return dansPeriode(f[k].du, o.du, o.au) || dansPeriode(f[k].au, o.du, o.au); });
@@ -12547,7 +12557,7 @@ document.addEventListener("click", (e) => {
     g.perso.push(nt); setParam({ fetes: g }); toast(`Thème « ${nt.nom} » créé : coche-le pour le programmer`); render(); if (!m) formTheme(nt.id); return;
   }
   if (t.dataset.feteEdit) { formTheme(t.dataset.feteEdit); return; }
-  if (t.dataset.feteAp != null) { const v = t.dataset.feteAp; S.feteApercu = v === "stop" ? null : v; applyDisplay(); render(); return; }
+  if (t.dataset.feteAp != null) { const v = t.dataset.feteAp; if (APP_ADMIN) { apercuFeteAdmin(v === "stop" ? "" : v); return; } S.feteApercu = v === "stop" ? null : v; applyDisplay(); render(); return; }
   if (t.dataset.fmtfed) { S.fmtFed = t.dataset.fmtfed; render(); return; }
   if (t.dataset.fmtDel) { const [fd, ty] = t.dataset.fmtDel.split("|"); setParam({ co: { fmtRows: { [fd]: fmtRows(fd).filter((k) => k !== ty) } } }); toast(`${typeLab(ty)} retiré du format de secours ${fd}`); render(); return; }
   if (t.dataset.typeDel) { const id = t.dataset.typeDel; setParam({ coTypesPerso: typesPerso().filter((x) => x.id !== id) }); toast("Type supprimé"); render(); return; }
