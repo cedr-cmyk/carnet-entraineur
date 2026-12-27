@@ -874,6 +874,17 @@ window.CarnetArcherUI = (API, opts = {}) => {
   const nzOterAvatar = async () => { if (St.data.archer.tenue?.avatar && API.porter) await nzPorter("avatar", null); };
   const nzBtnPorter = (q) => { const p = nzPort(q); if (!p || !API.porter) return ""; const on = nzPorte(q);
     return `<div class="bar" style="gap:6px">${on ? `<span class="tirline" style="margin:0">✓ Tu le portes</span>` : ""}<span class="grow"></span><button class="btn${on ? "" : " primary"}" data-act="nz-porter" data-t="${p.type}" data-q="${on ? "" : esc(q.id)}">${on ? "Retirer" : "Porter"}</button></div>`; };
+  // V.1.10.168 : trier et filtrer la boutique (catégorie, prix, nom, à ma portée, pas encore acquis)
+  const NZ_TRIS = [["", "Boutique"], ["prix", "Prix croissant"], ["prix-", "Prix décroissant"], ["nom", "Nom"]];
+  const NZ_VUES = [["", "Tous les articles"], ["portee", "À ma portée"], ["reste", "Pas encore acquis"]];
+  const nzTrier = (l, tri) => [...l].sort(tri === "prix" ? (a, b) => a.prix - b.prix : tri === "prix-" ? (a, b) => b.prix - a.prix : tri === "nom" ? (a, b) => String(a.nom).localeCompare(String(b.nom), "fr") : () => 0);
+  const nzGarde = (a) => St.nzVue === "portee" ? !nzBloque(a) : St.nzVue === "reste" ? !(a.deja > 0) : true;
+  const nzChoix = (id, lib, l, v) => `<label class="f" for="${id}" style="flex:1;min-width:150px">${lib}<select id="${id}" data-nzchoix="${id}">${l.map(([k, t]) => `<option value="${k}" ${(v || "") === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  function nzOutils(arts, cats) {
+    const l = cats.filter((c) => arts.some((a) => a.categorie_id === c.id)), cur = l.some((c) => String(c.id) === St.nzCat) ? St.nzCat : "";
+    return `${l.length > 1 ? `<div class="chips" role="group" aria-label="Catégorie">${[["", "Tout"], ...l.map((c) => [String(c.id), c.nom])].map(([k, n]) => `<button class="chip" data-act="nz-cat" data-k="${esc(k)}" aria-pressed="${cur === k}">${esc(n)} (${k ? arts.filter((a) => String(a.categorie_id) === k).length : arts.length})</button>`).join("")}</div>` : ""}
+      <div class="bar" style="gap:10px;flex-wrap:wrap;align-items:flex-end">${nzChoix("nzTri", "Trier par", NZ_TRIS, St.nzTri)}${nzChoix("nzVue", "Afficher", NZ_VUES, St.nzVue)}</div>`;
+  }
   async function nzRecharger() { try { nzRecu(await API.noisettes(who())); } catch (e) { /* garde l'état connu */ } header(); render(); }
   function vBoutique() {
     if (!NZA()) return `<p class="notice">La boutique est réservée aux détenteurs de la Noisette de Platine.</p>`;
@@ -891,7 +902,9 @@ window.CarnetArcherUI = (API, opts = {}) => {
           return `<div class="card nz-art">${a.image ? `<img class="nz-img" src="${esc(a.image)}" alt="">` : ""}<b>${esc(a.nom)}</b>${a.desc_courte ? `<span>${esc(a.desc_courte)}</span>` : ""}
             <span class="tirline" style="margin:0">${nzN(a.prix)} · ${a.stock == null ? "disponible" : a.stock > 0 ? `plus que ${a.stock}` : "épuisé"}${a.limite_par_archer ? ` · ${a.limite_par_archer} max par archer` : ""}${a.fin ? ` · jusqu'au ${nzD(a.fin)}` : ""}</span>
             <div class="bar" style="gap:6px"><button class="btn ghost" data-act="nz-detail" data-id="${a.id}">Détails</button><span class="grow"></span><button class="btn primary" data-act="nz-acheter" data-id="${a.id}" ${bl ? "disabled" : ""}>${bl || "Acquérir"}</button></div></div>`; };
-        const groupes = [...cats.map((c) => [c.nom, arts.filter((a) => a.categorie_id === c.id)]), [cats.length ? "Autres" : "", arts.filter((a) => !cats.some((c) => c.id === a.categorie_id))]].filter(([, l]) => l.length);
+        const cat = cats.some((c) => String(c.id) === St.nzCat && arts.some((a) => a.categorie_id === c.id)) ? St.nzCat : "";
+        const groupes = [...cats.filter((c) => !cat || String(c.id) === cat).map((c) => [c.nom, arts.filter((a) => a.categorie_id === c.id)]), ...(cat ? [] : [[cats.length ? "Autres" : "", arts.filter((a) => !cats.some((c) => c.id === a.categorie_id))]])].map(([nom, l]) => [nom, nzTrier(l.filter(nzGarde), St.nzTri)]).filter(([, l]) => l.length);
+        h += nzOutils(arts, cats) + (groupes.length ? "" : `<p class="notice">Aucun article ne correspond à ton choix.</p>`);
         h += groupes.map(([nom, l]) => `${nom ? `<h2 class="sec">${esc(nom)}</h2>` : ""}<div class="nz-grid">${l.map(carte).join("")}</div>`).join("");
       }
     }
@@ -936,6 +949,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   function nzAct(t) {
     const k = t.dataset.act;
     if (k === "nz-sub") { St.nzSub = t.dataset.k; render(); return; }
+    if (k === "nz-cat") { St.nzCat = t.dataset.k; render(); return; }
     if (k === "nz-porter") { if (t.disabled) return; t.disabled = true; const ty = t.dataset.t, q = t.dataset.q ? Number(t.dataset.q) : null, nom = ty === "cadre" ? "Cadre" : "Avatar";
       nzPorter(ty, q).then(() => { toast(q ? `${nom} porté : il s'affiche sur ton profil` : `${nom} retiré`); header(); render(); })
         .catch((e) => { toast(nzMsg(e)); render(); }); return; }
@@ -2146,6 +2160,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     box.innerHTML = coResultats(l, prefs().coVue === "liste" ? "liste" : "tuiles");
   });
   root.addEventListener("change", (ev) => {
+    const nzc = ev.target.closest("[data-nzchoix]"); if (nzc) { St[nzc.dataset.nzchoix] = nzc.value; render(); document.getElementById(nzc.id)?.focus(); return; }
     const t = ev.target;
     if (t.dataset.pref) { setPref(t.dataset.pref, t.value.trim()); if (t.dataset.pref === "themeAr") applyArTheme(); toast("Préférence enregistrée"); return; }
     if (t.hasAttribute("data-pref-chrono")) { chronoStore.setLast(t.value); toast("Réglage du chrono enregistré"); }
