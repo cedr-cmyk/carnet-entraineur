@@ -929,7 +929,7 @@ button.row.dash-res .tendance { flex: none; }
 .ar-cpt button { min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--sunk); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; touch-action: manipulation; }
 .ar-cpt button:active { transform: scale(.95); }
 .ar-cpt .ar-cpt-v { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-.ar-cpt-pas { font-size: .85rem; color: var(--muted); font-weight: 500; margin: 2px 0 6px; } .ar-cpt-pas select { width: auto; display: inline-block; padding: 2px 6px; min-height: 0; }
+.ar-cpt-pas { font-size: .85rem; color: var(--muted); font-weight: 500; margin: 2px 0 6px; } .ar-cpt-pas select { width: auto; display: inline-block; padding: 4px 10px; min-height: 36px; font-weight: 700; font-size: 1rem; }
 .ar-more { border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px 10px; display: grid; gap: 10px; } .ar-more > summary { cursor: pointer; padding: 8px 0; font-weight: 700; color: var(--ink); }
 .esp-theme { display: grid; gap: 6px; } .esp-th { font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .rg-card { gap: 10px; } .rg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; } .rg-to { max-width: 320px; }
@@ -1407,7 +1407,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.175", date: "2026-12-28", site: "1.10.175", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.176", date: "2026-12-28", site: "1.10.176", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -2213,7 +2213,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   async function load() {
     St.err = ""; St.data = null; render();
     try { API.fichiers(who()); St.data = await API.charger(who());
-      St.rgpd = null; if (API.rgpd) API.rgpd(who()).then((x) => { St.rgpd = x; if ((!x.accord || manque().length) && !PREVIEW && !St.rgpdVu) { St.rgpdVu = true; rgpdAccord(); } else if (St.tab === "parametres") render(); }).catch(() => { /* script 32 pas encore lancé */ });
+      St.rgpd = null; if (API.rgpd) API.rgpd(who()).then((x) => { St.rgpd = x; render(); /* V.1.10.165 : plus de fenêtre qui s'ouvre toute seule ; l'accord et la fiche à compléter sont dans Paramètres (point sur l'onglet) */ }).catch(() => { /* script 32 pas encore lancé */ });
       St.tels = null; if (API.tels) API.tels(who()).then((x) => { St.tels = x; if (St.tab === "parametres") render(); }).catch(() => { /* script 30 pas encore lancé */ });
       St.scores = null; if (API.mesScores && !PREVIEW && !TESTW) API.mesScores(who()).then((x) => { St.scores = x || []; if (St.tab === "concours") render(); }).catch(() => { /* script 35 pas encore lancé */ });
       St.nz = null; if (API.noisettes && !PREVIEW && !TESTW) API.noisettes(who()).then((x) => { nzRecu(x); header(); if (["boutique", "parametres"].includes(St.tab) || (St.tab === "accueil" && (x.campagne || x.remise))) render(); }).catch(() => { /* script 34 pas encore lancé */ });
@@ -2233,7 +2233,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
       ${window.CarnetAvatar && St.data?.archer ? window.CarnetAvatar.svg(St.data.archer, 40) : ""}
       <div class="ar-nom"><h1>Espace <em>${esc(St.data?.archer ? name(St.data.archer) : name(who()))}</em></h1>${window.CarnetBadges && St.data?.archer ? window.CarnetBadges.html(St.data.archer) : ""}${St.data?.archer ? nzBadgeAr() : ""}</div><span class="sub">${PREVIEW || TESTW ? "" : API.versCoach ? `<button class="btn" id="ar-coach">↩ Mode entraîneur</button>` : `<button class="btn ghost" id="ar-out">Se déconnecter</button>`}</span></div>
       <nav class="tabs" role="tablist"${TC() ? ' data-tc="1"' : ""}>${shownTabs.map(([k, l]) => { const nb = k === "retours" && St.tab !== "retours" ? rtNonVus().length + filNonLus().length : 0;
-      return `<button class="tab" role="tab" aria-selected="${St.tab === k}" data-atab="${k}">${k === "retours" ? (PART() ? "🥇 Partenaire" : CONTRIB() ? "🥈 Contributeur" : l) : l}${nb ? `<span class="bulle" title="Réponses et messages pas encore lus">${nb}</span>` : ""}</button>`; }).join("")}</nav></div>`;
+      return `<button class="tab" role="tab" aria-selected="${St.tab === k}" data-atab="${k}">${k === "retours" ? (PART() ? "🥇 Partenaire" : CONTRIB() ? "🥈 Contributeur" : l) : l}${nb ? `<span class="bulle" title="Réponses et messages pas encore lus">${nb}</span>` : ""}${k === "parametres" && St.rgpd && !PREVIEW && (!St.rgpd.accord || manque().length) ? `<span class="bulle" title="Tes données : à compléter">!</span>` : ""}</button>`; }).join("")}</nav></div>`; // V.1.10.176 : pastille visible aussi dans la barre du bas
     // V.1.10.77 : sur téléphone, la barre d'onglets défile jusqu'à l'onglet ouvert (Documents, Paramètres… n'étaient plus coupés)
     const act = top.querySelector('.tabs .tab[aria-selected="true"]'), nav = act?.parentElement;
     if (act && nav && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, act.offsetLeft - nav.offsetLeft - (nav.clientWidth - act.offsetWidth) / 2);
@@ -2526,8 +2526,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
     header(); applyArTheme();
     let h = "";
     if (PREVIEW || TESTW) h += "";
-    else if (St.list.length > 1) h += `<div class="chips" role="group" aria-label="Archer">${St.list.map((a, i) => `<button class="chip" data-who="${i}" aria-pressed="${i === St.cur}">${esc(name(a))}</button>`).join("")}<button class="chip" data-act="add-code">+ Code</button></div>`;
-    else h += `<div class="bar"><span class="grow"></span><button class="btn ghost" data-act="add-code">J'ai un autre code (frère, sœur…)</button></div>`;
+    else if (St.list.length > 1) h += `<div class="chips" role="group" aria-label="Archer">${St.list.map((a, i) => `<button class="chip" data-who="${i}" aria-pressed="${i === St.cur}">${esc(name(a))}</button>`).join("")}</div>`; // V.1.10.165 : « J'ai un autre code » seulement dans Paramètres › Mon compte
     if (St.err) h += `<p class="notice">${esc(St.err)}</p><button class="btn" data-act="reload">Réessayer</button>`;
     else if (!St.data) h += `<p class="notice">Chargement…</p>`;
     else h += ({ accueil: vAccueil, entrainement: vEntrainement, carnet: vEntrainement, evaluations: vEntrainement, concours: vConcours, documents: vDocs, animations: vAnimations, retours: vRetours, boutique: vBoutique, parametres: vParams }[St.tab] || vAccueil)();
@@ -2992,7 +2991,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
       ${sansAccord ? `<label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="ok" required style="width:20px;height:20px;accent-color:var(--accent);flex:none"><span>J'accepte que mon entraîneur garde ces informations pour mon suivi d'entraînement.</span></label>
       ${m15 ? `<label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="parent" required style="width:20px;height:20px;accent-color:var(--accent);flex:none"><span>J'ai moins de 15 ans : un parent a lu ce message avec moi et il est d'accord.</span></label>` : ""}` : ""}
       <div class="acts"><button type="button" class="btn" id="rgpd-plus">Plus tard</button><button class="btn primary">${sansAccord ? "J'accepte" : "Enregistrer"}</button></div>
-      <span class="tirline">« Plus tard » : ce message reviendra à ta prochaine connexion. Une question ? Parles-en à ton entraîneur.</span></form></div>`;
+      <span class="tirline">Tu le retrouves quand tu veux dans Paramètres. Une question ? Parles-en à ton entraîneur.</span></form></div>`;
     $("#rgpd-plus").addEventListener("click", () => { el.innerHTML = ""; });
     $("#rgpd-f").addEventListener("submit", async (ev) => { ev.preventDefault(); const f = ev.target, b = f.querySelector(".primary"), d = lireChamps(f);
       if (d.tel && !/^[0-9 +.()-]{6,25}$/.test(d.tel) || d.tel2 && !/^[0-9 +.()-]{6,25}$/.test(d.tel2)) { toast("Écris les numéros avec des chiffres seulement"); return; }
@@ -3186,7 +3185,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
       });
       if (champs.length) {
         const s = document.createElement("div"); s.className = "ar-cpt-pas";
-        const txt = () => `Une volée = <select aria-label="Flèches par volée">${[3, 4, 5, 6].map((n) => `<option ${n === pas ? "selected" : ""}>${n}</option>`).join("")}</select> flèches. Après chaque volée, touche « +${pas} » sous le bon type de tir.`;
+        const txt = () => `<b>Flèches par volée :</b> <select aria-label="Flèches par volée">${Array.from({ length: 12 }, (_, k) => k + 1).map((n) => `<option ${n === pas ? "selected" : ""}>${n}</option>`).join("")}</select> · après chaque volée, touche « +${pas} » sous le bon type de tir.`; // V.1.10.164 : de 1 à 12 flèches
         s.innerHTML = txt();
         s.addEventListener("change", (ev) => { pas = Number(ev.target.value) || 6; lsSet("ar-volee", pas); s.innerHTML = txt(); f.querySelectorAll(".ar-cpt-v").forEach((b) => (b.textContent = "+" + pas)); });
         champs[0].closest(".grid5").before(s);
