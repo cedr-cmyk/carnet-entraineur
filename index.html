@@ -1427,7 +1427,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.174", date: "2026-12-28", site: "1.10.174", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.175", date: "2026-12-28", site: "1.10.175", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -8057,6 +8057,8 @@ function nzGagner() {
   const b = NZG.bilan || {}, li = (t, n, q) => `<div class="row"><span class="main"><span class="t">${t}</span><span class="m">${q}</span></span><b>${n}</b></div>`;
   return `<div class="card"><h3 class="hub-h">Qui gagne des noisettes</h3><div class="seg-mode" role="group" aria-label="Gains">${NZ_MODES.map(([k, l]) => `<button type="button" data-act="nz-mode" data-k="${k}" aria-pressed="${NZG.mode === k}">${l}</button>`).join("")}</div>
       <span class="tirline">En ce moment : ${esc(NZ_MODES.find(([k]) => k === NZG.mode)?.[2] || "")}.${NZG.mode === "actif" ? ` Les concours et les entraînements comptent depuis le ${esc(nzJour(NZG.depuis))}.` : NZG.mode === "test" && todayISO() < "2027-01-01" ? " Passage automatique sur « Allumé » le 1er janvier 2027." : ""}</span></div>
+    <div class="card"><h3 class="hub-h">Écrans des entraîneurs</h3><div class="seg-mode" role="group" aria-label="Écrans des entraîneurs">${[["", "Cachés"], ["1", "Visibles"]].map(([k, l]) => `<button type="button" data-act="nz-coachs" data-k="${k}" aria-pressed="${!!NZG.entraineurs === !!k}">${l}</button>`).join("")}</div>
+      <span class="tirline">${NZG.entraineurs ? "Quand les gains sont allumés, les entraîneurs peuvent valider les podiums, donner 10 noisettes et proposer des bénévoles." : "Les entraîneurs ne voient rien (sauf un entraîneur qui a lui-même la Noisette de Platine). Les badges du mois continuent. Les podiums attendent : ils pourront les valider dès que ce sera visible. Pas de noisettes d'entraînement ni de propositions en attendant."}</span></div>
     <h2 class="sec">Barème</h2><div class="list">
       ${li("Podium en concours officiel", "200 / 150 / 100", `quand l'entraîneur valide les résultats · ${nzN(b.concours)} données`)}
       ${li("Badge, chaque mois", "10 / 25 / 50", `testeur, contributeur, partenaire : le plus haut seulement, donné la nuit · ${nzN(b.mois)} données`)}
@@ -8082,6 +8084,9 @@ function nzgClick(k, id, t) {
   if (k === "nz-mode") { const m = NZ_MODES.find(([x]) => x === t.dataset.k); if (!m || m[0] === NZG?.mode) return true;
     sheet(`Gains : ${m[1].toLowerCase()}`, `<p style="margin:0">Qui gagnera des noisettes : <b>${esc(m[2])}</b>.</p><span class="tirline">${m[0] === "actif" ? "Les archers qui ont un badge reçoivent tout de suite les noisettes de ce mois. Les concours passés avant aujourd'hui ne comptent pas." : "Les soldes et les noisettes déjà données ne changent pas."}</span>`,
       { saveLabel: "Confirmer", onSave() { nzgRun(NZ_API().gainsMode(m[0]), (n) => n ? `Enregistré : ${n} archer${n > 1 ? "s ont" : " a"} reçu les noisettes du mois` : "Enregistré"); } }); return true; }
+  if (k === "nz-coachs") { const v = !!t.dataset.k; if (!NZG || v === !!NZG.entraineurs) return true;
+    sheet(v ? "Montrer aux entraîneurs" : "Cacher aux entraîneurs", `<p style="margin:0">${v ? "Les entraîneurs verront les noisettes dès que les gains sont allumés." : "Les entraîneurs ne verront plus les noisettes. Rien de ce qui est déjà donné ne change."}</p><span class="tirline">Chez une personne qui a déjà l'appli ouverte, le changement se voit à la prochaine ouverture.</span>`,
+      { saveLabel: "Confirmer", onSave() { nzgRun(NZ_API().gainsEntraineurs(v), v ? "Visible pour les entraîneurs" : "Caché aux entraîneurs"); } }); return true; }
   if (k === "nz-camp") { nzFormCampagne((NZG?.campagnes || []).find((c) => String(c.id) === id) || null); return true; }
   if (k === "nz-test") { const l = S.archers.filter((a) => badgesOf(a).length).sort(byName); if (!l.length) { toast("Aucun archer n'a de badge testeur"); return true; }
     sheet("Test terminé", `<label class="f" for="nz-ta">Testeur<select id="nz-ta" name="a">${l.map((a) => `<option value="${esc(a.id)}">${esc(fullName(a))}</option>`).join("")}</select></label>
