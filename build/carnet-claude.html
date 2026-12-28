@@ -1407,7 +1407,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.176", date: "2026-12-28", site: "1.10.176", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.177", date: "2026-12-28", site: "1.10.177", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -2952,9 +2952,9 @@ window.CarnetArcherUI = (API, opts = {}) => {
   // V.1.10 (script 32) : RGPD — l'archer donne son accord (à sa prochaine connexion), revoit « Mes données », peut demander la suppression
   const RGPD_TXT = `<ul class="tirline" style="padding-left:20px;margin:6px 0 0;display:grid;gap:4px">
       <li><b>Qui les garde :</b> ton entraîneur, seul responsable de ces informations. Elles servent uniquement à ton suivi d'entraînement (séances, concours, carnet, te prévenir en cas de besoin).</li>
-      <li><b>Lesquelles :</b> ton identité, ton tir (arc, licence, catégorie), tes contacts, et ce que tu notes dans ton carnet (tirs, ressentis).</li>
-      <li><b>Qui les voit :</b> ton entraîneur, et les encadrants à qui il donne accès à ton club. Elles ne sont ni vendues ni données à quelqu'un d'autre.</li>
-      <li><b>Combien de temps :</b> tant que ton entraîneur te suit ; elles sont effacées au plus tard 2 saisons après ton départ, ou sous 30 jours si tu le demandes.</li>
+      <li><b>Lesquelles :</b> ton identité, ton tir (arc, licence, catégorie), tes contacts, ce que tu notes dans ton carnet (tirs, ressentis), et toutes les données annexes liées à l'utilisation de l'appli.</li>
+      <li><b>Qui les voit :</b> ton entraîneur, les encadrants à qui il donne accès à ton club, et Dumoulin Archery, qui gère l'appli. Elles ne sont ni vendues ni données à quelqu'un d'autre.</li>
+      <li><b>Combien de temps :</b> tant que ton entraîneur te suit ; elles sont effacées au plus tard 2 saisons après ton départ, ou sous 30 jours si tu le demandes. Les données annexes sont effacées avec le reste.</li>
       <li><b>Tes droits :</b> les voir, les corriger ou les faire supprimer à tout moment, depuis « Mes données », en le disant à ton entraîneur ou en écrivant à <a href="mailto:dumoulin-consulting@caramail.fr">dumoulin-consulting@caramail.fr</a>. Une suppression est faite sous 30 jours.</li></ul>`;
   const moins15 = () => { const n = St.rgpd?.naissance; if (!n) return false; const d = new Date(n + "T12:00:00"), t = new Date(); let a = t.getFullYear() - d.getFullYear(); if (t < new Date(t.getFullYear(), d.getMonth(), d.getDate())) a--; return a < 15; };
   // informations de sa fiche encore vides, qu'il peut compléter lui-même (jamais ce que l'entraîneur a rempli)
@@ -12321,7 +12321,8 @@ async function formRestore(data, fileName) {
     <p class="notice">Fichier « ${esc(fileName)} », sauvegarde du ${esc(when)}.</p>
     <div class="scroll"><table class="vol fmt-t"><thead><tr><th>Données</th><th>Dans le fichier</th><th>Nouvelles</th><th>Déjà présentes</th><th>Seulement dans le carnet</th></tr></thead><tbody>
       ${rows.map((r) => `<tr><th>${r.lab}</th><td>${r.list.length}</td><td>${r.neu}</td><td>${r.maj}</td><td>${r.extra}</td></tr>`).join("")}
-      ${data.__zip ? `<tr><th>fichiers (PDF, images…)</th><td>${zf.length}</td><td>${toUp.length}</td><td>${zf.length - toUp.length}</td><td>—</td></tr>` : ""}</tbody></table></div>
+      ${data.__zip ? `<tr><th>fichiers (PDF, images…)</th><td>${zf.length}</td><td>${toUp.length}</td><td>${zf.length - toUp.length}</td><td>—</td></tr>` : ""}
+      ${nzBk(data) ? `<tr><th>noisettes et boutique</th><td>${nzBk(data)}</td><td colspan="3">ajoute ce qui manque</td></tr>` : ""}</tbody></table></div>
     <div class="f">Comment restaurer<div class="radio" style="display:grid;gap:6px">
       <label><input type="radio" name="mode" value="merge" checked> Ajouter et mettre à jour : les éléments du fichier remplacent ceux qui ont le même identifiant, rien n'est supprimé</label>
       <label><input type="radio" name="mode" value="replace"> Remplacer tout : le carnet redevient exactement la sauvegarde (ce qui n'y est pas est supprimé)</label></div></div>
@@ -12330,12 +12331,14 @@ async function formRestore(data, fileName) {
     onSave(fd) {
       const mode = fd.get("mode"), btn = document.querySelector("#sheet button[type=submit]");
       if (mode === "replace" && !btn.dataset.confirm) { btn.dataset.confirm = 1; btn.textContent = "Confirmer : tout remplacer"; return false; }
-      runRestore(rows, mode, data.__zip, toUp, data.__reuse || {}); return false;
+      runRestore(rows, mode, data.__zip, toUp, data.__reuse || {}, nzBk(data) ? data.noisettes : null); return false;
     },
   });
   const sb = document.querySelector("#sheet button[type=submit]"); if (sb) sb.textContent = "Restaurer";
 }
-async function runRestore(rows, mode, zip = null, toUp = [], reuse = {}) {
+// lignes de noisettes et de boutique dans une sauvegarde (ADMIN seulement)
+const nzBk = (data) => (APP_ADMIN && NZ_API() && data.noisettes && typeof data.noisettes === "object" ? Object.values(data.noisettes).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0) : 0);
+async function runRestore(rows, mode, zip = null, toUp = [], reuse = {}, noisettes = null) {
   const msg = (t) => { const m = $("#rs-msg"); if (m) m.textContent = t; };
   const btn = document.querySelector("#sheet button[type=submit]"); if (btn) btn.disabled = true;
   const total = rows.reduce((n, r) => n + r.list.length, 0); let done = 0, del = 0;
@@ -12366,6 +12369,7 @@ async function runRestore(rows, mode, zip = null, toUp = [], reuse = {}) {
         if (done % 10 === 0) msg(`Restauration… ${done} / ${total}`);
       }
     }
+    if (noisettes) { msg("Noisettes et boutique…"); const r = await NZ_API().restaurer(noisettes); done += r?.ajout || 0; NZG = null; nzCharger(true); }
     $("#sheet").innerHTML = ""; toast(`Sauvegarde restaurée : ${done} élément${done > 1 ? "s" : ""}${del ? `, ${del} supprimé${del > 1 ? "s" : ""}` : ""}`); render();
   } catch (e) { console.error(e); msg("La restauration s'est arrêtée en cours : relance-la, elle reprendra sans doublon."); if (btn) btn.disabled = false; }
 }
@@ -12440,6 +12444,8 @@ async function runExport(mode, files) {
   try {
     msg("Préparation des données…");
     const payload = buildPayload(S.db ? (await S.db.collection("carnetEntrees").get()).docs.map((d) => ({ id: d.id, ...d.data() })) : []);
+    // V.1.10.177 (script 63) : dans l'ADMIN, la sauvegarde contient aussi les noisettes et la boutique. Sans elles, on s'arrête plutôt que de laisser croire qu'elle est complète.
+    if (APP_ADMIN && NZ_API()) { try { payload.noisettes = await NZ_API().sauvegarde(); } catch (e) { console.error(e); if (btn) btn.disabled = false; msg("Les noisettes n'ont pas pu être lues : vérifie la connexion et réessaie."); return; } }
     if (mode === "json") { await dl.save({ filename: `carnet-entraineur-${todayISO()}.json`, data: JSON.stringify(payload, null, 2) }); $("#sheet").innerHTML = ""; toast("Sauvegarde téléchargée"); return; }
     const out = [], manq = [];
     for (let i = 0; i < files.length; i++) {

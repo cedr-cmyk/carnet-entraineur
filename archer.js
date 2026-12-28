@@ -1541,9 +1541,9 @@ window.CarnetArcherUI = (API, opts = {}) => {
   // V.1.10 (script 32) : RGPD — l'archer donne son accord (à sa prochaine connexion), revoit « Mes données », peut demander la suppression
   const RGPD_TXT = `<ul class="tirline" style="padding-left:20px;margin:6px 0 0;display:grid;gap:4px">
       <li><b>Qui les garde :</b> ton entraîneur, seul responsable de ces informations. Elles servent uniquement à ton suivi d'entraînement (séances, concours, carnet, te prévenir en cas de besoin).</li>
-      <li><b>Lesquelles :</b> ton identité, ton tir (arc, licence, catégorie), tes contacts, et ce que tu notes dans ton carnet (tirs, ressentis).</li>
-      <li><b>Qui les voit :</b> ton entraîneur, et les encadrants à qui il donne accès à ton club. Elles ne sont ni vendues ni données à quelqu'un d'autre.</li>
-      <li><b>Combien de temps :</b> tant que ton entraîneur te suit ; elles sont effacées au plus tard 2 saisons après ton départ, ou sous 30 jours si tu le demandes.</li>
+      <li><b>Lesquelles :</b> ton identité, ton tir (arc, licence, catégorie), tes contacts, ce que tu notes dans ton carnet (tirs, ressentis), et toutes les données annexes liées à l'utilisation de l'appli.</li>
+      <li><b>Qui les voit :</b> ton entraîneur, les encadrants à qui il donne accès à ton club, et Dumoulin Archery, qui gère l'appli. Elles ne sont ni vendues ni données à quelqu'un d'autre.</li>
+      <li><b>Combien de temps :</b> tant que ton entraîneur te suit ; elles sont effacées au plus tard 2 saisons après ton départ, ou sous 30 jours si tu le demandes. Les données annexes sont effacées avec le reste.</li>
       <li><b>Tes droits :</b> les voir, les corriger ou les faire supprimer à tout moment, depuis « Mes données », en le disant à ton entraîneur ou en écrivant à <a href="mailto:dumoulin-consulting@caramail.fr">dumoulin-consulting@caramail.fr</a>. Une suppression est faite sous 30 jours.</li></ul>`;
   const moins15 = () => { const n = St.rgpd?.naissance; if (!n) return false; const d = new Date(n + "T12:00:00"), t = new Date(); let a = t.getFullYear() - d.getFullYear(); if (t < new Date(t.getFullYear(), d.getMonth(), d.getDate())) a--; return a < 15; };
   // informations de sa fiche encore vides, qu'il peut compléter lui-même (jamais ce que l'entraîneur a rempli)

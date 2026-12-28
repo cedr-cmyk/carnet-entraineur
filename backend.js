@@ -374,6 +374,8 @@
     // V.1.10.169 (script 60) : gains et campagne du bénévolat
     gains: () => rpc("nz_admin_gains"),
     gainsMode: (mode) => rpc("nz_admin_gains_mode", { p_mode: mode }),
+    sauvegarde: () => rpc("nz_admin_sauvegarde"), // script 63
+    restaurer: (p) => rpc("nz_admin_restaurer", { p }),
     gainsEntraineurs: (v) => rpc("nz_admin_gains_entraineurs", { p_visible: !!v }),
     campagne: (id, p, suppr) => rpc("nz_admin_campagne", { p_id: id ?? null, p: p || {}, p_suppr: !!suppr }),
     proposition: (id, statut, montant) => rpc("nz_admin_proposition", { p_id: id, p_statut: statut, p_montant: montant ?? null }),

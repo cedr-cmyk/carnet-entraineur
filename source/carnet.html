@@ -10020,7 +10020,8 @@ async function formRestore(data, fileName) {
     <p class="notice">Fichier « ${esc(fileName)} », sauvegarde du ${esc(when)}.</p>
     <div class="scroll"><table class="vol fmt-t"><thead><tr><th>Données</th><th>Dans le fichier</th><th>Nouvelles</th><th>Déjà présentes</th><th>Seulement dans le carnet</th></tr></thead><tbody>
       ${rows.map((r) => `<tr><th>${r.lab}</th><td>${r.list.length}</td><td>${r.neu}</td><td>${r.maj}</td><td>${r.extra}</td></tr>`).join("")}
-      ${data.__zip ? `<tr><th>fichiers (PDF, images…)</th><td>${zf.length}</td><td>${toUp.length}</td><td>${zf.length - toUp.length}</td><td>—</td></tr>` : ""}</tbody></table></div>
+      ${data.__zip ? `<tr><th>fichiers (PDF, images…)</th><td>${zf.length}</td><td>${toUp.length}</td><td>${zf.length - toUp.length}</td><td>—</td></tr>` : ""}
+      ${nzBk(data) ? `<tr><th>noisettes et boutique</th><td>${nzBk(data)}</td><td colspan="3">ajoute ce qui manque</td></tr>` : ""}</tbody></table></div>
     <div class="f">Comment restaurer<div class="radio" style="display:grid;gap:6px">
       <label><input type="radio" name="mode" value="merge" checked> Ajouter et mettre à jour : les éléments du fichier remplacent ceux qui ont le même identifiant, rien n'est supprimé</label>
       <label><input type="radio" name="mode" value="replace"> Remplacer tout : le carnet redevient exactement la sauvegarde (ce qui n'y est pas est supprimé)</label></div></div>
@@ -10029,12 +10030,14 @@ async function formRestore(data, fileName) {
     onSave(fd) {
       const mode = fd.get("mode"), btn = document.querySelector("#sheet button[type=submit]");
       if (mode === "replace" && !btn.dataset.confirm) { btn.dataset.confirm = 1; btn.textContent = "Confirmer : tout remplacer"; return false; }
-      runRestore(rows, mode, data.__zip, toUp, data.__reuse || {}); return false;
+      runRestore(rows, mode, data.__zip, toUp, data.__reuse || {}, nzBk(data) ? data.noisettes : null); return false;
     },
   });
   const sb = document.querySelector("#sheet button[type=submit]"); if (sb) sb.textContent = "Restaurer";
 }
-async function runRestore(rows, mode, zip = null, toUp = [], reuse = {}) {
+// lignes de noisettes et de boutique dans une sauvegarde (ADMIN seulement)
+const nzBk = (data) => (APP_ADMIN && NZ_API() && data.noisettes && typeof data.noisettes === "object" ? Object.values(data.noisettes).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0) : 0);
+async function runRestore(rows, mode, zip = null, toUp = [], reuse = {}, noisettes = null) {
   const msg = (t) => { const m = $("#rs-msg"); if (m) m.textContent = t; };
   const btn = document.querySelector("#sheet button[type=submit]"); if (btn) btn.disabled = true;
   const total = rows.reduce((n, r) => n + r.list.length, 0); let done = 0, del = 0;
@@ -10065,6 +10068,7 @@ async function runRestore(rows, mode, zip = null, toUp = [], reuse = {}) {
         if (done % 10 === 0) msg(`Restauration… ${done} / ${total}`);
       }
     }
+    if (noisettes) { msg("Noisettes et boutique…"); const r = await NZ_API().restaurer(noisettes); done += r?.ajout || 0; NZG = null; nzCharger(true); }
     $("#sheet").innerHTML = ""; toast(`Sauvegarde restaurée : ${done} élément${done > 1 ? "s" : ""}${del ? `, ${del} supprimé${del > 1 ? "s" : ""}` : ""}`); render();
   } catch (e) { console.error(e); msg("La restauration s'est arrêtée en cours : relance-la, elle reprendra sans doublon."); if (btn) btn.disabled = false; }
 }
@@ -10139,6 +10143,8 @@ async function runExport(mode, files) {
   try {
     msg("Préparation des données…");
     const payload = buildPayload(S.db ? (await S.db.collection("carnetEntrees").get()).docs.map((d) => ({ id: d.id, ...d.data() })) : []);
+    // V.1.10.177 (script 63) : dans l'ADMIN, la sauvegarde contient aussi les noisettes et la boutique. Sans elles, on s'arrête plutôt que de laisser croire qu'elle est complète.
+    if (APP_ADMIN && NZ_API()) { try { payload.noisettes = await NZ_API().sauvegarde(); } catch (e) { console.error(e); if (btn) btn.disabled = false; msg("Les noisettes n'ont pas pu être lues : vérifie la connexion et réessaie."); return; } }
     if (mode === "json") { await dl.save({ filename: `carnet-entraineur-${todayISO()}.json`, data: JSON.stringify(payload, null, 2) }); $("#sheet").innerHTML = ""; toast("Sauvegarde téléchargée"); return; }
     const out = [], manq = [];
     for (let i = 0; i < files.length; i++) {
