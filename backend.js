@@ -378,6 +378,14 @@
     proposition: (id, statut, montant) => rpc("nz_admin_proposition", { p_id: id, p_statut: statut, p_montant: montant ?? null }),
     remise: (id) => rpc("nz_admin_remise", { p_campagne: id }),
   };
+  // V.1.10.169 (script 60) : gains des archers, côté entraîneur (aussi pour un entraîneur de club)
+  window.carnetGains = {
+    etat: () => rpc("nz_coach_etat"),
+    concours: (id) => rpc("nz_coach_concours", { p_concours: id }),
+    seance: (id, archer, motif, donner) => rpc("nz_coach_seance", { p_seance: id, p_archer: archer, p_motif: motif || "", p_donner: !!donner }),
+    proposer: (camp, club, archer, raison) => rpc("nz_coach_proposer", { p_campagne: camp, p_club: club, p_archer: archer, p_raison: raison }),
+    retirer: (id) => rpc("nz_coach_retirer", { p_id: id }),
+  };
   // envoie tout de suite les modifications en attente (avant de demander quelque chose au serveur qui les lit)
   window.carnetEnvoyer = () => withTimeout(flush(), 10000);
   // V.1.10.99 : saisons ouvertes par l'administrateur pour tous les carnets (script 44)

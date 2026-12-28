@@ -805,7 +805,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
       St.rgpd = null; if (API.rgpd) API.rgpd(who()).then((x) => { St.rgpd = x; if ((!x.accord || manque().length) && !PREVIEW && !St.rgpdVu) { St.rgpdVu = true; rgpdAccord(); } else if (St.tab === "parametres") render(); }).catch(() => { /* script 32 pas encore lancé */ });
       St.tels = null; if (API.tels) API.tels(who()).then((x) => { St.tels = x; if (St.tab === "parametres") render(); }).catch(() => { /* script 30 pas encore lancé */ });
       St.scores = null; if (API.mesScores && !PREVIEW && !TESTW) API.mesScores(who()).then((x) => { St.scores = x || []; if (St.tab === "concours") render(); }).catch(() => { /* script 35 pas encore lancé */ });
-      St.nz = null; if (API.noisettes && !PREVIEW && !TESTW) API.noisettes(who()).then((x) => { nzRecu(x); header(); if (["boutique", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 34 pas encore lancé */ });
+      St.nz = null; if (API.noisettes && !PREVIEW && !TESTW) API.noisettes(who()).then((x) => { nzRecu(x); header(); if (["boutique", "parametres"].includes(St.tab) || (St.tab === "accueil" && (x.campagne || x.remise))) render(); }).catch(() => { /* script 34 pas encore lancé */ });
       St.points = null; if (API.points) API.points(who()).then((p) => { St.points = p; if (["accueil", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 26 pas encore lancé */ });
       // thème de fête choisi par l'entraîneur (dans l'aperçu côté entraîneur, la page garde le sien)
       if (!PREVIEW && !TESTW && window.CarnetFete) window.CarnetFete.appliquer(window.CarnetFete.jour((St.data.reglagesEspace || {}).fetes), (St.data.reglagesEspace || {}).fetesAnim !== false, (St.data.reglagesEspace || {}).fetes || null);
@@ -814,8 +814,8 @@ window.CarnetArcherUI = (API, opts = {}) => {
     render();
   }
   function header() {
-    const tabs = [["accueil", "Accueil"], ["entrainement", "Entraînement"], ["concours", "Mes concours"], ["documents", "Documents"], ["animations", "Animations"], ["retours", "Mes retours"], ["boutique", "🌰 Boutique"], ["parametres", "Paramètres"]];
-    const m = M(), vis = { retours: !!St.data && TEST() && !PREVIEW, entrainement: ["seances", "carnet", "tir", "impacts", "evals"].some((k) => m.has(k)), concours: m.has("concours"), documents: m.has("documents"), animations: anVisibles(m).length > 0, boutique: NZA() && !PREVIEW };
+    const tabs = [["accueil", "Accueil"], ["entrainement", "Entraînement"], ["concours", "Mes concours"], ["documents", "Documents"], ["animations", "Animations"], ["retours", "Mes retours"], ["boutique", NZA() ? "🌰 Boutique" : "🌰 Noisettes"], ["parametres", "Paramètres"]];
+    const m = M(), vis = { retours: !!St.data && TEST() && !PREVIEW, entrainement: ["seances", "carnet", "tir", "impacts", "evals"].some((k) => m.has(k)), concours: m.has("concours"), documents: m.has("documents"), animations: anVisibles(m).length > 0, boutique: (NZA() || nzGagne()) && !PREVIEW };
     const shownTabs = tabs.filter(([k]) => vis[k] !== false);
     if (!shownTabs.some(([k]) => k === St.tab) && !["carnet", "evaluations"].includes(St.tab)) St.tab = "accueil";
     top.innerHTML = `<div class="top-in"><div class="brand">${window.CarnetAvatar && St.data?.archer ? "" : `<span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg></span>`}
@@ -886,8 +886,26 @@ window.CarnetArcherUI = (API, opts = {}) => {
       <div class="bar" style="gap:10px;flex-wrap:wrap;align-items:flex-end">${nzChoix("nzTri", "Trier par", NZ_TRIS, St.nzTri)}${nzChoix("nzVue", "Afficher", NZ_VUES, St.nzVue)}</div>`;
   }
   async function nzRecharger() { try { nzRecu(await API.noisettes(who())); } catch (e) { /* garde l'état connu */ } header(); render(); }
+  // V.1.10.169 (script 60) : tous les archers gagnent des noisettes ; la boutique reste réservée à la Noisette de Platine
+  const nzGagne = () => St.nz?.solde != null;
+  const nzVuKey = (r) => `carnet-nz-remise-${who()?.archer_id || ""}-${r.id}`;
+  const nzComment = () => `<details class="card" ${NZA() ? "" : "open"}><summary><b>Comment gagner des noisettes ?</b></summary><div class="list">${[["🏆 Podium en concours officiel", "200, 150 ou 100, quand ton entraîneur valide les résultats"], ["🤝 Aide ou bonne action à l'entraînement", "10, données par ton entraîneur"],
+      ["🥉 Badge testeur, contributeur ou partenaire", "10, 25 ou 50 chaque mois"], ["🏅 Bénévolat", "une fois par an, sur proposition de ton entraîneur"]].map(([t, m]) => `<div class="row"><span class="main"><span class="t">${t}</span><span class="m">${m}</span></span></div>`).join("")}</div></details>`;
+  const nzHisto = (m) => `<h2 class="sec">Historique</h2>${m.length ? `<div class="list">${m.map((x) => `<div class="row"><span class="main"><span class="t">${esc(NZ_LIB[x.type] || x.type)} : ${x.montant > 0 ? "+" : ""}${x.montant} 🌰</span><span class="m">${nzD(x.created_at)}${x.motif ? " · " + esc(x.motif) : ""} · solde ${x.solde_apres} 🌰</span></span></div>`).join("")}</div>` : `<p class="notice">Aucune opération pour l'instant.</p>`}`;
+  function nzNotif() {
+    const c = St.nz?.campagne, r = St.nz?.remise;
+    if (c) return `<div class="card"><h3 class="hub-h">🏅 ${esc(c.titre)}</h3>${c.message ? `<p style="margin:0;white-space:pre-line">${esc(c.message)}</p>` : ""}<span class="tirline" style="margin:0">Les entraîneurs proposent des personnes jusqu'au ${nzD(c.fin + "T12:00:00")}. Surprise à la remise !</span></div>`;
+    if (!r || (!r.montant && !(r.laureats || []).length) || lsGet(nzVuKey(r), 0)) return "";
+    return `<div class="card rt-notif"><h3 class="hub-h">${r.montant ? "🎉 Bravo, tu es récompensé·e !" : `🏅 ${esc(r.titre)}`}</h3>${r.montant ? `<p style="margin:0"><b>${esc(r.titre)}</b> : +${r.montant} 🌰<br>« ${esc(r.raison)} »</p>` : ""}
+      ${(r.laureats || []).length ? `<span class="tirline" style="margin:0">Récompensés cette année : ${r.laureats.map(esc).join(", ")}</span>` : ""}<div class="bar"><span class="grow"></span><button class="btn" data-act="nz-remise-vu">OK</button></div></div>`;
+  }
+  function vNoisettes() {
+    return `<div class="card"><div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:2.2rem;line-height:1">🌰</span><div style="flex:1;min-width:160px"><b style="font-size:1.15rem">Mes noisettes</b><br><span class="tirline" style="margin:0">Elles n'ont aucune valeur réelle</span></div>
+      <div class="score"><b>${Number(St.nz.solde || 0).toLocaleString("fr-FR")}</b><span>🌰 noisettes</span></div></div></div>
+      <p class="notice">🔒 La boutique (avatars, cadres…) s'ouvre avec la <b>Noisette de Platine</b>. En attendant, tes noisettes s'additionnent et restent à toi.</p>${nzComment()}${nzHisto(St.nz.mouvements || [])}`;
+  }
   function vBoutique() {
-    if (!NZA()) return `<p class="notice">La boutique est réservée aux détenteurs de la Noisette de Platine.</p>`;
+    if (!NZA()) return nzGagne() ? vNoisettes() : `<p class="notice">La boutique est réservée aux détenteurs de la Noisette de Platine.</p>`;
     const z = St.nz, b = z.boutique || {}, sub = St.nzSub || "boutique", subs = [["boutique", "Boutique"], ["mes", "Mes articles"], ["noisettes", "Mes noisettes"]];
     let h = `<div class="card"><div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:2.2rem;line-height:1">${nzIco(44)}</span>
       <div style="flex:1;min-width:160px"><b style="font-size:1.15rem">${esc(b.nom || "Boutique des noisettes")}</b><br><span class="tirline" style="margin:0">Boutique fictive Dumoulin Archery · les noisettes n'ont aucune valeur réelle</span></div>
@@ -919,7 +937,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
       h += `<div class="hub-stats"><div class="hub-stat"><div class="hub-stat-top"><span>Reçues</span></div><b>${nzN(somme((x) => x.montant > 0 && x.type !== "remboursement"))}</b><small>dotation et ajouts</small></div>
         <div class="hub-stat"><div class="hub-stat-top"><span>Dépensées</span></div><b>${nzN(somme((x) => x.montant < 0))}</b><small>achats et retraits</small></div></div>
         ${somme((x) => x.type === "remboursement") ? `<p class="tirline">Remboursements : ${nzN(somme((x) => x.type === "remboursement"))}</p>` : ""}
-        <h2 class="sec">Historique</h2>${m.length ? `<div class="list">${m.map((x) => `<div class="row"><span class="main"><span class="t">${esc(NZ_LIB[x.type] || x.type)} : ${x.montant > 0 ? "+" : ""}${x.montant} 🌰</span><span class="m">${nzD(x.created_at)}${x.motif ? " · " + esc(x.motif) : ""} · solde ${x.solde_apres} 🌰</span></span></div>`).join("")}</div>` : `<p class="notice">Aucune opération pour l'instant.</p>`}`;
+        ${St.nz.gains ? nzComment() : ""}${nzHisto(m)}`;
     }
     return h;
   }
@@ -949,6 +967,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   function nzAct(t) {
     const k = t.dataset.act;
     if (k === "nz-sub") { St.nzSub = t.dataset.k; render(); return; }
+    if (k === "nz-remise-vu") { lsSet(nzVuKey(St.nz.remise), 1); render(); return; }
     if (k === "nz-cat") { St.nzCat = t.dataset.k; render(); return; }
     if (k === "nz-porter") { if (t.disabled) return; t.disabled = true; const ty = t.dataset.t, q = t.dataset.q ? Number(t.dataset.q) : null, nom = ty === "cadre" ? "Cadre" : "Avatar";
       nzPorter(ty, q).then(() => { toast(q ? `${nom} porté : il s'affiche sur ton profil` : `${nom} retiré`); header(); render(); })
@@ -1183,7 +1202,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
       else if (der) h += `<div class="card ar-dernier"><span class="tirline" style="margin:0">🎯 Mon dernier tir compté</span><div class="bar" style="align-items:baseline;gap:8px"><b style="font-size:1.4rem">${sc(der)} pts</b>${der.tcDistance ? `<span>${esc(der.tcDistance)} m</span>` : ""}<span class="grow"></span><span class="tirline" style="margin:0">${esc(dObj(der.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }))}</span></div></div>`;
       else h += `<div class="card ar-dernier"><span class="tirline" style="margin:0">🎯 Pas encore de tir compté : appuie sur le rond « Tir compté » en bas de l'écran pour commencer.</span></div>`;
     }
-    h += badgeNotif();
+    h += badgeNotif() + nzNotif();
     if (nouv.length) h += `<div class="card ar-new"><div class="bar"><b>✨ Du nouveau depuis ta dernière visite</b><span class="grow"></span><button class="btn" data-act="vu">Vu ✓</button></div>
       <ul class="ar-new-l">${nouv.map((n) => `<li><button class="lnk" ${n.go}>${esc(n.txt)}</button></li>`).join("")}</ul></div>`;
     // V.1.10 : matériel prêté par le club

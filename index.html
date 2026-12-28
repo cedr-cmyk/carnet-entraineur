@@ -1427,7 +1427,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.173", date: "2026-12-28", site: "1.10.173", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.174", date: "2026-12-28", site: "1.10.174", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -2236,7 +2236,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
       St.rgpd = null; if (API.rgpd) API.rgpd(who()).then((x) => { St.rgpd = x; if ((!x.accord || manque().length) && !PREVIEW && !St.rgpdVu) { St.rgpdVu = true; rgpdAccord(); } else if (St.tab === "parametres") render(); }).catch(() => { /* script 32 pas encore lancé */ });
       St.tels = null; if (API.tels) API.tels(who()).then((x) => { St.tels = x; if (St.tab === "parametres") render(); }).catch(() => { /* script 30 pas encore lancé */ });
       St.scores = null; if (API.mesScores && !PREVIEW && !TESTW) API.mesScores(who()).then((x) => { St.scores = x || []; if (St.tab === "concours") render(); }).catch(() => { /* script 35 pas encore lancé */ });
-      St.nz = null; if (API.noisettes && !PREVIEW && !TESTW) API.noisettes(who()).then((x) => { nzRecu(x); header(); if (["boutique", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 34 pas encore lancé */ });
+      St.nz = null; if (API.noisettes && !PREVIEW && !TESTW) API.noisettes(who()).then((x) => { nzRecu(x); header(); if (["boutique", "parametres"].includes(St.tab) || (St.tab === "accueil" && (x.campagne || x.remise))) render(); }).catch(() => { /* script 34 pas encore lancé */ });
       St.points = null; if (API.points) API.points(who()).then((p) => { St.points = p; if (["accueil", "parametres"].includes(St.tab)) render(); }).catch(() => { /* script 26 pas encore lancé */ });
       // thème de fête choisi par l'entraîneur (dans l'aperçu côté entraîneur, la page garde le sien)
       if (!PREVIEW && !TESTW && window.CarnetFete) window.CarnetFete.appliquer(window.CarnetFete.jour((St.data.reglagesEspace || {}).fetes), (St.data.reglagesEspace || {}).fetesAnim !== false, (St.data.reglagesEspace || {}).fetes || null);
@@ -2245,8 +2245,8 @@ window.CarnetArcherUI = (API, opts = {}) => {
     render();
   }
   function header() {
-    const tabs = [["accueil", "Accueil"], ["entrainement", "Entraînement"], ["concours", "Mes concours"], ["documents", "Documents"], ["animations", "Animations"], ["retours", "Mes retours"], ["boutique", "🌰 Boutique"], ["parametres", "Paramètres"]];
-    const m = M(), vis = { retours: !!St.data && TEST() && !PREVIEW, entrainement: ["seances", "carnet", "tir", "impacts", "evals"].some((k) => m.has(k)), concours: m.has("concours"), documents: m.has("documents"), animations: anVisibles(m).length > 0, boutique: NZA() && !PREVIEW };
+    const tabs = [["accueil", "Accueil"], ["entrainement", "Entraînement"], ["concours", "Mes concours"], ["documents", "Documents"], ["animations", "Animations"], ["retours", "Mes retours"], ["boutique", NZA() ? "🌰 Boutique" : "🌰 Noisettes"], ["parametres", "Paramètres"]];
+    const m = M(), vis = { retours: !!St.data && TEST() && !PREVIEW, entrainement: ["seances", "carnet", "tir", "impacts", "evals"].some((k) => m.has(k)), concours: m.has("concours"), documents: m.has("documents"), animations: anVisibles(m).length > 0, boutique: (NZA() || nzGagne()) && !PREVIEW };
     const shownTabs = tabs.filter(([k]) => vis[k] !== false);
     if (!shownTabs.some(([k]) => k === St.tab) && !["carnet", "evaluations"].includes(St.tab)) St.tab = "accueil";
     top.innerHTML = `<div class="top-in"><div class="brand">${window.CarnetAvatar && St.data?.archer ? "" : `<span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg></span>`}
@@ -2317,8 +2317,26 @@ window.CarnetArcherUI = (API, opts = {}) => {
       <div class="bar" style="gap:10px;flex-wrap:wrap;align-items:flex-end">${nzChoix("nzTri", "Trier par", NZ_TRIS, St.nzTri)}${nzChoix("nzVue", "Afficher", NZ_VUES, St.nzVue)}</div>`;
   }
   async function nzRecharger() { try { nzRecu(await API.noisettes(who())); } catch (e) { /* garde l'état connu */ } header(); render(); }
+  // V.1.10.169 (script 60) : tous les archers gagnent des noisettes ; la boutique reste réservée à la Noisette de Platine
+  const nzGagne = () => St.nz?.solde != null;
+  const nzVuKey = (r) => `carnet-nz-remise-${who()?.archer_id || ""}-${r.id}`;
+  const nzComment = () => `<details class="card" ${NZA() ? "" : "open"}><summary><b>Comment gagner des noisettes ?</b></summary><div class="list">${[["🏆 Podium en concours officiel", "200, 150 ou 100, quand ton entraîneur valide les résultats"], ["🤝 Aide ou bonne action à l'entraînement", "10, données par ton entraîneur"],
+      ["🥉 Badge testeur, contributeur ou partenaire", "10, 25 ou 50 chaque mois"], ["🏅 Bénévolat", "une fois par an, sur proposition de ton entraîneur"]].map(([t, m]) => `<div class="row"><span class="main"><span class="t">${t}</span><span class="m">${m}</span></span></div>`).join("")}</div></details>`;
+  const nzHisto = (m) => `<h2 class="sec">Historique</h2>${m.length ? `<div class="list">${m.map((x) => `<div class="row"><span class="main"><span class="t">${esc(NZ_LIB[x.type] || x.type)} : ${x.montant > 0 ? "+" : ""}${x.montant} 🌰</span><span class="m">${nzD(x.created_at)}${x.motif ? " · " + esc(x.motif) : ""} · solde ${x.solde_apres} 🌰</span></span></div>`).join("")}</div>` : `<p class="notice">Aucune opération pour l'instant.</p>`}`;
+  function nzNotif() {
+    const c = St.nz?.campagne, r = St.nz?.remise;
+    if (c) return `<div class="card"><h3 class="hub-h">🏅 ${esc(c.titre)}</h3>${c.message ? `<p style="margin:0;white-space:pre-line">${esc(c.message)}</p>` : ""}<span class="tirline" style="margin:0">Les entraîneurs proposent des personnes jusqu'au ${nzD(c.fin + "T12:00:00")}. Surprise à la remise !</span></div>`;
+    if (!r || (!r.montant && !(r.laureats || []).length) || lsGet(nzVuKey(r), 0)) return "";
+    return `<div class="card rt-notif"><h3 class="hub-h">${r.montant ? "🎉 Bravo, tu es récompensé·e !" : `🏅 ${esc(r.titre)}`}</h3>${r.montant ? `<p style="margin:0"><b>${esc(r.titre)}</b> : +${r.montant} 🌰<br>« ${esc(r.raison)} »</p>` : ""}
+      ${(r.laureats || []).length ? `<span class="tirline" style="margin:0">Récompensés cette année : ${r.laureats.map(esc).join(", ")}</span>` : ""}<div class="bar"><span class="grow"></span><button class="btn" data-act="nz-remise-vu">OK</button></div></div>`;
+  }
+  function vNoisettes() {
+    return `<div class="card"><div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:2.2rem;line-height:1">🌰</span><div style="flex:1;min-width:160px"><b style="font-size:1.15rem">Mes noisettes</b><br><span class="tirline" style="margin:0">Elles n'ont aucune valeur réelle</span></div>
+      <div class="score"><b>${Number(St.nz.solde || 0).toLocaleString("fr-FR")}</b><span>🌰 noisettes</span></div></div></div>
+      <p class="notice">🔒 La boutique (avatars, cadres…) s'ouvre avec la <b>Noisette de Platine</b>. En attendant, tes noisettes s'additionnent et restent à toi.</p>${nzComment()}${nzHisto(St.nz.mouvements || [])}`;
+  }
   function vBoutique() {
-    if (!NZA()) return `<p class="notice">La boutique est réservée aux détenteurs de la Noisette de Platine.</p>`;
+    if (!NZA()) return nzGagne() ? vNoisettes() : `<p class="notice">La boutique est réservée aux détenteurs de la Noisette de Platine.</p>`;
     const z = St.nz, b = z.boutique || {}, sub = St.nzSub || "boutique", subs = [["boutique", "Boutique"], ["mes", "Mes articles"], ["noisettes", "Mes noisettes"]];
     let h = `<div class="card"><div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:2.2rem;line-height:1">${nzIco(44)}</span>
       <div style="flex:1;min-width:160px"><b style="font-size:1.15rem">${esc(b.nom || "Boutique des noisettes")}</b><br><span class="tirline" style="margin:0">Boutique fictive Dumoulin Archery · les noisettes n'ont aucune valeur réelle</span></div>
@@ -2350,7 +2368,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
       h += `<div class="hub-stats"><div class="hub-stat"><div class="hub-stat-top"><span>Reçues</span></div><b>${nzN(somme((x) => x.montant > 0 && x.type !== "remboursement"))}</b><small>dotation et ajouts</small></div>
         <div class="hub-stat"><div class="hub-stat-top"><span>Dépensées</span></div><b>${nzN(somme((x) => x.montant < 0))}</b><small>achats et retraits</small></div></div>
         ${somme((x) => x.type === "remboursement") ? `<p class="tirline">Remboursements : ${nzN(somme((x) => x.type === "remboursement"))}</p>` : ""}
-        <h2 class="sec">Historique</h2>${m.length ? `<div class="list">${m.map((x) => `<div class="row"><span class="main"><span class="t">${esc(NZ_LIB[x.type] || x.type)} : ${x.montant > 0 ? "+" : ""}${x.montant} 🌰</span><span class="m">${nzD(x.created_at)}${x.motif ? " · " + esc(x.motif) : ""} · solde ${x.solde_apres} 🌰</span></span></div>`).join("")}</div>` : `<p class="notice">Aucune opération pour l'instant.</p>`}`;
+        ${St.nz.gains ? nzComment() : ""}${nzHisto(m)}`;
     }
     return h;
   }
@@ -2380,6 +2398,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
   function nzAct(t) {
     const k = t.dataset.act;
     if (k === "nz-sub") { St.nzSub = t.dataset.k; render(); return; }
+    if (k === "nz-remise-vu") { lsSet(nzVuKey(St.nz.remise), 1); render(); return; }
     if (k === "nz-cat") { St.nzCat = t.dataset.k; render(); return; }
     if (k === "nz-porter") { if (t.disabled) return; t.disabled = true; const ty = t.dataset.t, q = t.dataset.q ? Number(t.dataset.q) : null, nom = ty === "cadre" ? "Cadre" : "Avatar";
       nzPorter(ty, q).then(() => { toast(q ? `${nom} porté : il s'affiche sur ton profil` : `${nom} retiré`); header(); render(); })
@@ -2614,7 +2633,7 @@ window.CarnetArcherUI = (API, opts = {}) => {
       else if (der) h += `<div class="card ar-dernier"><span class="tirline" style="margin:0">🎯 Mon dernier tir compté</span><div class="bar" style="align-items:baseline;gap:8px"><b style="font-size:1.4rem">${sc(der)} pts</b>${der.tcDistance ? `<span>${esc(der.tcDistance)} m</span>` : ""}<span class="grow"></span><span class="tirline" style="margin:0">${esc(dObj(der.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }))}</span></div></div>`;
       else h += `<div class="card ar-dernier"><span class="tirline" style="margin:0">🎯 Pas encore de tir compté : appuie sur le rond « Tir compté » en bas de l'écran pour commencer.</span></div>`;
     }
-    h += badgeNotif();
+    h += badgeNotif() + nzNotif();
     if (nouv.length) h += `<div class="card ar-new"><div class="bar"><b>✨ Du nouveau depuis ta dernière visite</b><span class="grow"></span><button class="btn" data-act="vu">Vu ✓</button></div>
       <ul class="ar-new-l">${nouv.map((n) => `<li><button class="lnk" ${n.go}>${esc(n.txt)}</button></li>`).join("")}</ul></div>`;
     // V.1.10 : matériel prêté par le club
@@ -4841,6 +4860,7 @@ function viewSeance() {
       return `<div class="attend">${arch.map(tile).join("")}</div>${staff.length ? `<h2 class="sec">Encadrement</h2><div class="attend">${staff.map(tile).join("")}</div>` : ""}`;
     })()
       : `<div class="empty"><p>Aucun archer n'est inscrit dans ce club pour l'instant.</p>${S.canWrite ? `<button class="btn primary" data-act="new-archer-club" data-club="${s.clubId}">Ajouter un archer</button>` : ""}</div>`}
+    ${ngSeanceCard(s)}
     ${(() => {
       const docs = (s.exercices || []).map((id) => S.documents.find((d) => d.id === id)).filter(Boolean);
       return `<div class="bar"><h2 class="sec" style="margin:0">Exercices de la séance</h2><span class="grow"></span>${S.canWrite ? `<button class="btn" data-act="pick-exos">${docs.length ? "Modifier les fiches" : "+ Choisir des fiches"}</button>` : ""}</div>
@@ -6721,6 +6741,7 @@ function viewConcours() {
   if (cls.length) h += `<div class="list">${cls.map((k) => `<div class="row"><span class="thumb">PDF</span><span class="main"><button class="lnk" data-cls="${esc(k.id)}">${esc(k.nom || "Classement")}</button><span class="m">Importé le ${esc(new Date(k.date).toLocaleDateString("fr-FR"))} · ${fmtSize(k.taille || 0)}</span></span>
     <button class="btn" data-cls="${esc(k.id)}">Voir</button>${S.canWrite ? `<button class="btn ghost" data-cls-del="${esc(k.id)}" aria-label="Supprimer ce PDF">×</button>` : ""}</div>`).join("")}</div>`;
   h += decCard(c);
+  h += ngConcoursCard(c, rs);
   if (!rs.length) return h + `<p class="notice">Personne n'est encore inscrit. Inscris tes archers ou importe le classement PDF, puis note leurs scores.</p>`;
   h += `<div class="list">${rs.map(([a, r]) => {
     const se = seriesOf(r), tot = seriesTotal(se), dis = S.canWrite ? "" : "disabled";
@@ -6787,6 +6808,7 @@ function formConcours(c = null) {
     <div class="f">Type<div class="checks">${cTypes().map(([k, l]) => `<label><input type="checkbox" name="type" value="${k}" ${(dv.types || []).includes(k) ? "checked" : ""}> ${l}</label>`).join("")}</div></div>
     <div class="f">Niveau<div class="radio">${C_NIVEAUX.map(([k, l]) => `<label><input type="radio" name="niveau" value="${k}" ${(dv.niveau || "") === k ? "checked" : ""}> ${l}</label>`).join("")}</div></div>
     <div class="f">Fédération<div class="radio">${[["", "Non précisée"], ...FEDS.map((f) => [f, f])].map(([k, l]) => `<label><input type="radio" name="federation" value="${k}" ${(dv.federation || "") === k ? "checked" : ""}> ${l}</label>`).join("")}</div></div>
+    <label class="checks"><label><input type="checkbox" name="officiel" id="co-off" ${coOfficiel(dv) ? "checked" : ""}> Concours officiel (pas une rencontre amicale ni un concours interne)</label></label>
     <div class="f" id="co-tae">Distances du tir extérieur FFTA<div class="radio"><label><input type="radio" name="tae" value="int" ${(dv.tae || "int") === "int" ? "checked" : ""}> Distances internationales</label><label><input type="radio" name="tae" value="nat" ${dv.tae === "nat" ? "checked" : ""}> Distances nationales</label></div></div>
     <label class="f" for="co-notes">Notes (horaires, mandat, inscriptions…)<textarea id="co-notes" name="notes">${esc(dv.notes)}</textarea></label>
     ${c ? "" : `<span class="tirline">Les valeurs cochées par défaut et les modèles se règlent dans Paramètres › Concours.</span>`}
@@ -6798,7 +6820,7 @@ function formConcours(c = null) {
         if (!rows.length) { toast("Ajoute au moins une date"); return false; }
         if (rows.some((r) => !r.date)) { toast("Chaque ligne doit avoir une date"); return false; }
         if (rows.some((r) => !r.lieu && !r.nom)) { toast("Indique le lieu de chaque ligne"); return false; }
-        const common = { types: fd.getAll("type"), niveau: fd.get("niveau") || "", federation: fd.get("federation") || "", tae: fd.get("tae") || "int", notes: fd.get("notes").trim() };
+        const common = { officiel: !!fd.get("officiel"), types: fd.getAll("type"), niveau: fd.get("niveau") || "", federation: fd.get("federation") || "", tae: fd.get("tae") || "int", notes: fd.get("notes").trim() };
         let last = null;
         rows.forEach((r) => { const id = newId("concours"); const doc = { ...r, ...common, ...coClubs(), resultats: {}, createdAt: Date.now() }; S.concours.push({ id, ...doc }); save("concours", id, doc); last = { id, date: r.date }; });
         if (rows.length === 1) { S.concoursId = last.id; S.coSaison = saisonOfDate(last.date); toast("Concours ajouté"); }
@@ -6808,7 +6830,7 @@ function formConcours(c = null) {
       const date = fd.get("date"); if (!date) { toast("Choisis une date"); return false; }
       const lieu = fd.get("lieu").trim(), nom = fd.get("nom").trim(); if (!lieu && !nom) { toast("Indique au moins le lieu"); return false; }
       let fin = fd.get("dateFin") || ""; if (fin && fin < date) fin = "";
-      const data = { date, dateFin: fin, lieu, nom, types: fd.getAll("type"), niveau: fd.get("niveau") || "", federation: fd.get("federation") || "", tae: fd.get("tae") || "int", notes: fd.get("notes").trim() };
+      const data = { date, dateFin: fin, lieu, nom, officiel: !!fd.get("officiel"), types: fd.getAll("type"), niveau: fd.get("niveau") || "", federation: fd.get("federation") || "", tae: fd.get("tae") || "int", notes: fd.get("notes").trim() };
       if (c) { Object.assign(c, data); patch("concours", c.id, data); resOf(c).forEach(([aid]) => syncConcoursCarnet(c, aid)); toast("Concours enregistré"); }
       else { const id = newId("concours"); const doc = { ...data, ...coClubs(), resultats: {}, createdAt: Date.now() }; S.concours.push({ id, ...doc }); save("concours", id, doc); S.concoursId = id; S.coSaison = saisonOfDate(date); toast("Concours ajouté"); }
       render();
@@ -6822,6 +6844,7 @@ function formConcours(c = null) {
   });
   const taeShow = () => { const t = [...document.querySelectorAll('#sheet input[name="type"]:checked')].map((x) => x.value), f = document.querySelector('#sheet input[name="federation"]:checked')?.value || ""; $("#co-tae").hidden = !(t.includes("exterieur") && f !== "UFOLEP"); };
   document.querySelectorAll('#sheet input[name="type"], #sheet input[name="federation"]').forEach((x) => x.addEventListener("change", taeShow)); taeShow();
+  document.querySelectorAll('#sheet input[name="federation"]').forEach((x) => x.addEventListener("change", () => { const o = $("#co-off"); if (o && x.checked) o.checked = !!x.value; }));
   $("#co-asmod").onclick = async () => {
     const f = $("#sheet-form"), g = (n) => f.querySelector(`[name="${n}"]`)?.value?.trim() || "", lieu = c ? g("lieu") : f.querySelector('[name="r-lieu"]')?.value.trim() || "", nom = c ? g("nom") : f.querySelector('[name="r-nom"]')?.value.trim() || "";
     const titre = await demanderTexte({ titre: "Enregistrer comme modèle", label: "Nom du modèle", valeur: nom || lieu || "Mon concours", ok: "Enregistrer" }); if (!titre) return;
@@ -7793,6 +7816,76 @@ function majDiscipline(aid, k, ouvrir) {
 // Distinction à part : ce n'est pas un niveau des badges Bronze / Argent / Or, elle s'y ajoute.
 // Tout est vérifié et enregistré côté serveur ; seule l'administration (le propriétaire du carnet) peut attribuer, créditer ou gérer la boutique.
 let NZ = null, NZerr = "", NZload = false;
+// ---------- V.1.10.169 : gagner des noisettes, côté entraîneur (script 60) ----------
+// Tout est calculé et limité côté serveur ; ces cartes n'apparaissent que si les gains sont ouverts pour ce carnet.
+let NGC = null, NGload = false, NGko = false;
+const NG_API = () => (!APP_ADMIN && S.canWrite && window.carnetGains) || null;
+async function ngCharger(force = false) {
+  if (!NG_API() || NGload || ((NGC || NGko) && !force)) return; NGload = true;
+  try { NGC = await NG_API().etat(); NGko = false; } catch (e) { NGko = true; }
+  NGload = false; if (NGC?.ouvert || force) render();
+}
+const ngOuvert = () => { if (!NG_API()) return false; if (!NGC) { ngCharger(); return false; } return NGC.ouvert === true; };
+const ngErr = (e) => { const m = String(e?.message || "");
+  return /maximum 3/.test(m) ? "3 personnes au plus par entraînement" : /maximum semaine/.test(m) ? "Les 100 noisettes de la semaine sont déjà données pour ce club" : /maximum 5/.test(m) ? "5 personnes au plus par club"
+    : /soi-meme/.test(m) ? "Tu ne peux pas te récompenser toi-même" : /archer absent/.test(m) ? "Cette personne n'est pas marquée présente" : /non concerne/.test(m) ? "Cette personne ne peut pas encore gagner de noisettes"
+    : /deja propose/.test(m) ? "Cette personne est déjà proposée" : /raison/.test(m) ? "Explique la raison en quelques mots" : /campagne fermee/.test(m) ? "Les propositions sont fermées" : /trop ancien/.test(m) ? "Trop ancien pour donner des noisettes"
+    : /non officiel/.test(m) ? "Ce concours n'est pas officiel" : /gains fermes/.test(m) ? "Les noisettes sont fermées pour le moment" : /refuse/.test(m) ? "Tu n'as pas le droit de faire ça ici"
+    : /fetch|network|Failed|timeout/i.test(m) ? "Pas de connexion : réessaie quand le réseau revient" : "Impossible pour l'instant, réessaie"; };
+async function ngRun(fn, ok) { try { if (window.carnetEnvoyer) await window.carnetEnvoyer(); const r = await fn(); toast(typeof ok === "function" ? ok(r) : ok); } catch (e) { toast(ngErr(e)); } await ngCharger(true); }
+const ngLundi = (iso) => { const d = dObj(iso); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const ngNom = (aid) => { const a = S.archers.find((x) => x.id === aid); return a ? fullName(a) : "Archer supprimé"; };
+const NG_MOTIFS = ["Aide à l'installation ou au rangement", "Aide à un autre archer", "Bonne action"];
+const ngSemaine = (s) => (NGC.seances || []).filter((g) => g.club === s.clubId && g.semaine === ngLundi(s.date)).reduce((t, g) => t + g.montant, 0);
+const ngSeanceOk = (s) => s.date <= todayISO() && (dObj(todayISO()) - dObj(s.date)) / 864e5 <= 7.5;
+function ngSeanceCard(s) {
+  if (!s.date || !ngSeanceOk(s) || !ngOuvert() || s.date < NGC.depuis) return "";
+  const l = (NGC.seances || []).filter((g) => g.seance === s.id), reste = Math.max(0, 100 - ngSemaine(s)), plein = l.length >= 3 || reste < 10;
+  return `<div class="card" data-carte="noisettes"><div class="bar" style="flex-wrap:wrap;gap:8px"><h3 class="hub-h">🌰 Merci et bravo</h3><span class="grow"></span><button class="btn" data-act="ng-donner" ${plein || !(s.presents || []).length ? "disabled" : ""}>+ Donner 10 noisettes</button></div>
+    <span class="tirline">Pour une aide ou une bonne action : ${3 - l.length > 0 ? `encore ${3 - l.length} personne${3 - l.length > 1 ? "s" : ""} présente${3 - l.length > 1 ? "s" : ""} sur cet entraînement` : "les 3 personnes de cet entraînement sont choisies"} · ${reste} 🌰 restantes cette semaine pour le club. Sans la Noisette de Platine, l'archer ne voit rien pour l'instant : ses noisettes s'additionnent pour plus tard.</span>
+    ${l.length ? `<div class="list">${l.map((g) => `<div class="row"><span class="main"><span class="t">${esc(ngNom(g.archer))} · +${g.montant} 🌰</span><span class="m">${esc(g.motif)}</span></span><button class="btn ghost" data-act="ng-reprendre" data-id="${esc(g.archer)}">Annuler</button></div>`).join("")}</div>` : ""}</div>`;
+}
+const coOfficiel = (c) => (typeof c.officiel === "boolean" ? c.officiel : !!c.federation);
+const ngPodium = (p) => ({ 1: 200, 2: 150, 3: 100 }[Number((String(p ?? "").match(/^\s*(\d{1,4})/) || [])[1])] || 0);
+function ngConcoursCard(c, rs) {
+  if (!rs.length || !c.date || c.date > todayISO() || !coOfficiel(c) || !ngOuvert()) return "";
+  const v = NGC.concours?.[c.id]; if (!v && (c.dateFin || c.date) < NGC.depuis) return "";
+  const res = c.resultats || {}, change = v && (rs.some(([a, r]) => String(r.place ?? "") !== String(v.places?.[a.id] ?? "")) || Object.entries(v.places || {}).some(([aid, p]) => p && !res[aid])), n = rs.filter(([, r]) => ngPodium(r.place)).length;
+  return `<div class="card" data-carte="noisettes"><div class="bar" style="flex-wrap:wrap;gap:8px"><h3 class="hub-h">🌰 Noisettes du podium</h3><span class="grow"></span>${!v || change ? `<button class="btn primary" data-act="ng-concours">${v ? "Mettre à jour les noisettes" : "Valider les résultats"}</button>` : `<span class="tag">✓ Validé le ${esc(new Date(v.le).toLocaleDateString("fr-FR"))}</span>`}</div>
+    <span class="tirline">${!v ? `1er 200, 2e 150, 3e 100. ${n ? `${n} podium${n > 1 ? "s" : ""} noté${n > 1 ? "s" : ""}` : "Aucun podium noté"} : note les places, puis valide.` : change ? "Une place a changé depuis la validation : seule la différence sera ajoutée ou retirée." : `${n ? `${n} podium${n > 1 ? "s" : ""}.` : "Aucun podium."} Si tu corriges une place, tu pourras mettre à jour.`}</span></div>`;
+}
+function ngCampagneCard() {
+  if (!ngOuvert() || !NGC.campagne) return "";
+  const c = NGC.campagne, l = NGC.propositions || [], jour = (d) => dObj(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+  if (!c.ouverte && !l.length) return "";
+  const parClub = S.clubs.map((k) => [k, l.filter((p) => p.club === k.id)]).filter(([, x]) => c.ouverte || x.length);
+  return `<div class="card" data-carte="benevolat"><div class="bar" style="flex-wrap:wrap;gap:8px"><h3 class="hub-h">🏅 ${esc(c.titre)}</h3><span class="grow"></span>${c.ouverte ? `<button class="btn primary" data-act="ng-proposer">+ Proposer une personne</button>` : ""}</div>
+    ${c.message && c.ouverte ? `<p style="margin:0;white-space:pre-line">${esc(c.message)}</p>` : ""}
+    <span class="tirline">${c.ouverte ? `Jusqu'au ${esc(jour(c.fin))} · 5 personnes au plus par club. Garde la surprise : elles ne savent pas qu'elles sont proposées.` : c.remise ? "La remise est faite, merci pour tes propositions !" : "Les propositions sont terminées : la remise arrive bientôt."}</span>
+    ${l.length ? parClub.filter(([, x]) => x.length).map(([k, x]) => `<div class="list"><span class="tirline" style="margin:0">${esc(k.nom)} · ${x.length}/5</span>${x.map((p) => `<div class="row"><span class="main"><span class="t">${esc(ngNom(p.archer))}${p.statut === "acceptee" ? ` · +${p.montant} 🌰` : p.statut === "refusee" ? ` <span class="tag">Pas retenue cette année</span>` : ""}</span><span class="m">${esc(p.raison)}</span></span>${c.ouverte ? `<button class="btn ghost" data-act="ng-retirer" data-id="${p.id}">Retirer</button>` : ""}</div>`).join("")}</div>`).join("") : ""}</div>`;
+}
+function ngClick(t) {
+  const k = t.dataset.act, api = NG_API(); if (!api || !NGC) return;
+  const s = S.seances.find((x) => x.id === S.seance), c = S.concours.find((x) => x.id === S.concoursId);
+  if (k === "ng-donner" && s) { const deja = new Set((NGC.seances || []).filter((g) => g.seance === s.id).map((g) => g.archer));
+    const l = (s.presents || []).map((id) => S.archers.find((a) => a.id === id)).filter((a) => a && !deja.has(a.id)).sort(byName); if (!l.length) { toast("Marque d'abord les présents"); return; }
+    sheet("Donner 10 noisettes", `<label class="f" for="ng-a">À qui<select id="ng-a" name="a">${l.map((a) => `<option value="${esc(a.id)}">${esc(fullName(a))}</option>`).join("")}</select></label>
+      <div class="f">Pour quoi<div class="radio">${[...NG_MOTIFS, ""].map((m, i) => `<label><input type="radio" name="m" value="${esc(m)}" ${i ? "" : "checked"}> ${esc(m || "Autre")}</label>`).join("")}</div></div>
+      <label class="f" for="ng-p">Précision (visible dans son historique)<input type="text" id="ng-p" name="p" maxlength="80"></label>`, { saveLabel: "Donner", onSave(fd) {
+      const m = [fd.get("m"), String(fd.get("p") || "").trim()].filter(Boolean).join(" : "); if (!m) { toast("Précise la raison"); return false; }
+      const a = fd.get("a"); ngRun(() => api.seance(s.id, a, m, true), `10 🌰 pour ${ngNom(a)}`); } }); return; }
+  if (k === "ng-reprendre" && s) { ngRun(() => api.seance(s.id, t.dataset.id, "", false), "Noisettes reprises"); return; }
+  if (k === "ng-concours" && c) { const l = resOf(c).map(([aid, r]) => [aid, r.place, ngPodium(r.place)]).filter((x) => x[2]);
+    sheet("Valider les résultats", `${l.length ? `<div class="list">${l.map(([aid, p, n]) => `<div class="row"><span class="main"><span class="t">${esc(ngNom(aid))}</span><span class="m">place ${esc(p)}</span></span><b>${n} 🌰</b></div>`).join("")}</div>` : `<p class="notice">Aucun podium noté pour l'instant.</p>`}<span class="tirline">Vérifie les places. Si tu en corriges une plus tard, les noisettes seront ajustées. Sans la Noisette de Platine, l'archer ne voit rien pour l'instant : ses noisettes s'additionnent pour plus tard.</span>`,
+      { saveLabel: "Valider", onSave() { ngRun(() => api.concours(c.id), (r) => (r || []).length ? `Résultats validés : ${r.map((x) => `${ngNom(x.archer)} ${x.ajout > 0 ? "+" : ""}${x.ajout} 🌰`).join(", ")}` : "Résultats validés, aucune noisette à donner"); } }); return; }
+  if (k === "ng-proposer") { const prises = new Set((NGC.propositions || []).map((p) => p.archer)), nb = (cid) => (NGC.propositions || []).filter((p) => p.club === cid).length;
+    const g = S.clubs.filter((x) => nb(x.id) < 5).map((x) => [x, S.archers.filter((a) => a.actif !== false && !prises.has(a.id) && (a.clubIds || []).includes(x.id)).sort(byName)]).filter(([, l]) => l.length); if (!g.length) { toast("Plus personne à proposer"); return; }
+    sheet("Proposer une personne", `<label class="f" for="ng-q">Personne<select id="ng-q" name="q">${g.map(([x, l]) => `<optgroup label="${esc(x.nom)}">${l.map((a) => `<option value="${esc(x.id)}|${esc(a.id)}">${esc(fullName(a))}</option>`).join("")}</optgroup>`).join("")}</select></label>
+      <label class="f" for="ng-r">Pourquoi la récompenser ?<textarea id="ng-r" name="r" maxlength="500" placeholder="Ex. Installe le terrain chaque samedi et accueille les débutants"></textarea></label><span class="tirline">Cette raison pourra être lue par la personne si elle est retenue.</span>`, { saveLabel: "Proposer", onSave(fd) {
+      const [club, a] = String(fd.get("q")).split("|"), r = String(fd.get("r") || "").trim(); if (r.length < 10) { toast("Explique la raison en quelques mots"); return false; }
+      ngRun(() => api.proposer(NGC.campagne.id, club, a, r), "Proposition envoyée"); } }); return; }
+  if (k === "ng-retirer") { ngRun(() => api.retirer(Number(t.dataset.id)), "Proposition retirée"); return; }
+}
 const NZ_API = () => (!ENC() && window.carnetNoisettes) || null;
 async function nzCharger(force = false) {
   if (!NZ_API() || NZload || (NZ && !force)) return;
@@ -7940,7 +8033,7 @@ function nzBoutique() {
 }
 // V.1.10.169 : onglet « Gagner » (script 60) — interrupteur, barème, tests terminés et campagne du bénévolat
 let NZG = null, NZGerr = "", NZGload = false;
-const NZ_MODES = [["eteint", "Éteint", "personne ne gagne"], ["test", "Test", "seulement les détenteurs de la Noisette de Platine"], ["actif", "Allumé", "tous les archers"]];
+const NZ_MODES = [["eteint", "Éteint", "personne ne gagne"], ["test", "Test", "seulement les détenteurs de la Noisette de Platine"], ["actif", "Allumé", "tous les archers ; sans la Noisette de Platine, ils cumulent sans rien voir"]];
 async function nzgCharger() {
   if (NZGload) return; NZGload = true;
   try { NZG = await NZ_API().gains(); NZGerr = ""; } catch (e) { NZG = null; NZGerr = /nz_admin_gains|function|schema cache/i.test(e.message || "") ? "Le script Supabase 60-gagner-noisettes.sql n'est pas encore lancé." : nzErr(e); }
@@ -7951,7 +8044,7 @@ function nzCampagneHtml(c) {
   const l = (NZG.propositions || []).filter((p) => p.campagne_id === c.id), t = todayISO(), att = l.filter((p) => p.statut === "proposee").length, acc = l.filter((p) => p.statut === "acceptee");
   const etat = c.remise_le ? `Remise faite le ${nzDate(c.remise_le)}` : t < c.debut ? "À venir" : t <= c.fin ? "Propositions ouvertes" : "Propositions terminées : à toi de décider";
   return `<div class="card"><div class="bar" style="flex-wrap:wrap;gap:8px"><b style="font-size:1.1rem">🏅 ${esc(c.titre)}</b><span class="tag">${esc(etat)}</span><span class="grow"></span>${c.remise_le ? "" : `<button class="btn" data-act="nz-camp" data-id="${c.id}">Modifier</button>`}</div>
-    <span class="tirline">Du ${esc(nzJour(c.debut))} au ${esc(nzJour(c.fin))} · ${l.length} proposition${l.length > 1 ? "s" : ""} · ${c.noms_publics ? "les noms des récompensés seront visibles" : "les noms restent privés"}</span>
+    <span class="tirline">Du ${esc(nzJour(c.debut))} au ${esc(nzJour(c.fin))} · ${l.length} proposition${l.length > 1 ? "s" : ""} · ${c.noms_publics ? "les noms seront visibles par les détenteurs de la Noisette de Platine" : "les noms restent privés"}</span>
     ${c.message ? `<p style="margin:0;white-space:pre-line">${esc(c.message)}</p>` : ""}
     ${l.length ? `<div class="list">${l.map((p) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(p.nom || "Archer supprimé")} · ${esc(p.club || "")} ${p.statut === "acceptee" ? `<span class="tag">${nzN(p.montant)}</span>` : p.statut === "refusee" ? `<span class="tag">Refusée</span>` : ""}</span>
       <span class="m">« ${esc(p.raison)} »${p.entraineur ? ` · carnet de ${esc(p.entraineur)}` : ""}</span></span>
@@ -7963,7 +8056,7 @@ function nzGagner() {
   if (!NZG) { if (!NZGerr) nzgCharger(); return NZGerr ? `<p class="notice">${esc(NZGerr)}</p><button class="btn" data-act="nz-greload">Réessayer</button>` : `<p class="notice">Chargement…</p>`; }
   const b = NZG.bilan || {}, li = (t, n, q) => `<div class="row"><span class="main"><span class="t">${t}</span><span class="m">${q}</span></span><b>${n}</b></div>`;
   return `<div class="card"><h3 class="hub-h">Qui gagne des noisettes</h3><div class="seg-mode" role="group" aria-label="Gains">${NZ_MODES.map(([k, l]) => `<button type="button" data-act="nz-mode" data-k="${k}" aria-pressed="${NZG.mode === k}">${l}</button>`).join("")}</div>
-      <span class="tirline">En ce moment : ${esc(NZ_MODES.find(([k]) => k === NZG.mode)?.[2] || "")}.${NZG.mode === "actif" ? ` Les concours comptent depuis le ${esc(nzJour(NZG.depuis))}.` : ""}</span></div>
+      <span class="tirline">En ce moment : ${esc(NZ_MODES.find(([k]) => k === NZG.mode)?.[2] || "")}.${NZG.mode === "actif" ? ` Les concours et les entraînements comptent depuis le ${esc(nzJour(NZG.depuis))}.` : NZG.mode === "test" && todayISO() < "2027-01-01" ? " Passage automatique sur « Allumé » le 1er janvier 2027." : ""}</span></div>
     <h2 class="sec">Barème</h2><div class="list">
       ${li("Podium en concours officiel", "200 / 150 / 100", `quand l'entraîneur valide les résultats · ${nzN(b.concours)} données`)}
       ${li("Badge, chaque mois", "10 / 25 / 50", `testeur, contributeur, partenaire : le plus haut seulement, donné la nuit · ${nzN(b.mois)} données`)}
@@ -7976,9 +8069,9 @@ function nzGagner() {
 }
 function nzFormCampagne(c) {
   sheet(c ? "Modifier la campagne" : "Nouvelle campagne", `<label class="f" for="nz-ct">Titre<input type="text" id="nz-ct" name="titre" maxlength="80" required value="${esc(c?.titre || "Les Noisettes du bénévolat")}"></label>
-    <label class="f" for="nz-cm">Message pour les entraîneurs et les archers<textarea id="nz-cm" name="message" maxlength="600">${esc(c ? c.message : "Installation du terrain, aide aux débutants, arbitrage, buvette… Mettons à l'honneur celles et ceux qui font vivre nos clubs !")}</textarea></label>
+    <label class="f" for="nz-cm">Message pour les entraîneurs et les détenteurs de la Noisette de Platine<textarea id="nz-cm" name="message" maxlength="600">${esc(c ? c.message : "Installation du terrain, aide aux débutants, arbitrage, buvette… Mettons à l'honneur celles et ceux qui font vivre nos clubs !")}</textarea></label>
     <div class="grid2"><label class="f" for="nz-cd">Début<input type="date" id="nz-cd" name="debut" required value="${esc(c?.debut || todayISO())}"></label><label class="f" for="nz-cf">Fin des propositions<input type="date" id="nz-cf" name="fin" required value="${esc(c?.fin || "")}"></label></div>
-    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="noms" ${c?.noms_publics ? "checked" : ""}> Montrer les récompensés aux archers du même carnet (prénom et initiale) après la remise</label>`, {
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="noms" ${c?.noms_publics ? "checked" : ""}> Montrer les récompensés aux détenteurs de la Noisette de Platine du même carnet (prénom et initiale) après la remise</label>`, {
     onSave(fd) { const debut = fd.get("debut"), fin = fd.get("fin"); if (!String(fd.get("titre")).trim() || !debut || !fin) { toast("Indique un titre et les deux dates"); return false; } if (fin < debut) { toast("La fin doit être après le début"); return false; }
       nzgRun(NZ_API().campagne(c?.id ?? null, { titre: fd.get("titre"), message: fd.get("message"), debut, fin, noms_publics: !!fd.get("noms") }), "Campagne enregistrée"); },
     onDelete: c ? () => nzgRun(NZ_API().campagne(c.id, {}, true), "Campagne supprimée avec ses propositions") : null, deleteLabel: "Supprimer la campagne" });
@@ -8001,7 +8094,7 @@ function nzgClick(k, id, t) {
     sheet(`Récompenser ${p.nom}`, `<p style="margin:0">« ${esc(p.raison)} »</p><label class="f" for="nz-pm">Nombre de noisettes<input type="number" id="nz-pm" name="n" min="1" max="5000" step="1" inputmode="numeric" value="${p.montant || ""}" required></label><span class="tirline">Rien n'est donné avant la remise.</span>`,
       { saveLabel: "Accepter", onSave(fd) { const n = parseInt(fd.get("n"), 10); if (!(n >= 1 && n <= 5000)) { toast("Indique un nombre entre 1 et 5000"); return false; } nzgRun(NZ_API().proposition(p.id, "acceptee", n), "Proposition acceptée"); } }); return true; }
   if (k === "nz-remise") { const c = (NZG?.campagnes || []).find((x) => String(x.id) === id), l = (NZG?.propositions || []).filter((p) => String(p.campagne_id) === id && p.statut === "acceptee"); if (!c) return true;
-    sheet("Faire la remise", `<p style="margin:0"><b>${l.length} personne${l.length > 1 ? "s" : ""}</b>, ${nzN(l.reduce((s, p) => s + p.montant, 0))} au total. Les noisettes sont données et les félicitations s'affichent tout de suite.</p><span class="tirline">Après la remise, la campagne ne peut plus changer.</span>`,
+    sheet("Faire la remise", `<p style="margin:0"><b>${l.length} personne${l.length > 1 ? "s" : ""}</b>, ${nzN(l.reduce((s, p) => s + p.montant, 0))} au total. Les noisettes sont données tout de suite ; les félicitations s'affichent chez les détenteurs de la Noisette de Platine.</p><span class="tirline">Après la remise, la campagne ne peut plus changer.</span>`,
       { saveLabel: "🎉 Faire la remise", onSave() { nzgRun(NZ_API().remise(c.id), (n) => `Remise faite : ${n} récompensé${n > 1 ? "s" : ""}`); } }); return true; }
   return false;
 }
@@ -8823,6 +8916,7 @@ function viewAccueil() {
     ${ENC() ? "" : (() => { const l = S.archers.filter((x) => !x.archive).flatMap((x) => demandesDe(x).map((d) => [x, d])).sort((p, q) => byName(p[0], q[0]));
       return l.length ? `<div class="card" data-carte="demandes"><div class="hub-bar"><h3 class="hub-h">🙋 Demandes d'accès des archers</h3></div><div class="list">${l.map(([x, [k, lib]]) => `<div class="row" style="flex-wrap:wrap"><span class="main"><span class="t">${esc(fullName(x))}</span><span class="m">demande ${lib}</span></span>${S.canWrite ? `<button class="btn primary" data-disc-ok="${k}" data-aid="${x.id}">Accepter</button><button class="btn" data-disc-non="${k}" data-aid="${x.id}">Refuser</button>` : ""}</div>`).join("")}</div></div>` : ""; })()}
     ${infosAdminCard()}
+    ${ngCampagneCard()}
     ${ENC() || !S.canWrite ? "" : supportCoachCard(true)}
     ${ENC() || !S.canWrite ? "" : comptesCard()}
     ${ENC() || !S.canWrite ? "" : inscriptionsCard()}
@@ -12624,6 +12718,7 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-anqr],[data-ia],[data-bag-axnew],[data-bag-axdel],[data-anim-ouvre],[data-tab-go],[data-matvue],[data-matsai],[data-resa-new],[data-resa-edit],[data-resa-pret],[data-fict],[data-bag-prog],[data-fiche-info],[data-fiche-edit],[data-bag-sec],[data-bag-noms],[data-bag-per],[data-bagan],[data-bag-pdel],[data-bag-dum],[data-dc-ins],[data-dc-ret],[data-scp],[data-res-import],[data-res-ignore],[data-rgpd-ok],[data-rgpd-sup],[data-insc-club],[data-insc],[data-ape],[data-cofed],[data-comoy],[data-cocmp],[data-costat],[data-costype],[data-cogrp],[data-corang],[data-nouv-open],[data-docar-retirer],[data-docar-rendre],[data-docar-attr],[data-disc-ok],[data-disc-non],[data-tab],[data-ftab],[data-mattri],[data-rqdel],[data-club],[data-seance],[data-archer],[data-club-edit],[data-toggle],[data-act],[data-suivi],[data-arrow],[data-open-suivi],[data-eval],[data-crit],[data-pf],[data-folder],[data-doc],[data-combo],[data-ctab],[data-cmonth],[data-csaison],[data-centry],[data-cdel-date],[data-attr-del],[data-attr-here],[data-concours],[data-cosaison],[data-co-retirer],[data-cocombo],[data-co-addserie],[data-co-delserie],[data-cls],[data-cls-del],[data-mat],[data-matetat],[data-mattype],[data-saisie],[data-dash-suivi],[data-ptab],[data-acc-del],[data-enc-edit],[data-annonce],[data-partage],[data-tccombo],[data-tcper],[data-tcopen],[data-esptab],[data-qsort],[data-coptab],[data-com-edit],[data-fmtfed],[data-fmt-del],[data-type-del],[data-fete-ap],[data-fete-new],[data-fete-edit],[data-fete-imgdel],[data-fete-canva],[data-fete-cvmaj],[data-mot-edit],[data-centry-open],[data-cd-exp],[data-cd-arch],[data-exmode],[data-ftheme],[data-fiche],[data-anim],[data-animvue],[data-animtri],[data-animgrp],[data-anim-saisie],[data-anim-essai-new],[data-anim-retenir],[data-anim-essai-del]");
   if (!t || t.closest("#sheet")) return;
   if (t.dataset.act && t.dataset.act.startsWith("nz-")) { nzClick(t); return; }
+  if (t.dataset.act && t.dataset.act.startsWith("ng-")) { ngClick(t); return; }
   if (t.dataset.dashSuivi) { const [sid, aid] = t.dataset.dashSuivi.split("|"); S.seance = sid; S.suivi = aid; S.tirOpen = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.tab) { go(t.dataset.tab); try { history.replaceState(null, "", location.pathname + location.search + "#" + t.dataset.tab); } catch (_) {} return; }
   if (t.dataset.toggle) {
