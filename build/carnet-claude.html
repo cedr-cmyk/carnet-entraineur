@@ -888,6 +888,8 @@ button.ia-l { cursor: pointer; } button.ia-l:hover { border-color: var(--line-2,
 .alerte-b button { background: transparent; border: 0; color: #fff; font-size: 1.1rem; cursor: pointer; min-width: 36px; min-height: 36px; }
 .prog-s { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .rt-notif { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.merci-mot { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); } .merci-sig { display: block; text-align: right; font-weight: 700; } .merci-l { display: flex; flex-wrap: wrap; gap: 8px; } .merci-l .badge { font-size: 15px; padding: 6px 12px; }
+.merci-g { text-align: center; } .merci-g p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 19px; line-height: 1.5; margin: 0; } .merci-g .merci-c { font-size: 52px; line-height: 1; } .merci-g .merci-sig { text-align: center; } .merci-g .acts { justify-content: center; }
 .rt-rep { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; margin-top: 6px; }
 .ar-nom { display: grid; gap: 5px; min-width: 0; } .ar-nom h1 { margin: 0; } .ar-nom .badges { display: flex; gap: 5px; } .ar-nom .badge { font-size: .68rem; padding: 2px 9px; box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
 .badge.b-testeur { background: linear-gradient(135deg, #e0a872, #a0622d); color: #2b1606; } .badge.b-contributeur { background: linear-gradient(135deg, #f1f3f6, #a9b1bd); color: #1f2630; } .badge.b-partenaire { background: linear-gradient(135deg, #f6d365, #d4a017); color: #3a2a00; }
@@ -1407,7 +1409,7 @@ table.co-rk small { display: block; color: var(--muted); font-weight: 500; font-
 <div id="toast" class="toast" hidden></div>
 <input type="file" id="file-in" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.webm,.txt,.md,.csv,application/pdf,image/*,video/mp4,video/webm,text/plain,text/markdown,text/csv">
 
-<script>window.CARNET_VERSION = { v: "1.10.177", date: "2026-12-28", site: "1.10.177", test: false };</script>
+<script>window.CARNET_VERSION = { v: "1.10.178", date: "2026-12-28", site: "1.10.178", test: false };</script>
 <script>
 // Espace archer : l'archer (ou son parent) voit uniquement ses propres informations,
 // telles que les renvoie la base (fonction espace_archer), et remplit son carnet.
@@ -8651,8 +8653,35 @@ document.addEventListener("click", (e) => {
   else { const v = { ...(a.espace || {}), badgeRefusLe: Date.now() }; a.espace = v; patch("archers", a.id, { espace: v }); toast(`Badge refusé : ${a.prenom || fullName(a)} est prévenu sur son accueil`); }
   S.badgesPerso = S.badgesPerso.filter((x) => x.id !== bp.id); remove("badgesPerso", bp.id); render();
 });
+// V.1.10.178 (script 64) : mot de merci personnel et prénom sur la page « Merci », écrits seulement depuis l'ADMIN
+let MERCI = null;
+function merciCharger(force) {
+  if (!APP_ADMIN || !window.carnetMerci || !estAdmin() || (MERCI && !force)) return;
+  if (!MERCI) MERCI = { charge: true };
+  window.carnetMerci.liste().then((l) => { MERCI = { l: l || [] }; render(); }).catch((e) => { MERCI = { err: /function|schema cache|not find/i.test(e?.message || "") ? "Lance d'abord le script 64 dans Supabase." : "Pas de connexion : les mots de merci n'ont pas pu être lus." }; render(); });
+}
+const merciDe = (a) => (MERCI?.l || []).find((m) => m.archer_id === a.id && (!a.owner || m.carnet === a.owner)) || null;
+function merciLigne(a) {
+  if (!APP_ADMIN || !window.carnetMerci || !MERCI || MERCI.charge) return "";
+  if (MERCI.err) return `<span class="tirline" style="margin:8px 0 0">💌 ${esc(MERCI.err)}</span>`;
+  const m = merciDe(a), j = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+  return `<div class="bar" style="align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px"><span class="tirline" style="margin:0;flex:1;min-width:180px">💌 ${m?.texte ? `Mot écrit le ${j(m.ecrit_le)} · ${m.lu_le ? `lu le ${j(m.lu_le)}` : "pas encore lu"}` : "Pas encore de mot de merci"}${niveauBadge(a) >= 2 ? ` · page Merci : ${m?.affiche ? "prénom affiché" : m?.accord_le ? "<b>d'accord, à afficher</b>" : "pas encore d'accord"}` : ""}</span>${S.canWrite ? `<button class="btn" data-merci="${esc(a.id)}">${m?.texte ? "Modifier" : "Écrire un mot"}</button>` : ""}</div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-merci]"); if (!b || !APP_ADMIN || !S.canWrite) return;
+  const a = S.archers.find((x) => x.id === b.dataset.merci); if (!a) return; const m = merciDe(a), n = a.prenom || fullName(a);
+  sheet(`💌 Un mot pour ${n}`, `<label class="f">Ton mot<textarea name="texte" rows="6" maxlength="600" placeholder="Ex. Grâce à toi, l'espace archer a été amélioré cet hiver. Merci pour tes idées !">${esc(m?.texte || "")}</textarea></label>
+    <span class="tirline">Il s'affiche en grand, une fois, à l'ouverture de son appli, signé « Cédric, Dumoulin Archery ». Vide le texte pour le retirer.</span>
+    ${niveauBadge(a) < 2 ? "" : m?.accord_le ? `<label class="rowchk" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" name="affiche" ${m.affiche ? "checked" : ""}><span>Afficher son prénom sur la page « Merci ». S'il est mineur, j'ai aussi l'accord de ses parents.</span></label>` : `<span class="tirline">Page « Merci » : ${esc(n)} n'a pas encore donné son accord pour afficher son prénom.</span>`}
+    <span class="tirline" id="mr-msg" role="alert"></span>`, { onSave(fd) {
+    const btn = document.querySelector("#sheet button[type=submit]"); btn.disabled = true;
+    window.carnetMerci.ecrire(a.owner, a.id, String(fd.get("texte") || "").trim(), !!fd.get("affiche")).then(() => { $("#sheet").innerHTML = ""; toast("Enregistré"); merciCharger(true); })
+      .catch((err) => { console.error(err); btn.disabled = false; const z = $("#mr-msg"); if (z) z.textContent = "Pas enregistré : vérifie la connexion et réessaie."; });
+    return false; } });
+});
 // Accès rapide aux archers testeurs et partenaires, avec leurs badges et leurs avantages
 function viewMembres() {
+  merciCharger();
   const mb = S.archers.filter((a) => a.actif !== false && badgesOf(a).length).sort(byName), autres = S.archers.filter((a) => a.actif !== false && !badgesOf(a).length).sort(byName);
   const ouverts = (a) => rtTous().filter((r) => r.archerId === a.id && !RT_CLOS.includes(r.statut)).length;
   const carte = (a) => { const avs = AVANTAGES.filter(([, , min]) => avOuvertPar(a, min)), n = ouverts(a), bp = badgePropose(a.id);
@@ -8661,7 +8690,7 @@ function viewMembres() {
       ${aBadgeTest(a) ? `<span class="tirline" style="margin:8px 0 0">Options de test</span><div class="mb-avs">${TESTS.map(([k, l]) => `<label class="esp-m${testOn(a, k) ? " on" : ""}"><input type="checkbox" data-mbtest="${k}" data-mbar="${a.id}" ${testOn(a, k) ? "checked" : ""} ${S.canWrite ? "" : "disabled"}><span>${esc(l)}</span></label>`).join("")}</div>` : ""}
       ${bp ? `<div class="bp-val"><img src="${bp.img}" alt="Badge proposé par ${esc(fullName(a))}" width="64" height="64"><span><b>Badge proposé</b><small>le ${new Date(bp.createdAt || 0).toLocaleDateString("fr-FR")} · il ne s'affiche qu'après ton accord</small></span>${S.canWrite ? `<button class="btn primary" data-bpok="${a.id}">Valider</button><button class="btn" data-bpno="${a.id}">Refuser</button>` : ""}</div>` : ""}
       ${imgOk(a.espace?.badgeImg) ? `<div class="bp-val"><img src="${a.espace.badgeImg}" alt="Badge de ${esc(fullName(a))}" width="40" height="40"><span><b>Son badge validé</b><small>il peut le choisir comme avatar</small></span>${S.canWrite ? `<button class="btn" data-bprm="${a.id}">Retirer</button>` : ""}</div>` : ""}
-      ${avs.length ? `<div class="mb-avs">${avs.map(([k, l]) => `<label class="esp-m${a.espace?.avantages?.[k] !== false ? " on" : ""}"><input type="checkbox" data-mbav="${k}" data-mbar="${a.id}" ${a.espace?.avantages?.[k] !== false ? "checked" : ""} ${S.canWrite ? "" : "disabled"}><span>${esc(l)}</span></label>`).join("")}</div>` : ""}</div>`; };
+      ${avs.length ? `<div class="mb-avs">${avs.map(([k, l]) => `<label class="esp-m${a.espace?.avantages?.[k] !== false ? " on" : ""}"><input type="checkbox" data-mbav="${k}" data-mbar="${a.id}" ${a.espace?.avantages?.[k] !== false ? "checked" : ""} ${S.canWrite ? "" : "disabled"}><span>${esc(l)}</span></label>`).join("")}</div>` : ""}${merciLigne(a)}</div>`; };
   return `<div class="card"><span class="tirline" style="margin:0">Tes archers avec un badge : 🥉 testeurs, 🥈 contributeurs, 🥇 partenaires. Change le niveau dans la liste, et coche ou décoche un avantage pour l'ouvrir ou le couper à cet archer. Les options de test restent fermées tant que tu ne les coches pas. Le nom ouvre sa fiche.</span>
       ${S.canWrite && autres.length ? `<div class="bar" style="align-items:flex-end"><label class="f" style="flex:1;min-width:180px" for="mb-ar">Ajouter un archer<select id="mb-ar"><option value="">Choisir…</option>${autres.map((a) => `<option value="${a.id}">${esc(fullName(a))}</option>`).join("")}</select></label>
         <label class="f" for="mb-bd">Badge<select id="mb-bd">${BADGES.map(([k, l], i) => `<option value="${i + 1}">${esc(l)}</option>`).join("")}</select></label><button class="btn primary" data-act="mb-add">Ajouter</button></div>` : ""}</div>

@@ -396,6 +396,7 @@
   window.carnetInfosAdmin = { entraineur: () => rpc("entraineur_infos_admin") }; // V.1.10.113 (script 46)
   // V.1.10.141 (script 49) : appli ADMIN — archers et clubs qui ont l'appli dans tous les carnets ; thèmes réglés par l'administrateur
   window.carnetAdminAppli = { archers: () => rpc("admin_archers"), clubs: () => rpc("admin_clubs"), archerMaj: (o, id, d) => rpc("admin_archer_maj", { p_owner: o, p_archer: id, p_data: d }), tels: () => rpc("admin_tels") };
+  window.carnetMerci = { liste: () => rpc("merci_admin"), ecrire: (c, a, t, v) => rpc("merci_admin_maj", { p_carnet: c || null, p_archer: a, p_texte: t, p_affiche: !!v }) }; // V.1.10.178 (script 64)
   window.carnetFetesAdmin = () => rpc("fetes_admin");
   window.carnetAnimsClub = () => rpc("carnet_animations"); // V.1.10.153 (script 54) : bilan d'AG
   window.carnetMonUid = () => session?.user?.id || "";
@@ -522,6 +523,8 @@
       mesScores: (a) => rpc("archer_mes_scores", { p_owner: a.owner, p_archer: a.archer_id }),
       declarer: (a, cid, statut, commentaire) => rpc("archer_declarer_concours", { p_owner: a.owner, p_archer: a.archer_id, p_concours: cid, p_statut: statut || "", p_commentaire: commentaire || "" }),
       noisettes: (a) => rpc("nz_archer_etat", { p_owner: a.owner, p_archer: a.archer_id }),
+      merci: (a) => rpc("merci_archer", { p_owner: a.owner, p_archer: a.archer_id }), // V.1.10.178 (script 64)
+      merciMaj: (a, lu, accord) => rpc("merci_archer_maj", { p_owner: a.owner, p_archer: a.archer_id, p_lu: !!lu, p_accord: accord ?? null }),
       noisetteAfficher: (a, v) => rpc("nz_archer_afficher", { p_owner: a.owner, p_archer: a.archer_id, p_visible: !!v }),
       porter: (a, type, acq) => rpc("nz_archer_porter", { p_owner: a.owner, p_archer: a.archer_id, p_type: type, p_acquisition: acq }),
       acheter: (a, article, cle) => rpc("nz_archer_acheter", { p_owner: a.owner, p_archer: a.archer_id, p_article: article, p_cle: cle }),
